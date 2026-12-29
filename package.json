@@ -16,6 +16,7 @@
     "eval:corpus": "tsx scripts/eval-public-corpus.ts",
     "eval:classifier": "tsx scripts/eval-classifier.ts",
     "eval:spml": "tsx scripts/eval-spml-untouched.ts",
+    "eval:bipia": "tsx scripts/eval-bipia.ts",
     "eval:spml-overlap": "tsx scripts/measure-spml-overlap.ts",
     "benchmark:leaderboard": "tsx scripts/build-leaderboard.ts",
     "typecheck": "tsc --noEmit"

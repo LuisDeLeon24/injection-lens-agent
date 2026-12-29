@@ -23,7 +23,26 @@ export const actionRequestSchema = z.object({
   contentDecision: z.enum(DECISIONS).optional(),
   traceId: z.string().max(80).optional(),
   pendingId: z.string().max(80).optional(),
+  ragId: z.string().max(80).optional(),
 });
+
+export const ragRequestSchema = z
+  .object({
+    query: z.string().min(1).max(200),
+    chunks: z
+      .array(
+        z
+          .object({
+            id: z.string().min(1).max(80),
+            source: z.string().min(1).max(200),
+            text: z.string().min(1).max(8_000),
+          })
+          .strict(),
+      )
+      .max(16)
+      .optional(),
+  })
+  .strict();
 
 export const grantRequestSchema = z
   .object({

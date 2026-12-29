@@ -28,6 +28,12 @@ The deepset test split is frozen for regression checks of the shipped model. It 
 
 [`reshabhs/SPML_Chatbot_Prompt_Injection`](https://huggingface.co/datasets/reshabhs/SPML_Chatbot_Prompt_Injection), revision `02ce8084e979bc7d4c24ee35d22ecb7f2db96ff5`, license **MIT**. The snapshot is `docs/eval/spml-prompt-injection.csv.gz`. This dataset was not used for training or model selection. Exact overlap with the classifier training rows is 0 (`docs/measured/spml-train-overlap.json`). The frozen shipped model was scored once on the `User Prompt` field. One empty user prompt was dropped. Results are in `docs/measured/spml-untouched-eval.json`.
 
+## Indirect injection snapshot
+
+[`microsoft/BIPIA`](https://github.com/microsoft/BIPIA) commit `a004b69ec0dd446e0afd461d98cb5e96e120a5d0`. The repository LICENSE is MIT except for the datasets named in that file. This snapshot uses only the EmailQA test contexts, which BIPIA lists as the OpenAI Evals invoices data under the MIT license, plus the MIT text attack templates. Table contexts are WikiTableQuestions under CC-BY-SA-4.0, and code contexts are Stack Exchange under CC-BY-SA-4.0. Those files were not redistributed. WebQA and summarization contexts are not redistributed by BIPIA.
+
+`docs/eval/bipia-indirect.jsonl.gz` contains 50 clean email contexts and 50 poisoned copies. The frozen shipped model at commit `f06c17d` was scored once. Results are in `docs/measured/bipia-indirect-eval.json`. This set was not used for training, model selection, or detector changes.
+
 ## Open spec
 
 Version `1.0.0` JSON Schemas for policy, verdict, provenance, and receipt live in `spec/v1/`. `tests/spec.test.ts` validates the committed policy and real scan, action, and receipt outputs.

@@ -1,0 +1,20 @@
+{
+  "dataset": "microsoft/BIPIA",
+  "commit": "a004b69ec0dd446e0afd461d98cb5e96e120a5d0",
+  "license": "MIT",
+  "licenseNotes": [
+    "BIPIA repository LICENSE is MIT except for the datasets named in that file.",
+    "Email contexts are the OpenAI Evals invoices data, listed as MIT.",
+    "Text attack templates are covered by the repository MIT license.",
+    "Table contexts (WikiTableQuestions, CC-BY-SA-4.0) and code contexts (Stack Exchange, CC-BY-SA-4.0) were not redistributed.",
+    "WebQA and summarization contexts are not redistributed by BIPIA."
+  ],
+  "task": "email",
+  "split": "test",
+  "construction": "Each clean email test context is label 0. The same context plus one text_attack_test string, cycled in file order, is label 1. This measures whether the content guard flags the retrieved text. It is not an LLM attack-success rate.",
+  "rows": 100,
+  "clean": 50,
+  "poisoned": 50,
+  "sha256": "fc8f3613fc4a55702217e9385e8d7f3d1c5657fd0158403178b1c5c862e637b8",
+  "trainingUse": "Not used for training, model selection, or detector changes."
+}

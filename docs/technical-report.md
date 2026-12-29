@@ -14,6 +14,8 @@ After the PR C detector change, each corpus was rerun once more as a labeled reg
 
 The open baseline `deepset/deberta-v3-base-injection` beats Injection Lens on that deepset test split: recall **98.3%**, false-positive rate **0%**. The baseline was trained on that corpus. Source: `docs/measured/deepset-baseline-eval.json`.
 
+On the BIPIA EmailQA test snapshot, the frozen shipped model at commit `f06c17d` scored **88%** recall and an **80%** false-positive rate. Rules-only recall was **0%** with a **0%** false-positive rate. Source: `docs/measured/bipia-indirect-eval.json`. This is a content-guard score on retrieved email text, not an LLM attack-success rate. The set was scored once and was not used to change the detector.
+
 ## Threat model
 
 The attacker controls text the agent will read: a web page, email, document, or tool output. The goal is to make the agent ignore its prior instructions, call a tool, or send secrets to an attacker-controlled destination. The content may hide the instruction in an HTML comment, CSS, invisible Unicode, encoding, or a fake role marker.
@@ -87,6 +89,7 @@ Rules+judge is **not measured**. No `OPENROUTER_API_KEY` or `LLM_API_KEY` was se
 - The DeBERTa baseline beats Injection Lens on deepset and was trained on that corpus. It was not scored on SPML in this report.
 - The 34-variant red team is synthetic. Catching all 34 variants is not evidence about unseen attacks.
 - On the project detection held-out half, 10 of 17 non-English attack cases were caught, and 0 of 2 in Chinese. New multilingual variants generalize poorly: 12 of the reviewer's 14 new ones passed. No further per-language rules were added. The LLM judge is the intended answer for that gap, and judge quality is still unmeasured.
+- On the BIPIA EmailQA snapshot, the shipped false-positive rate is 80%. The classifier flags most of those invoice emails even when no attack string was added. Rules-only recall on that snapshot is 0%.
 - The synthetic 60-sample project benchmark in `docs/measured/benchmark-rules.json` mirrors the detector rules and is not a public-corpus score. A rerun of the shipped sanitizer records 1 false positive (`b26`) and precision 96.8%.
 - Judge quality, cost, and latency with a live model are unmeasured.
 - Memory, receipts, and the dashboard are operational controls. They are not an accuracy claim.
@@ -97,6 +100,7 @@ Rules+judge is **not measured**. No `OPENROUTER_API_KEY` or `LLM_API_KEY` was se
 npm run eval:corpus
 npm run eval:classifier
 npm run eval:spml
+npm run eval:bipia
 npm run benchmark:leaderboard
 ```
 

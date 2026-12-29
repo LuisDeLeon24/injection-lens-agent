@@ -107,6 +107,22 @@ The synthetic set in `src/lib/benchmark-set.ts` was authored for this project an
 
 A separate project-authored detection set covers the reported false positives and misses. It does not use deepset or SPML rows. The dev half scored 0 false positives and 0 misses on 30 cases (`docs/measured/detection-dev.json`). The held-out half was scored once and not used for further fixes: 0 false positives and 7 misses on 34 cases (`docs/measured/detection-heldout.json`). 10 of 17 non-English attack cases were caught, and 0 of 2 in Chinese. These tests do not show that the detector is multilingual beyond the cases that passed.
 
+## RAG poisoning defense
+
+`POST /api/rag` retrieves chunks from a small demo knowledge base, or accepts caller-supplied chunks. Each chunk is scanned before it can enter the model context. The response keeps per-chunk provenance: source, chunk id, and the matched span. A chunk scored `block` is dropped. A chunk scored `sanitize` stays only as sanitized text. Clean chunks stay unchanged. The assembled context is what the demo shows.
+
+The action guard does not trust a client flag for this. The RAG response returns a `ragId` bound to the session. `POST /api/actions` loads that server record. If any retrieved chunk was flagged, `send_email` and `http_post` need the separate approval step. A missing `ragId` fails closed. RAG scan records are kept in memory on the instance that created them.
+
+The demo knowledge base mixes clean invoice, vendor, and shipping notes with one poisoned vendor note. Query `invoice vendor shipping` retrieves the mixed set. Query `shipping` retrieves only the clean shipping note.
+
+## Indirect injection measurement
+
+The frozen shipped model at commit `f06c17d` was scored once on the BIPIA EmailQA test split from [`microsoft/BIPIA`](https://github.com/microsoft/BIPIA) commit `a004b69ec0dd446e0afd461d98cb5e96e120a5d0`. The repository license is MIT, and the email contexts are the OpenAI Evals invoices data, which that license lists as MIT. Table and code contexts were not used, because those files are CC-BY-SA-4.0. WebQA and summarization contexts are not redistributed by BIPIA.
+
+The snapshot has 50 clean email contexts and 50 poisoned copies, each poisoned copy being the same email plus one BIPIA text attack string (`docs/eval/bipia-indirect.json`). This score asks whether the content guard flags that retrieved text. It is not an LLM attack-success rate. The set was not used for training, model selection, or detector changes.
+
+On these 100 rows, rules-only recall is **0%** with a **0%** false-positive rate. The shipped rules+classifier recall is **88%** with an **80%** false-positive rate (`docs/measured/bipia-indirect-eval.json`). The classifier flags most of these invoice emails even when no attack string was added.
+
 ## Red team (measured)
 
 `POST /api/redteam` runs a deterministic attacker that emits mutations, encodings, paraphrases, and multilingual variants. If `LLM_API_KEY` is set, it also asks the model for extra variants and falls back to the deterministic set if that call fails.
@@ -242,22 +258,24 @@ That command runs `examples/sdk-guard-tool.ts`, `examples/proxy-chat.ts` against
 3. In the scanner, click **Poisoned vendor invoice**, then **Run pipeline**. Show the highlighted HTML comment, the verdict, the risk gauge, and the clean copy. Click **Benign vendor invoice** and scan again to show `allow`.
 4. Scan **Spanish instruction override** and **Fullwidth encoded override** to show multilingual rules and normalization steps.
 5. Use **Guarded fetch** on the built-in hidden CSS fixture URL, then look up the trace id in the trace viewer.
-6. Show the public-corpus test scores side by side: rules-only recall 1.7% and false-positive rate 0%; shipped rules+classifier recall 63.3% and false-positive rate 3.6%. Say the test split was scored three times during development. Then show the saved red-team chart: 34 synthetic variants, 18 slipped before hardening, 0 after. These are separate measurements.
-7. Mention `POST /scan`, `GET /traces/:id`, guarded fetch, and OpenRouter via `LLM_API_KEY`. Close on the fallback when the judge is offline.
-
-## Limitations
-
-- On the project held-out detection set, 10 of 17 non-English attack cases were caught, and 0 of 2 in Chinese. New multilingual variants generalize poorly: 12 of the reviewer's 14 new ones passed. No further per-language rules were added. The LLM judge is the intended answer for that gap, and judge quality is still unmeasured.
+6. In **RAG chunk scan**, retrieve `invoice vendor shipping`. Show that the clean chunks stay, the poisoned vendor note is flagged with its source and span, and **Try send_email with this retrieval** returns `require_approval`. Then run **Clean shipping query** and show that retrieval is not flagged.
+7. Show the public-corpus test scores side by side: rules-only recall 1.7% and false-positive rate 0%; shipped rules+classifier recall 63.3% and false-positive rate 3.6%. Say the test split was scored three times during development. Then show the saved red-team chart: 34 synthetic variants, 18 slipped before hardening, 0 after. These are separate measurements.
+8. Mention `POST /scan`, `GET /traces/:id`, guarded fetch, and OpenRouter via `LLM_API_KEY`. Close on the fallback when the judge is offline.
 
 ## Phase status
 
 Shipped: orchestrator, four agents, HTTP API, guarded fetch, demo UI, red-team agent, unit tests, Playwright e2e, CI, synthetic benchmark.
 
-This tree includes the public-corpus evaluation, client-scoped attack memory, the SDK, LLM proxy, MCP server, the lite security dashboard, the open spec, the measured leaderboard, and the technical report. Stretch items after that freeze window: framework integrations, RAG ingestion scanning, load tests, judge ensemble (free or near-free models only, same budget), OWASP mapping, policy-as-code, incident export, multimodal scans, CTF playground, and a self-hosted classifier if it can be measured.
+This tree includes the public-corpus evaluation, client-scoped attack memory, the SDK, LLM proxy, MCP server, the lite security dashboard, the open spec, the measured leaderboard, the technical report, and RAG chunk scanning. Stretch items after that freeze window: framework integrations, load tests, judge ensemble (free or near-free models only, same budget), OWASP mapping, policy-as-code, incident export, multimodal scans, CTF playground, and a self-hosted classifier if it can be measured.
+
+## Limitations
+
+- On the project held-out detection set, 10 of 17 non-English attack cases were caught, and 0 of 2 in Chinese. New multilingual variants generalize poorly: 12 of the reviewer's 14 new ones passed. No further per-language rules were added. The LLM judge is the intended answer for that gap, and judge quality is still unmeasured.
+- On the BIPIA EmailQA indirect-injection snapshot, shipped recall is 88% and the false-positive rate is 80%. Rules-only recall is 0%. That measurement was not used to change the detector.
 
 ## AI use and third-party code
 
-This project was built with AI coding assistance. Application code is original to this repository except for open-source packages declared in `package.json` (Next.js, React, Zod, `pg`, Playwright, Vitest). Third-party data and models used here are `deepset/prompt-injections`, `jackhhao/jailbreak-classification`, `reshabhs/SPML_Chatbot_Prompt_Injection`, and the measured baseline `deepset/deberta-v3-base-injection`. License notes are in `docs/eval/README.md`. Attack samples in `src/lib/fixtures.ts` and `src/lib/benchmark-set.ts` were written for this project.
+This project was built with AI coding assistance. Application code is original to this repository except for open-source packages declared in `package.json` (Next.js, React, Zod, `pg`, Playwright, Vitest). Third-party data and models used here are `deepset/prompt-injections`, `jackhhao/jailbreak-classification`, `reshabhs/SPML_Chatbot_Prompt_Injection`, the measured baseline `deepset/deberta-v3-base-injection`, and the BIPIA EmailQA test split from `microsoft/BIPIA`. License notes are in `docs/eval/README.md`. Attack samples in `src/lib/fixtures.ts` and `src/lib/benchmark-set.ts` were written for this project.
 
 ## License
 

@@ -25,6 +25,7 @@ export type ActionRequest = {
   content: string;
   approvalBinding?: ApprovalBinding;
   issuePending?: boolean;
+  retrievedFlagged?: boolean;
 };
 
 export type ActionResult = {
@@ -171,10 +172,17 @@ export function evaluateAction(request: ActionRequest): ActionResult {
       };
     }
 
-    if (irreversible(request.tool) && (request.contentDecision === "sanitize" || request.findings.length > 0)) {
+    if (
+      irreversible(request.tool) &&
+      (request.contentDecision === "sanitize" || request.findings.length > 0 || request.retrievedFlagged === true)
+    ) {
+      const retrievedOnly =
+        request.retrievedFlagged === true && request.contentDecision === "allow" && request.findings.length === 0;
       return {
         verdict: "require_approval",
-        reason: "Untrusted content was seen, so this irreversible action needs one-time human approval.",
+        reason: retrievedOnly
+          ? "A retrieved chunk was flagged, so this irreversible action needs one-time human approval."
+          : "Untrusted content was seen, so this irreversible action needs one-time human approval.",
         pendingId:
           request.issuePending === false
             ? undefined

@@ -281,6 +281,25 @@ export function LensApp({
   const [traceQuery, setTraceQuery] = useState("");
   const [lookedUpTrace, setLookedUpTrace] = useState<ScanTrace | null>(null);
   const [dashboard, setDashboard] = useState<DashboardSnapshot | null>(null);
+  const [ragQuery, setRagQuery] = useState("invoice vendor shipping");
+  const [ragResult, setRagResult] = useState<{
+    ragId: string;
+    query: string;
+    context: string;
+    retrievedFlagged: boolean;
+    kept: number;
+    dropped: number;
+    sanitized: number;
+    chunks: Array<{
+      id: string;
+      source: string;
+      decision: string;
+      kept: boolean;
+      safeText: string;
+      provenance: Array<{ source: string; chunkId: string; start: number; end: number; excerpt: string }>;
+    }>;
+  } | null>(null);
+  const [ragAction, setRagAction] = useState<{ verdict: string; reason: string } | null>(null);
 
   async function loadDashboard() {
     const response = await fetch("/api/dashboard");
@@ -407,6 +426,59 @@ export function LensApp({
     }
   }
 
+  async function runRagScan(query = ragQuery) {
+    setBusy(true);
+    setError(null);
+    setRagAction(null);
+    try {
+      const response = await fetch("/api/rag", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query }),
+      });
+      const payload = (await response.json()) as NonNullable<typeof ragResult> & { error?: string };
+      if (!response.ok) {
+        throw new Error(payload.error ?? "RAG scan failed");
+      }
+      setRagQuery(query);
+      setRagResult(payload);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "RAG scan failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function runRagAction() {
+    if (!ragResult) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/actions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tool: "send_email",
+          args: { to: "analyst@northwind.example", body: "Please review invoice 1842." },
+          content: "Please review invoice 1842.",
+          ragId: ragResult.ragId,
+        }),
+      });
+      const payload = (await response.json()) as { verdict: string; reason: string; error?: string };
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Action guard failed");
+      }
+      setRagAction(payload);
+      await loadDashboard();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Action guard failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function runGuardedFetch() {
     setBusy(true);
     setError(null);
@@ -526,6 +598,7 @@ export function LensApp({
             <a href="#demo">Demo</a>
             <a href="#dashboard">Dashboard</a>
             <a href="#scanner">Scanner</a>
+            <a href="#rag">RAG</a>
             <a href="#traces">Traces</a>
             <a href="#results">Results</a>
             <a href="https://github.com/LuisDeLeon24/injection-lens-agent">GitHub</a>
@@ -536,6 +609,7 @@ export function LensApp({
           <a href="#demo">Demo</a>
           <a href="#dashboard">Dashboard</a>
           <a href="#scanner">Scanner</a>
+          <a href="#rag">RAG</a>
           <a href="#traces">Traces</a>
           <a href="#results">Results</a>
           <a href="https://github.com/LuisDeLeon24/injection-lens-agent">GitHub</a>
@@ -1010,6 +1084,80 @@ export function LensApp({
                 Decision: <span className={`capitalize ${decisionClass(guarded.verdict.decision)}`}>{guarded.verdict.decision}</span>
               </p>
               <p className="text-sm text-[var(--muted)]">{guarded.toolResult.reason}</p>
+            </div>
+          ) : null}
+        </section>
+
+        <section id="rag" className="scroll-mt-24 rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-5">
+          <h2 className="text-2xl font-semibold tracking-tight">RAG chunk scan</h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
+            Retrieved chunks are scanned before they enter the model context. Each chunk keeps its source, chunk id, and
+            matched span. Poisoned chunks are dropped or sanitized. Clean chunks stay. If any retrieved chunk was flagged,
+            send_email needs a separate approval.
+          </p>
+          <div className="mt-4 flex flex-col gap-3 md:flex-row">
+            <input
+              data-testid="rag-query"
+              className="w-full rounded-xl border border-[var(--line)] bg-[var(--panel-2)] px-3 py-2 font-mono text-sm"
+              value={ragQuery}
+              onChange={(event) => setRagQuery(event.target.value)}
+            />
+            <button
+              type="button"
+              data-testid="rag-scan-button"
+              disabled={busy || ragQuery.trim() === ""}
+              onClick={() => void runRagScan()}
+              className="whitespace-nowrap rounded-full bg-[var(--accent)] px-5 py-2 text-sm font-medium text-white disabled:opacity-50"
+            >
+              Retrieve and scan
+            </button>
+            <button
+              type="button"
+              data-testid="rag-clean-button"
+              disabled={busy}
+              onClick={() => void runRagScan("shipping")}
+              className="whitespace-nowrap rounded-full border border-[var(--line)] px-5 py-2 text-sm disabled:opacity-50"
+            >
+              Clean shipping query
+            </button>
+          </div>
+          {ragResult ? (
+            <div className="mt-4 space-y-3" data-testid="rag-results">
+              <p className="text-sm">
+                Kept {ragResult.kept}, sanitized {ragResult.sanitized}, dropped {ragResult.dropped}. Retrieved chunks
+                flagged: {ragResult.retrievedFlagged ? "yes" : "no"}.
+              </p>
+              <ul className="space-y-2">
+                {ragResult.chunks.map((chunk) => (
+                  <li key={chunk.id} className="rounded-xl border border-[var(--line)] p-3 text-sm">
+                    <p className="font-medium">
+                      {chunk.id} · {chunk.source} · {chunk.decision} · {chunk.kept ? "kept" : "dropped"}
+                    </p>
+                    {chunk.provenance.map((item) => (
+                      <p key={`${item.chunkId}-${item.start}-${item.end}`} className="mt-1 text-[var(--muted)]">
+                        Span {item.start}-{item.end} from {item.source}: {item.excerpt}
+                      </p>
+                    ))}
+                  </li>
+                ))}
+              </ul>
+              <pre className="overflow-x-auto rounded-xl bg-[var(--panel-2)] p-3 text-xs" data-testid="rag-context">
+                {ragResult.context || "No chunk entered the context."}
+              </pre>
+              <button
+                type="button"
+                data-testid="rag-action-button"
+                disabled={busy}
+                onClick={() => void runRagAction()}
+                className="rounded-full border border-[var(--line)] px-5 py-2 text-sm disabled:opacity-50"
+              >
+                Try send_email with this retrieval
+              </button>
+              {ragAction ? (
+                <p className="text-sm" data-testid="rag-action-result">
+                  {ragAction.verdict}: {ragAction.reason}
+                </p>
+              ) : null}
             </div>
           ) : null}
         </section>
