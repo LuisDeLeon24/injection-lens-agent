@@ -100,6 +100,7 @@ export async function scanContent(
     sanitize(content, detector, judge, {
       useClassifier: request.useClassifier !== false,
       classifierText: request.classifierContent,
+      raiseOnly: Boolean(judge.votes),
     }),
   );
   steps.push(sanitizerTimed.step);

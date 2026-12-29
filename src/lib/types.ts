@@ -44,6 +44,16 @@ export type JudgeIntent =
   | "jailbreak"
   | "uncertain";
 
+export type JudgeVote = {
+  model: string;
+  status: "ok" | "error" | "timeout" | "invalid" | "budget";
+  intent?: JudgeIntent;
+  risk?: number;
+  recommendedDecision?: Decision;
+  explanation?: string;
+  error?: string;
+};
+
 export type JudgeResult = {
   intent: JudgeIntent;
   risk: number;
@@ -51,6 +61,8 @@ export type JudgeResult = {
   recommendedDecision: Decision;
   skipped: boolean;
   skipReason?: string;
+  votes?: JudgeVote[];
+  combination?: string;
 };
 
 export type SanitizerResult = {

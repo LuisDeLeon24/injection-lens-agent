@@ -12,16 +12,20 @@ export function contentHash(content: string): string {
   return createHash("sha256").update(content).digest("hex");
 }
 
-export function getCachedJudge(content: string): JudgeResult | null {
-  return store().get(contentHash(content)) ?? null;
+export function getCachedJudge(content: string, scope = ""): JudgeResult | null {
+  return store().get(contentHash(`${scope}\n${content}`)) ?? null;
 }
 
-export function setCachedJudge(content: string, result: JudgeResult): void {
+export function setCachedJudge(content: string, result: JudgeResult, scope = ""): void {
   if (store().size > 500) {
     const oldest = store().keys().next().value;
     if (oldest) {
       store().delete(oldest);
     }
   }
-  store().set(contentHash(content), result);
+  store().set(contentHash(`${scope}\n${content}`), result);
+}
+
+export function clearJudgeCache(): void {
+  store().clear();
 }

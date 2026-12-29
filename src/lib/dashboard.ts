@@ -70,7 +70,7 @@ export async function buildDashboard(sessionKey: string): Promise<DashboardSnaps
       receipt.decision === "require_approval" &&
       receipt.detail.source !== "ctf",
   );
-  const spend = spendSnapshot();
+  const spend = await spendSnapshot();
   const ownTraces = traces.filter((trace) => trace.sessionKey === sessionKey).slice(0, 12);
   const ownHeld = held
     .filter((receipt) => receipt.sessionKey === sessionKey)

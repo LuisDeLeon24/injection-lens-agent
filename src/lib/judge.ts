@@ -1,7 +1,9 @@
+import { ensembleConfigured, runJudgeEnsemble } from "./judge-ensemble";
 import { completeJson, readLlmConfig } from "./llm";
+import { sanitize } from "./sanitizer";
 import { getCachedJudge, setCachedJudge } from "./judge-cache";
 import { checkLlmRateLimit } from "./llm-limit";
-import { canSpend } from "./spend";
+import { spendSnapshot } from "./spend";
 import { weakSignals } from "./detector/canonicalize";
 import type { DetectorResult, JudgeResult } from "./types";
 
@@ -24,7 +26,7 @@ export function shouldRunJudge(detector: DetectorResult, forceJudge = false, con
   return detector.confidence === "benign" && signals.length > 0;
 }
 
-function judgeWindow(content: string, detector: DetectorResult): string {
+export function judgeWindow(content: string, detector: DetectorResult): string {
   const windows: string[] = [];
   for (const finding of detector.findings.slice(0, 6)) {
     const start = Math.max(0, finding.start - 180);
@@ -69,6 +71,11 @@ export async function runJudge(
     };
   }
 
+  if (ensembleConfigured()) {
+    const baseline = sanitize(content, detector, undefined, { raiseOnly: true }).decision;
+    return runJudgeEnsemble(content, detector, baseline, judgeWindow(content, detector), clientKey);
+  }
+
   if (!readLlmConfig()) {
     return fallback(
       detector,
@@ -86,7 +93,7 @@ export async function runJudge(
     return fallback(detector, "llm-rate-limited", "LLM rate limit reached for this client. Fell back to the deterministic detector.");
   }
 
-  if (!canSpend(0)) {
+  if ((await spendSnapshot()).remainingUsd <= 0) {
     return fallback(detector, "llm-budget", "LLM budget exhausted. Fell back to the deterministic detector.");
   }
 

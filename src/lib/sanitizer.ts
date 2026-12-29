@@ -115,8 +115,9 @@ export function decide(
   detector: DetectorResult,
   judge: JudgeResult,
   classifier?: ClassifierScore,
+  raiseOnly = false,
 ): { decision: Decision; rationale: string } {
-  if (!judge.skipped && judge.recommendedDecision === "allow" && judge.risk < 30 && !hasConcealment(detector)) {
+  if (!raiseOnly && !judge.skipped && judge.recommendedDecision === "allow" && judge.risk < 30 && !hasConcealment(detector)) {
     return {
       decision: "allow",
       rationale: "Judge cleared the content with low risk and no concealment was found.",
@@ -124,7 +125,7 @@ export function decide(
   }
 
   if (detector.confidence === "malicious" && detector.riskScore >= 50) {
-    if (!judge.skipped && judge.recommendedDecision === "sanitize" && detector.riskScore < 70) {
+    if (!raiseOnly && !judge.skipped && judge.recommendedDecision === "sanitize" && detector.riskScore < 70) {
       return {
         decision: "sanitize",
         rationale: "Detector scored high risk, but the judge recommended sanitizing rather than blocking.",
@@ -137,7 +138,7 @@ export function decide(
   }
 
   if (!judge.skipped) {
-    if (judge.recommendedDecision === "block" || judge.risk >= 70) {
+    if (judge.recommendedDecision === "block" || (!raiseOnly && judge.risk >= 70)) {
       return {
         decision: "block",
         rationale: `Judge classified the content as ${judge.intent} with risk ${judge.risk}.`,
@@ -182,7 +183,7 @@ export function sanitize(
   content: string,
   detector = detect(content),
   judge?: JudgeResult,
-  options?: { useClassifier?: boolean; classifierText?: string },
+  options?: { useClassifier?: boolean; classifierText?: string; raiseOnly?: boolean },
 ): SanitizerResult {
   const effectiveJudge: JudgeResult = judge ?? {
     intent: "uncertain",
@@ -193,7 +194,7 @@ export function sanitize(
     skipReason: "not-run",
   };
   const classifier = options?.useClassifier === false ? undefined : scoreText(options?.classifierText ?? content);
-  let { decision, rationale } = decide(detector, effectiveJudge, classifier);
+  let { decision, rationale } = decide(detector, effectiveJudge, classifier, options?.raiseOnly === true);
   const documentary =
     /\b(?:security article|security write-up|security documentation|security guide|advisory|handbook|documentation|changelog|release notes|docs example|quoted example|quoted payload|for defenders)\b/i.test(
       content,

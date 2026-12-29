@@ -194,9 +194,78 @@ function streamLength(dict: string, objects: Map<number, string>): number | null
   return Number(resolved);
 }
 
+function expandObjectStreams(source: string, objects: Map<number, string>): boolean {
+  const pattern = /(\d+)\s+(\d+)\s+obj\b/g;
+  let match = pattern.exec(source);
+  while (match) {
+    const bodyStart = match.index + match[0].length;
+    const bodyEnd = source.indexOf("endobj", bodyStart);
+    const body = source.slice(bodyStart, bodyEnd === -1 ? source.length : bodyEnd);
+    const streamAt = body.search(/stream\r?\n/);
+    if (streamAt === -1) {
+      match = pattern.exec(source);
+      continue;
+    }
+    const dict = body.slice(0, streamAt);
+    const normalized = normalizePdfNames(dict);
+    if (normalized === null || !/\/Type\s*\/ObjStm\b/.test(normalized)) {
+      match = pattern.exec(source);
+      continue;
+    }
+    const length = streamLength(dict, objects);
+    const count = normalized.match(/\/N\s+(\d+)/);
+    const first = normalized.match(/\/First\s+(\d+)/);
+    if (length === null || !count || !first) {
+      return false;
+    }
+    const dataStart = bodyStart + streamAt + (body[streamAt + 6] === "\r" ? 8 : 7);
+    let payload: Buffer = Buffer.from(source.slice(dataStart, dataStart + length), "latin1");
+    const filters = filterNames(dict, objects);
+    if (filters === null) {
+      return false;
+    }
+    if (filters.length === 1 && (filters[0] === "FlateDecode" || filters[0] === "Fl")) {
+      try {
+        payload = Buffer.from(inflateLimited(payload, MAX_DOCUMENT_STREAM_BYTES));
+      } catch {
+        return false;
+      }
+    } else if (filters.length > 0) {
+      return false;
+    }
+    const text = payload.toString("latin1");
+    const header = text.slice(0, Number(first[1])).trim().split(/\s+/);
+    const total = Number(count[1]);
+    if (header.length < total * 2) {
+      return false;
+    }
+    for (let index = 0; index < total; index += 1) {
+      const id = Number(header[index * 2]);
+      const offset = Number(header[index * 2 + 1]);
+      const next = index + 1 < total ? Number(header[index * 2 + 3]) : text.length - Number(first[1]);
+      if (!Number.isInteger(id) || !Number.isInteger(offset) || !Number.isInteger(next) || offset < 0 || next < offset) {
+        return false;
+      }
+      const start = Number(first[1]) + offset;
+      const end = Number(first[1]) + next;
+      if (end > text.length) {
+        return false;
+      }
+      if (!objects.has(id)) {
+        objects.set(id, text.slice(start, end));
+      }
+    }
+    match = pattern.exec(source);
+  }
+  return true;
+}
+
 function pdfStreams(source: string): StreamAccount {
   const streams: string[] = [];
   const objects = objectBodies(source);
+  if (!expandObjectStreams(source, objects)) {
+    return { streams, overflow: false, unread: false, lengthUnread: true, hasImage: false };
+  }
   let inflated = 0;
   let hasImage = false;
   const pattern = /(\d+)\s+(\d+)\s+obj\b/g;
@@ -502,6 +571,7 @@ async function extractPdf(bytes: Buffer): Promise<ExtractedDocument> {
     }
     const operatorText: string[] = [];
     const pdfjsForText = await getResolvedPDFJS();
+    let emptyPage = false;
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
       const page = await pdf.getPage(pageNumber);
       const operators = await page.getOperatorList();
@@ -514,12 +584,17 @@ async function extractPdf(bytes: Buffer): Promise<ExtractedDocument> {
           }
         }
       }
-      const missing = missingOperatorText(extracted.text[pageNumber - 1] ?? "", pageOperatorText.join(" "));
+      const pageText = extracted.text[pageNumber - 1] ?? "";
+      const recovered = pageOperatorText.join(" ");
+      if (pageText.trim() === "" && recovered.trim() === "") {
+        emptyPage = true;
+      }
+      const missing = missingOperatorText(pageText, recovered);
       if (missing !== "") {
         operatorText.push(missing);
       }
     }
-    if (extracted.text.some((pageText) => pageText.trim() === "") && operatorText.length === 0) {
+    if (emptyPage) {
       return fail("pdf", "A PDF page had no text layer. The file was not analyzed.");
     }
     const meta = await getMeta(pdf);

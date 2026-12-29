@@ -1103,6 +1103,20 @@ export function LensApp({
                       ? "LLM judge unavailable - rules + local classifier"
                       : verdict.judge.explanation}
                   </p>
+                  {verdict.judge.votes && verdict.judge.votes.length > 0 ? (
+                    <div className="text-sm text-[var(--muted)]" data-testid="judge-votes">
+                      <p>{verdict.judge.combination}</p>
+                      <ul className="mt-2 space-y-1">
+                        {verdict.judge.votes.map((vote) => (
+                          <li key={vote.model}>
+                            {vote.model}: {vote.status}
+                            {vote.recommendedDecision ? ` · ${vote.recommendedDecision}` : ""}
+                            {typeof vote.risk === "number" ? ` · risk ${vote.risk}` : ""}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
                   {verdict.detector.normalizationSteps.length > 0 ? (
                     <p className="text-sm text-[var(--muted)]" data-testid="normalization-steps">
                       Normalized with {verdict.detector.normalizationSteps.join(", ")}.
@@ -1809,6 +1823,7 @@ export function LensApp({
           <p className="mt-4 text-sm leading-6 text-[var(--muted)]">
             The orchestrator always runs the detector and sanitizer. The judge runs when the detector is
             uncertain, weak signals are present, or force judge is set. Timeouts fall back to rules.
+            The judge ensemble is unmeasured until a real run exists.
           </p>
         </section>
 
