@@ -84,7 +84,8 @@ export async function POST(request: Request): Promise<Response> {
     let contentDecision: Decision = "block";
     let findings: Finding[] = [];
     let traceId = actionRequest.traceId ?? "";
-    let retrievedFlagged = (await sessionHasFlaggedRetrieval(session.sessionKey)) || (await sessionHasFlaggedDocument(session.sessionKey));
+    const documentInSession = await sessionHasFlaggedDocument(session.sessionKey);
+    let retrievedFlagged = await sessionHasFlaggedRetrieval(session.sessionKey);
     let documentUnanalyzed = false;
 
     if (actionRequest.ragId) {
@@ -275,6 +276,7 @@ export async function POST(request: Request): Promise<Response> {
       approvalBinding: binding,
       issuePending: !pendingId,
       retrievedFlagged,
+      documentInSession,
     });
 
     if (result.pendingId) {

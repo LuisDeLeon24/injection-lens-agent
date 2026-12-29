@@ -450,19 +450,53 @@ function readPdfValue(source: string, start: number, objects: Map<number, string
   return { text: resolved.text, end: index + indirect[0].length };
 }
 
-function markedText(content: string, key: "ActualText" | "Alt", objects: Map<number, string>): { values: string[]; unread: boolean } {
+function markedText(
+  content: string,
+  key: "ActualText" | "Alt" | "E" | "Lang",
+  objects: Map<number, string>,
+  stringsOnly = false,
+): { values: string[]; unread: boolean } {
   const values: string[] = [];
   const pattern = new RegExp(`/${key}\\b`, "g");
   let match = pattern.exec(content);
   while (match) {
-    const parsed = readPdfValue(content, match.index + match[0].length, objects);
+    const start = match.index + match[0].length;
+    let cursor = start;
+    while (content[cursor] === " " || content[cursor] === "\n" || content[cursor] === "\r") {
+      cursor += 1;
+    }
+    const indirect = content.slice(cursor).match(/^(\d+)\s+\d+\s+R/);
+    const directString = content[cursor] === "(" || (content[cursor] === "<" && content[cursor + 1] !== "<");
+    let readable = directString;
+    if (stringsOnly && indirect) {
+      const body = objects.get(Number(indirect[1]))?.trim() ?? "";
+      readable = body.startsWith("(") || (body.startsWith("<") && !body.startsWith("<<"));
+    }
+    if (stringsOnly && !readable) {
+      match = pattern.exec(content);
+      continue;
+    }
+    const parsed = readPdfValue(content, start, objects);
     if (!parsed) {
+      if (stringsOnly) {
+        match = pattern.exec(content);
+        continue;
+      }
       return { values, unread: true };
     }
     values.push(parsed.text);
     match = pattern.exec(content);
   }
   return { values, unread: false };
+}
+
+function dictionaryText(objects: Map<number, string>): string {
+  const dictionaries: string[] = [];
+  for (const body of objects.values()) {
+    const streamAt = body.search(/stream\r?\n/);
+    dictionaries.push(streamAt === -1 ? body : body.slice(0, streamAt));
+  }
+  return dictionaries.join("\n");
 }
 
 function normalizeScanText(value: string): string {
@@ -554,19 +588,25 @@ async function extractPdf(bytes: Buffer): Promise<ExtractedDocument> {
     }
     const extracted = await extractText(pdf, { mergePages: false });
     const streamText = inflated.streams.join("\n");
-    const dictionaries = [...objectBodies(source).values()].join("\n");
+    const objects = objectBodies(source);
+    if (!expandObjectStreams(source, objects)) {
+      return fail("pdf", "A PDF stream length could not be read. The file was not analyzed.");
+    }
+    const dictionaries = dictionaryText(objects);
     const searchable = `${dictionaries}\n${streamText}`;
     if (/\/JavaScript\b|\/JS\b/.test(searchable)) {
       return fail("pdf", "The PDF contains JavaScript. The file was not analyzed.");
     }
     const attachments = await extractAttachments(pdf);
-    if (attachments.length > 0 || /\/EmbeddedFiles\b/.test(searchable)) {
+    if (attachments.length > 0 || /\/EmbeddedFiles\b|\/FileAttachment\b|\/AF\b|\/EF\b/.test(dictionaries)) {
       return fail("pdf", "The PDF contains an attachment. The file was not analyzed.");
     }
-    const objects = objectBodies(source);
-    const marked = markedText(searchable, "ActualText", objects);
-    const alternate = markedText(searchable, "Alt", objects);
-    if (marked.unread || alternate.unread) {
+    const replacementText = `${[...objectBodies(source).values()].join("\n")}\n${streamText}`;
+    const marked = markedText(replacementText, "ActualText", objects);
+    const alternate = markedText(replacementText, "Alt", objects);
+    const expansion = markedText(dictionaries, "E", objects, true);
+    const language = markedText(dictionaries, "Lang", objects, true);
+    if (marked.unread || alternate.unread || expansion.unread || language.unread) {
       return fail("pdf", "PDF replacement text could not be read. The file was not analyzed.");
     }
     const operatorText: string[] = [];
@@ -672,7 +712,7 @@ async function extractPdf(bytes: Buffer): Promise<ExtractedDocument> {
     if (!walk(outline)) {
       return fail("pdf", "A PDF bookmark link could not be read. The file was not analyzed.");
     }
-    extraText.push(...marked.values, ...alternate.values, ...operatorText);
+    extraText.push(...marked.values, ...alternate.values, ...expansion.values, ...language.values, ...operatorText);
     const fields = await extractFormFields(pdf);
     for (const field of fields) {
       if (typeof field.value === "string" && field.value.trim() !== "") {

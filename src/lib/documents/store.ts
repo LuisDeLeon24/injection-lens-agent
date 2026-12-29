@@ -51,14 +51,10 @@ export async function saveDocumentScan(
     ...scan,
   };
   store().set(record.id, record);
-  if (record.flagged || !record.analyzed) {
-    sessionFlags().add(sessionKey);
-  }
+  sessionFlags().add(sessionKey);
   if (persistenceMode() !== "memory") {
     await persistDocumentScan(record);
-    if (record.flagged || !record.analyzed) {
-      await persistDocumentSessionFlag(sessionKey);
-    }
+    await persistDocumentSessionFlag(sessionKey);
   }
   return record;
 }

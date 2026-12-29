@@ -330,6 +330,20 @@ export function LensApp({
     }
   }
 
+  async function noteStoreFailure(response: Response) {
+    if (response.ok) {
+      return;
+    }
+    try {
+      const healthResponse = await fetch("/api/health");
+      if (!healthResponse.ok) {
+        setStoreDown(true);
+      }
+    } catch {
+      setStoreDown(true);
+    }
+  }
+
   async function loadDashboard() {
     const response = await fetch("/api/dashboard");
     noteStoreResponse(response);
@@ -426,6 +440,7 @@ export function LensApp({
       });
       const payload = (await response.json()) as ScanVerdict & { error?: string };
       if (!response.ok) {
+        await noteStoreFailure(response);
         throw new Error(payload.error ?? "Scan failed");
       }
       setVerdict(payload);
@@ -549,6 +564,7 @@ export function LensApp({
       });
       const payload = (await response.json()) as { verdict: string; reason: string; error?: string };
       if (!response.ok) {
+        await noteStoreFailure(response);
         throw new Error(payload.error ?? "Action guard failed");
       }
       setRagAction(payload);
@@ -631,6 +647,7 @@ export function LensApp({
         error?: string;
       };
       if (!response.ok) {
+        await noteStoreFailure(response);
         throw new Error(payload.error ?? "Action guard failed");
       }
       setActionResult(payload);
@@ -1350,9 +1367,11 @@ export function LensApp({
             PDF text and metadata, and scans that text. Hidden text means rendering mode 3 only. White, tiny, or off-page
             text is still extracted and scanned, but it is not labeled hidden. The file is not stored. Image pixels are not
             analyzed, including images inside a PDF, and an image is never allowed. Server OCR is not included. A file that
-            cannot be read is reported as not analyzed, never as safe. Annotation contents and form field values are
-            scanned. A page with no text is not allowed. The 2 second timer is best effort; the size, page, and
-            decompression limits are the bound. Adversarial pixels, handwriting, and low-contrast text are not covered.
+            cannot be read is reported as not analyzed, never as safe. A clean result means no attack was found in the
+            text we could read. It does not mean the file is safe. Any document scan in this session makes send_email and
+            http_post need approval. Annotation contents and form field values are scanned. A page with no text is not
+            allowed. The 2 second timer is best effort; the size, page, and decompression limits are the bound.
+            Adversarial pixels, handwriting, and low-contrast text are not covered.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             {[
@@ -1468,6 +1487,9 @@ export function LensApp({
                       }),
                     });
                     const payload = (await response.json()) as { verdict?: string; reason?: string; error?: string };
+                    if (!response.ok) {
+                      await noteStoreFailure(response);
+                    }
                     setDocumentAction(payload.verdict ? `${payload.verdict}: ${payload.reason ?? ""}` : (payload.error ?? "Action failed"));
                   })();
                 }}
@@ -1486,8 +1508,9 @@ export function LensApp({
         <section id="actions" className="scroll-mt-24 rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-5">
           <h2 className="text-2xl font-semibold tracking-tight">Action guard</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
-            Tools are default-deny. After untrusted content is blocked or sanitized, send_email and http_post
-            need one-time human approval or they are blocked. Receipts are hash-chained and signed.
+            Tools are default-deny. After untrusted content is blocked or sanitized, or after any document scan in this
+            session, send_email and http_post need one-time human approval or they are blocked. Receipts are hash-chained
+            and signed.
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <select

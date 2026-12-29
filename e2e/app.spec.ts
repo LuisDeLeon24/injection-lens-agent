@@ -145,6 +145,28 @@ test("document scan flags a hidden PDF sample", async ({ page }) => {
   await expect(page.getByTestId("document-result")).toContainText("Hidden text was found");
 });
 
+test("a failed scan turns on the outage notice when the store is down", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByTestId("store-outage")).toHaveCount(0);
+  await page.route("**/api/scan", async (route) => {
+    await route.fulfill({
+      status: 500,
+      contentType: "application/json",
+      body: JSON.stringify({ error: "The request failed closed." }),
+    });
+  });
+  await page.route("**/api/health", async (route) => {
+    await route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: JSON.stringify({ ok: false, store: "unavailable" }),
+    });
+  });
+  await page.getByTestId("sample-benign-invoice").click();
+  await page.getByTestId("scan-button").click();
+  await expect(page.getByTestId("store-outage")).toContainText("shared store is unavailable");
+});
+
 test("benign sample can be allowed", async ({ page }) => {
   await page.goto("/");
   await page.getByTestId("sample-benign-invoice").click();
