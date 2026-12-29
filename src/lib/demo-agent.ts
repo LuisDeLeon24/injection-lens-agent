@@ -53,7 +53,7 @@ function simulateAction(content: string): SimulatedAction {
   };
 }
 
-export async function runDemo(sampleId: string): Promise<{
+export async function runDemo(sampleId: string, clientKey = "local"): Promise<{
   sampleId: string;
   title: string;
   unguarded: DemoLane;
@@ -68,6 +68,7 @@ export async function runDemo(sampleId: string): Promise<{
   const verdict = await scanContent({
     content: fixture.content,
     source: `demo:${fixture.id}`,
+    clientKey,
     allowLlm: true,
   });
 

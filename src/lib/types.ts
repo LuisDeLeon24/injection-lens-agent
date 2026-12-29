@@ -101,6 +101,7 @@ export type ScanVerdict = {
     prevHash: string;
     signature: string;
   };
+  memoryHit?: boolean;
 };
 
 export type ScanRequest = {

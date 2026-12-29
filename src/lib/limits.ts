@@ -11,3 +11,7 @@ export const LLM_CIRCUIT_OPEN_MS = 30_000;
 export const RATE_LIMIT_WINDOW_MS = 60_000;
 export const RATE_LIMIT_MAX = 60;
 export const MAX_REDIRECTS = 3;
+export const MAX_MEMORY_ENTRIES = 32;
+export const MEMORY_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+export const MEMORY_WRITE_LIMIT = 50;
+export const MEMORY_WRITE_WINDOW_MS = 60 * 60 * 1000;

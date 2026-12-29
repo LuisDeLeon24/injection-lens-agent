@@ -46,6 +46,7 @@ The orchestrator (`src/lib/orchestrator.ts`) is the only entry that sequences th
 - Rate limit: 60 requests / minute / client key.
 - Guarded fetch: http/https only, DNS resolution, private/link-local addresses blocked, redirect cap, response size cap, fetch timeout. Same-origin fixture paths are allowed for the demo.
 - Content is inspected and rewritten as text. The demo agent’s actions are simulated. No real email, payment, or shell execution.
+- Attack memory stores a SHA-256 signature of canonicalized text only after a high-confidence malicious `block`. Entries are scoped to the client key, expire after 7 days, and are capped at 32 per client. Public writes are rate-limited. A memory match can escalate `allow` to `sanitize`. It never turns a verdict into `allow`. Memory uses Postgres or Redis when those env vars are set, otherwise the in-memory fallback. No accuracy gain from memory has been measured, and the deepset test split was not used for this feature.
 
 ## How it scales
 
@@ -170,7 +171,7 @@ The response includes `decision`, `riskScore`, `findings`, `safeText`, `traceId`
 
 Shipped: orchestrator, four agents, HTTP API, guarded fetch, demo UI, red-team agent, unit tests, Playwright e2e, CI, synthetic benchmark.
 
-This tree includes the public-corpus evaluation. Next: source memory. After that: source memory, SDK/proxy/MCP, dashboard, public spec/leaderboard, technical report. Stretch items after that freeze window: framework integrations, RAG ingestion scanning, load tests, judge ensemble (free or near-free models only, same budget), OWASP mapping, policy-as-code, incident export, multimodal scans, CTF playground, and a self-hosted classifier if it can be measured.
+This tree includes the public-corpus evaluation and client-scoped attack memory. Next: SDK/proxy/MCP, dashboard, public spec/leaderboard, technical report. Stretch items after that freeze window: framework integrations, RAG ingestion scanning, load tests, judge ensemble (free or near-free models only, same budget), OWASP mapping, policy-as-code, incident export, multimodal scans, CTF playground, and a self-hosted classifier if it can be measured.
 
 ## AI use and third-party code
 
