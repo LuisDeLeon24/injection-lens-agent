@@ -26,6 +26,7 @@ test("loads and reloads the home page during a store outage", async ({ page }) =
       DATABASE_URL: "postgresql://lens:bad@127.0.0.1:1/missing",
     },
     stdio: "ignore",
+    detached: true,
   });
   try {
     await waitFor("http://127.0.0.1:3010/");
@@ -36,7 +37,21 @@ test("loads and reloads the home page during a store outage", async ({ page }) =
     await page.reload();
     await expect(page.getByRole("heading", { name: "Injection Lens Agent" })).toBeVisible();
     await expect(page.getByTestId("store-outage")).toContainText("shared store is unavailable");
+    await page.route("**/api/health", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ ok: true, store: "ok" }),
+      });
+    });
+    await expect(page.getByTestId("store-outage")).toHaveCount(0);
   } finally {
-    child.kill("SIGTERM");
+    if (child.pid) {
+      try {
+        process.kill(-child.pid, "SIGTERM");
+      } catch {
+        child.kill("SIGTERM");
+      }
+    }
   }
 });

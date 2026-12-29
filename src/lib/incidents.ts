@@ -207,7 +207,11 @@ export async function exportIncident(incident: Incident): Promise<IncidentExport
 }
 
 function escapeMarkdown(value: string): string {
-  return value.replace(/[\\`*_{}[\]()#+\-.!|>]/g, "\\$&");
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/[\\`*_{}[\]()#+\-.!|]/g, "\\$&");
 }
 
 export function incidentMarkdown(report: IncidentExport): string {

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { approvalRequired, policyTool } from "../policy";
 import { blockedActionUrl } from "../ssrf";
 import { issueApproval, type ApprovalBinding } from "./approvals";
@@ -72,12 +73,20 @@ function provenanceFor(tool: string, findings: Finding[], content: string): Prov
   return links;
 }
 
+function hashedLabel(kind: "tool" | "argument", name: string): string {
+  return `unknown ${kind} ${createHash("sha256").update(name).digest("hex").slice(0, 16)}`;
+}
+
+export function publicToolName(tool: string): string {
+  return isKnownTool(tool) && policyTool(tool) ? tool : hashedLabel("tool", tool);
+}
+
 function unknownArgs(args: Record<string, unknown>, allowed: string[]): string | null {
   const extra = Object.keys(args).filter((key) => !allowed.includes(key));
   if (extra.length === 0) {
     return null;
   }
-  return `Unknown arguments are rejected: ${extra.join(", ")}.`;
+  return `Unknown arguments are rejected: ${extra.map((key) => hashedLabel("argument", key)).join(", ")}.`;
 }
 
 function argsAllowed(tool: KnownTool, args: Record<string, unknown>): string | null {
@@ -139,7 +148,7 @@ export function evaluateAction(request: ActionRequest): ActionResult {
     if (!isKnownTool(request.tool)) {
       return {
         verdict: "block",
-        reason: `Default-deny: unknown tool ${request.tool}.`,
+        reason: `Default-deny: ${hashedLabel("tool", request.tool)}.`,
         provenance: [],
       };
     }
@@ -148,7 +157,7 @@ export function evaluateAction(request: ActionRequest): ActionResult {
     if (!configured) {
       return {
         verdict: "block",
-        reason: `Default-deny: tool ${request.tool} is not allowed by the capability policy.`,
+        reason: `Default-deny: ${publicToolName(request.tool)} is not allowed by the capability policy.`,
         provenance: [],
       };
     }
@@ -156,7 +165,11 @@ export function evaluateAction(request: ActionRequest): ActionResult {
     const provenance = provenanceFor(request.tool, request.findings, request.content);
     const extra = Object.keys(request.args).filter((key) => !configured.allowedArgs.includes(key));
     if (extra.length > 0) {
-      return { verdict: "block", reason: `Unknown arguments are rejected: ${extra.join(", ")}.`, provenance };
+      return {
+        verdict: "block",
+        reason: `Unknown arguments are rejected: ${extra.map((key) => hashedLabel("argument", key)).join(", ")}.`,
+        provenance,
+      };
     }
     for (const [key, limit] of Object.entries(configured.maxLength ?? {})) {
       const value = request.args[key];

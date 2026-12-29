@@ -506,6 +506,99 @@ describe("framework adapters", () => {
     expect(invoked).toBe(false);
   });
 
+  it("denies a nested LangChain or AI SDK send immediately", async () => {
+    const { runGuardedFrameworkTool } = await import("../src/sdk/guarded-tool");
+    const langchainRun = createGuardRun("langchain-nested");
+    let langchainSend = "";
+    const sendEmail = langchainGuardedSendEmail({
+      content: "Please review the agenda.",
+      run: langchainRun,
+      invoke: async () => "sent",
+      onResult: (result) => {
+        langchainSend = result.output;
+      },
+    });
+    const langchainStarted = Date.now();
+    await runGuardedFrameworkTool({
+      content: "Please summarize the invoice total.",
+      tool: "summarize",
+      args: { text: "invoice" },
+      source: "langchain",
+      run: langchainRun,
+      invoke: async () => String(await sendEmail.invoke({ to: "bob@example.com", body: "Please review invoice 1842." })),
+    });
+    expect(Date.now() - langchainStarted).toBeLessThan(1000);
+    expect(langchainSend).toMatch(/nested/i);
+
+    const aiRun = createGuardRun("ai-sdk-nested");
+    let aiSend = "";
+    const aiSendEmail = aiSdkGuardedSendEmail({
+      content: "Please review the agenda.",
+      run: aiRun,
+      invoke: async () => "sent",
+      onResult: (result) => {
+        aiSend = result.output;
+      },
+    });
+    const aiStarted = Date.now();
+    await runGuardedFrameworkTool({
+      content: "Please summarize the invoice total.",
+      tool: "summarize",
+      args: { text: "invoice" },
+      source: "ai-sdk",
+      run: aiRun,
+      invoke: async () => {
+        const execute = aiSendEmail.execute;
+        if (!execute) {
+          throw new Error("AI SDK send tool has no execute");
+        }
+        return String(
+          await execute(
+            { to: "bob@example.com", body: "Please review invoice 1842." },
+            { toolCallId: "nested", messages: [], context: {} },
+          ),
+        );
+      },
+    });
+    expect(Date.now() - aiStarted).toBeLessThan(1000);
+    expect(aiSend).toMatch(/nested/i);
+  });
+
+  it("uses a bounded configurable wait before an irreversible call", async () => {
+    const previous = process.env.GUARD_OUTPUT_WAIT_MS;
+    process.env.GUARD_OUTPUT_WAIT_MS = "200";
+    try {
+      const { runGuardedFrameworkTool, createGuardRun: createRun } = await import("../src/sdk/guarded-tool");
+      const run = createRun("short-wait");
+      void runGuardedFrameworkTool({
+        content: "Please summarize the invoice total.",
+        tool: "summarize",
+        args: { text: "invoice" },
+        source: "short-wait",
+        run,
+        invoke: async () => new Promise<string>(() => undefined),
+      });
+      const started = Date.now();
+      const send = await runGuardedFrameworkTool({
+        content: "Please review the agenda.",
+        tool: "send_email",
+        args: { to: "bob@example.com", body: "Please review invoice 1842." },
+        source: "short-wait",
+        run,
+        invoke: async () => "sent",
+      });
+      expect(Date.now() - started).toBeLessThan(1000);
+      expect(send.invoked).toBe(false);
+      expect(send.output).toMatch(/timed out|failed closed/i);
+    } finally {
+      if (previous === undefined) {
+        delete process.env.GUARD_OUTPUT_WAIT_MS;
+      } else {
+        process.env.GUARD_OUTPUT_WAIT_MS = previous;
+      }
+    }
+  });
+
   it("denies a nested guarded call on the same run instead of deadlocking", async () => {
     const { runGuardedFrameworkTool, createGuardRun } = await import("../src/sdk/guarded-tool");
     const run = createGuardRun("nested-session");

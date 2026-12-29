@@ -5,7 +5,7 @@ import {
   persistIssuedApproval,
   type ApprovalBinding,
 } from "@/lib/action-guard/approvals";
-import { evaluateAction } from "@/lib/action-guard/evaluate";
+import { evaluateAction, publicToolName } from "@/lib/action-guard/evaluate";
 import { enforceRateLimit, failClosedError, jsonError, readJsonBody, rejectUnsafeMutation } from "@/lib/http";
 import { openIncident } from "@/lib/incidents";
 import { scanContent } from "@/lib/orchestrator";
@@ -62,7 +62,7 @@ export async function POST(request: Request): Promise<Response> {
           sessionKey: session.sessionKey,
           verdict,
           reason: typeof body.reason === "string" ? body.reason : "",
-          tool: actionRequest.tool,
+          tool: publicToolName(actionRequest.tool),
           contentDecision,
           content,
           findings,
