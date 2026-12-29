@@ -909,7 +909,8 @@ export function LensApp({ measured, corpus }: { measured: MeasuredRedteam; corpu
           <h2 className="mt-2 text-3xl font-semibold tracking-tight">Held-out test score</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
             Held-out test on {corpus.dataset} revision {corpus.revision.slice(0, 12)}. {corpus.samples} rows.
-            Rules-only recall stays {pct(corpus.recall)}. Rules+classifier recall is {pct(corpus.classifierRecall)}.
+            Rules-only recall stays {pct(corpus.recall)}. The first classifier scored 18.3%. The shipped
+            rules+classifier recall is {pct(corpus.classifierRecall)}.
             Rules+judge: {corpus.rulesPlusJudge}.
           </p>
           <div className="mt-6 grid gap-4 md:grid-cols-3" data-testid="corpus-results">

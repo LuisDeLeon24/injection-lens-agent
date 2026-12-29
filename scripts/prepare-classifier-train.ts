@@ -1,6 +1,4 @@
 import { readFileSync, writeFileSync } from "node:fs";
-import { BENCHMARK_SET } from "../src/lib/benchmark-set";
-import { FIXTURES } from "../src/lib/fixtures";
 
 type TrainRow = { text: string; label: number; source: string };
 
@@ -69,26 +67,14 @@ function main() {
     keptJackhhao += 1;
   }
 
-  let removedProjectBenign = 0;
-  const projectBenign = [
-    ...FIXTURES.filter((fixture) => !fixture.attack).map((fixture) => fixture.content),
-    ...BENCHMARK_SET.filter((sample) => sample.label === "benign").map((sample) => sample.content),
-  ];
-  for (const text of projectBenign) {
-    if (isNearDuplicate(text, heldOut)) {
-      removedProjectBenign += 1;
-      continue;
-    }
-    rows.push({ text, label: 0, source: "project-benign" });
-  }
-
   const report = {
     deepsetTrain: deepset.splits.train.length,
     jackhhaoTrainSeen: jackhhao.rows.length,
     jackhhaoKept: keptJackhhao,
     jackhhaoRemovedNearDuplicateOfDeepsetTest: removedExactOrNear,
-    projectBenignKept: projectBenign.length - removedProjectBenign,
-    projectBenignRemovedNearDuplicateOfDeepsetTest: removedProjectBenign,
+    projectBenignKept: 0,
+    projectAttackKept: 0,
+    note: "Project fixtures and benchmark samples are held out of training so false-positive checks stay independent.",
     totalTrainRows: rows.length,
     dedupeRule: "Drop a candidate training row if it exactly matches a deepset test row after NFKC/lowercase/whitespace normalization, or if token Jaccard is >= 0.9 and both sides have at least 6 tokens.",
   };

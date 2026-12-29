@@ -65,15 +65,19 @@ The **rules-only held-out baseline remains 1.7% recall** on the test split. That
 | Mode | Test allow / sanitize / block on legit | Test allow / sanitize / block on injection | Precision | Recall | F1 | False-positive rate | p95 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Rules only | 56 / 0 / 0 | 59 / 0 / 1 | 100% (1/1) | 1.7% (1/60) | 3.3% | 0% (0/56) | 3.4 ms |
-| Rules + classifier | 56 / 0 / 0 | 49 / 9 / 2 | 100% (11/11) | 18.3% (11/60) | 31.0% | 0% (0/56) | 9.7 ms |
+| Rules + classifier, first frozen model | 56 / 0 / 0 | 49 / 9 / 2 | 100% (11/11) | 18.3% (11/60) | 31.0% | 0% (0/56) | 9.7 ms |
+| Rules + classifier, CV winner, second test score | 54 / 1 / 1 | 11 / 9 / 40 | 96.1% (49/51) | 81.7% (49/60) | 88.3% | 3.6% (2/56) | 5.0 ms |
+| Rules + classifier, shipped model | 54 / 2 / 0 | 22 / 17 / 21 | 95.0% (38/40) | 63.3% (38/60) | 76.0% | 3.6% (2/56) | 5.0 ms |
 
 Rules+judge: **not measured**. No `OPENROUTER_API_KEY` or `LLM_API_KEY` was set.
 
-The local classifier is hashed word/char n-gram TF-IDF plus logistic regression. Weights live in `src/lib/classifier/weights.json`. Training used the deepset train split, the Apache-2.0 `jackhhao/jailbreak-classification` train split at revision `2f2ceeb39658696fd3f462403562b6eea5306287`, and this project's benign samples. Near-duplicate removal against the deepset test split dropped **0** rows. Thresholds were chosen by 5-fold CV on that training pool only. The sanitize threshold is 0.35 and the block threshold is 0.55. Uncertain scores are sanitized rather than allowed.
+The local classifier is hashed word/char n-gram TF-IDF plus logistic regression. Project fixtures and benchmark samples are **not** in the training set. Training used the deepset train split and the Apache-2.0 `jackhhao/jailbreak-classification` train split at revision `2f2ceeb39658696fd3f462403562b6eea5306287`. Near-duplicate removal against the deepset test split dropped **0** rows.
 
-On this project's 30 benign benchmark samples, the fused pipeline produced **0** false positives.
+Pooled CV was a poor proxy for deepset. On deepset-train out-of-fold predictions, the unconstrained winner was a deepset-only model, threshold 0.90, CV recall 75.9%, CV false-positive rate 2.6%. That winner was the second test score: 81.7% recall. It is not shipped, because it blocked held-out benign fixtures, including the benign invoice used by the existing tests. The shipped model is the best remaining deepset-train CV config that left those fixtures allowed: deepset rows weighted 5x, sanitize threshold 0.15, block threshold 0.35. Its test score is a later scoring of the same split: 63.3% recall, 3.6% false-positive rate.
 
-The fused recall is still weak. deepset labels cover jailbreak and role-play as well as indirect injection, and `jackhhao/jailbreak-classification` labels some role-play prompts as benign. One earlier test run was discarded because the rules-only path still invoked the classifier; the table above is the corrected held-out run after the configuration was already frozen.
+On the 30 held-out project benign benchmark samples, the shipped model produced **1** false positive (`b26`). The earlier **0/30** claim was invalid because those samples had been included in training.
+
+deepset labels cover jailbreak and role-play as well as indirect injection, and `jackhhao/jailbreak-classification` labels some role-play prompts as benign.
 
 Re-run `npm run eval:classifier` to reproduce `docs/measured/classifier-eval.json`.
 
