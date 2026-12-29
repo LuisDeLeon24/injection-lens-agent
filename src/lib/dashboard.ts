@@ -48,7 +48,7 @@ function publicDecision(trace: ScanTrace): DashboardDecision {
 }
 
 export async function buildDashboard(sessionKey: string): Promise<DashboardSnapshot> {
-  const traces = await listTraces();
+  const traces = (await listTraces()).filter((trace) => trace.source !== "ctf");
   const receipts = await listStoredReceipts();
   const decisions: Record<Decision, number> = { allow: 0, sanitize: 0, block: 0 };
   const blocksByType: Partial<Record<FindingCategory, number>> = {};

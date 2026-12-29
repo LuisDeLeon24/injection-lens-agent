@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { useMemoryPersistence } from "./helpers/memory-env";
 import { GET as getDashboard } from "../src/app/api/dashboard/route";
 import { GET as getTrace } from "../src/app/api/traces/[id]/route";
 import { POST as scan } from "../src/app/api/scan/route";
@@ -11,6 +12,14 @@ function cookieFrom(response: Response): string {
 }
 
 describe("security dashboard", () => {
+  let restore = () => {};
+  beforeEach(() => {
+    restore = useMemoryPersistence();
+  });
+  afterEach(() => {
+    restore();
+  });
+
   it("returns an honest empty state before any stored records", async () => {
     resetReceiptChain();
     const response = await getDashboard(new Request("http://lens.local/api/dashboard"));

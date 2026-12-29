@@ -1,5 +1,5 @@
 import { runRedTeam } from "@/lib/redteam/run";
-import { enforceRateLimit, jsonError } from "@/lib/http";
+import { enforceRateLimit, failClosedError } from "@/lib/http";
 
 export const maxDuration = 15;
 export const runtime = "nodejs";
@@ -12,7 +12,6 @@ export async function POST(request: Request): Promise<Response> {
   try {
     return Response.json(runRedTeam());
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Red team run failed";
-    return jsonError(message, 500);
+    return failClosedError(error, "red team failed");
   }
 }

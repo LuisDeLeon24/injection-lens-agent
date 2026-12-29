@@ -55,6 +55,7 @@ export async function scanContent(
     sessionKey?: string;
     persist?: boolean;
     useClassifier?: boolean;
+    useMemory?: boolean;
   },
 ): Promise<ScanVerdict> {
   const started = Date.now();
@@ -100,7 +101,7 @@ export async function scanContent(
   steps.push(sanitizerTimed.step);
   const sanitizer = sanitizerTimed.result;
   const memoryScope = request.sessionKey && request.sessionKey !== "" ? request.sessionKey : (request.clientKey ?? "local");
-  const memoryHit = await lookupMemory(content, memoryScope);
+  const memoryHit = request.useMemory === false ? null : await lookupMemory(content, memoryScope);
   const decision = applyMemoryDecision(sanitizer.decision, memoryHit !== null);
   if (decision !== sanitizer.decision) {
     sanitizer.decision = decision;
@@ -110,14 +111,16 @@ export async function scanContent(
     ].join("\n");
     sanitizer.rationale = `${sanitizer.rationale} A prior high-confidence block for this client matched a redacted signature, so the content was sanitized rather than allowed.`;
   }
-  await rememberHighConfidenceBlock({
-    content,
-    decision,
-    confidence: detector.confidence,
-    riskScore: detector.riskScore,
-    scope: memoryScope,
-    source: request.source ?? "paste",
-  });
+  if (request.useMemory !== false) {
+    await rememberHighConfidenceBlock({
+      content,
+      decision,
+      confidence: detector.confidence,
+      riskScore: detector.riskScore,
+      scope: memoryScope,
+      source: request.source ?? "paste",
+    });
+  }
 
   const traceId = randomUUID();
   const createdAt = new Date().toISOString();

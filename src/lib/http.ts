@@ -5,6 +5,13 @@ export function jsonError(message: string, status: number, extra?: Record<string
   return Response.json({ error: message, ...extra }, { status });
 }
 
+export const FAIL_CLOSED_MESSAGE = "The request failed closed.";
+
+export function failClosedError(error: unknown, label: string): Response {
+  console.error(label, error);
+  return jsonError(FAIL_CLOSED_MESSAGE, 500);
+}
+
 export function enforceRateLimit(request: Request): Response | null {
   const result = checkRateLimit(clientKey(request));
   if (result.ok) {

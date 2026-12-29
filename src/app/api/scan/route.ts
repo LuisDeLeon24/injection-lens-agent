@@ -1,6 +1,6 @@
 import { scanContent } from "@/lib/orchestrator";
 import { scanRequestSchema } from "@/lib/schemas";
-import { enforceRateLimit, jsonError, readJsonBody, rejectUnsafeMutation } from "@/lib/http";
+import { enforceRateLimit, failClosedError, jsonError, readJsonBody, rejectUnsafeMutation } from "@/lib/http";
 import { clientKey } from "@/lib/rate-limit";
 import { MAX_INPUT_CHARS } from "@/lib/limits";
 import { ensureSession, withSessionCookie } from "@/lib/session";
@@ -45,7 +45,6 @@ export async function POST(request: Request): Promise<Response> {
     });
     return withSessionCookie(Response.json(verdict), session.setCookie);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Scan failed";
-    return withSessionCookie(jsonError(`Fail-closed: the scan was not allowed. ${message}`, 500), session.setCookie);
+    return withSessionCookie(failClosedError(error, "scan failed"), session.setCookie);
   }
 }

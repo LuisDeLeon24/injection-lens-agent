@@ -1,6 +1,6 @@
 import { runDemo } from "@/lib/demo-agent";
 import { demoRequestSchema } from "@/lib/schemas";
-import { enforceRateLimit, jsonError, readJsonBody, rejectUnsafeMutation } from "@/lib/http";
+import { enforceRateLimit, failClosedError, jsonError, readJsonBody, rejectUnsafeMutation } from "@/lib/http";
 import { clientKey } from "@/lib/rate-limit";
 import { ensureSession, withSessionCookie } from "@/lib/session";
 
@@ -33,6 +33,9 @@ export async function POST(request: Request): Promise<Response> {
     );
   } catch (error) {
     const message = error instanceof Error ? error.message : "Demo failed";
-    return withSessionCookie(jsonError(message, message === "Unknown sample" ? 404 : 500), session.setCookie);
+    if (message === "Unknown sample") {
+      return withSessionCookie(jsonError(message, 404), session.setCookie);
+    }
+    return withSessionCookie(failClosedError(error, "demo failed"), session.setCookie);
   }
 }

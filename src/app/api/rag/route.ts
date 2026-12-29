@@ -2,7 +2,7 @@ import { retrieveChunks } from "@/lib/rag/kb";
 import { scanRetrievedChunks } from "@/lib/rag/scan";
 import { saveRagScan } from "@/lib/rag/store";
 import { ragRequestSchema } from "@/lib/schemas";
-import { enforceRateLimit, jsonError, readJsonBody, rejectUnsafeMutation } from "@/lib/http";
+import { enforceRateLimit, failClosedError, jsonError, readJsonBody, rejectUnsafeMutation } from "@/lib/http";
 import { ensureSession, withSessionCookie } from "@/lib/session";
 
 export const maxDuration = 15;
@@ -44,7 +44,6 @@ export async function POST(request: Request): Promise<Response> {
       session.setCookie,
     );
   } catch (error) {
-    const message = error instanceof Error ? error.message : "RAG scan failed";
-    return withSessionCookie(jsonError(`Fail-closed: ${message}`, 500), session.setCookie);
+    return withSessionCookie(failClosedError(error, "rag failed"), session.setCookie);
   }
 }

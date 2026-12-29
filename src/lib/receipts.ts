@@ -273,6 +273,10 @@ export function verifyReceipt(receipt: AuditReceipt): { ok: boolean; reason: str
   }
 }
 
+export function emptyReceiptHead(): ReceiptChainHead {
+  return { length: 0, lastHash: "genesis", signature: signHead(0, "genesis") };
+}
+
 export function verifyReceiptChain(
   receipts: AuditReceipt[],
   head: ReceiptChainHead | null,
@@ -285,7 +289,7 @@ export function verifyReceiptChain(
   }
   if (receipts.length === 0) {
     if (head.length === 0 && head.lastHash === "genesis") {
-      return { ok: true, reason: "Receipt chain is intact." };
+      return { ok: true, reason: "Receipt chain is empty." };
     }
     return { ok: false, reason: "Receipt chain is empty but the signed head is not." };
   }

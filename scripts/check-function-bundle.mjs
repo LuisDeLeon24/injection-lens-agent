@@ -58,6 +58,13 @@ for (const tracePath of traces) {
     failed = true;
     console.error(`${rel} is ${(bytes / (1024 * 1024)).toFixed(1)} MiB, over the 250 MiB Vercel function limit`);
   }
+  if (rel.includes(`${path.sep}api${path.sep}actions${path.sep}`) || rel.includes(`${path.sep}api${path.sep}ctf${path.sep}`)) {
+    const tracedPolicy = files.some((file) => file.replaceAll("\\", "/").endsWith("policy/capability.json"));
+    if (!tracedPolicy) {
+      failed = true;
+      console.error(`${rel} does not trace policy/capability.json`);
+    }
+  }
 }
 
 if (failed) {

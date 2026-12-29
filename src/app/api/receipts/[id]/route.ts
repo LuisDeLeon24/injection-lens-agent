@@ -1,4 +1,4 @@
-import { jsonError } from "@/lib/http";
+import { failClosedError, jsonError } from "@/lib/http";
 import { getStoredReceipt, missingRecordMessage, verifyReceipt } from "@/lib/receipts";
 import { ensureSession, withSessionCookie } from "@/lib/session";
 
@@ -11,9 +11,13 @@ export async function GET(
 ): Promise<Response> {
   const session = ensureSession(request);
   const { id } = await context.params;
-  const receipt = await getStoredReceipt(id);
-  if (!receipt || receipt.sessionKey !== session.sessionKey) {
-    return withSessionCookie(jsonError(missingRecordMessage("receipt"), 404), session.setCookie);
+  try {
+    const receipt = await getStoredReceipt(id);
+    if (!receipt || receipt.sessionKey !== session.sessionKey) {
+      return withSessionCookie(jsonError(missingRecordMessage("receipt"), 404), session.setCookie);
+    }
+    return withSessionCookie(Response.json({ receipt, verification: verifyReceipt(receipt) }), session.setCookie);
+  } catch (error) {
+    return withSessionCookie(failClosedError(error, "receipt lookup failed"), session.setCookie);
   }
-  return withSessionCookie(Response.json({ receipt, verification: verifyReceipt(receipt) }), session.setCookie);
 }

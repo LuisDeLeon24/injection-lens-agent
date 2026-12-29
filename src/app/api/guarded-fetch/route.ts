@@ -51,6 +51,10 @@ export async function POST(request: Request): Promise<Response> {
   } catch (error) {
     const message = error instanceof Error ? error.message : "Guarded fetch failed";
     const status = /blocked|invalid|Only http|credentials|Private|Too many|exceeds/i.test(message) ? 400 : 502;
+    if (status === 502) {
+      console.error("guarded fetch failed", error);
+      return withSessionCookie(jsonError("The request failed closed.", 502), session.setCookie);
+    }
     return withSessionCookie(jsonError(message, status), session.setCookie);
   }
 }

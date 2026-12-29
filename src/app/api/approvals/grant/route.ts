@@ -1,7 +1,7 @@
 import { denyStoredApproval, grantStoredApproval, loadStoredApproval } from "@/lib/action-guard/approvals";
 import { approvalMode } from "@/lib/approval-mode";
 import { approverCredentialMatches, approverEnabled, readApproverCredential } from "@/lib/approver";
-import { enforceRateLimit, jsonError, readJsonBody, rejectUnsafeMutation } from "@/lib/http";
+import { enforceRateLimit, failClosedError, jsonError, readJsonBody, rejectUnsafeMutation } from "@/lib/http";
 import { recordReceipt } from "@/lib/receipts";
 import { grantRequestSchema } from "@/lib/schemas";
 import { ensureSession, readSessionId, withSessionCookie } from "@/lib/session";
@@ -28,6 +28,7 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const session = ensureSession(request);
+  try {
   const presented = readApproverCredential(request);
   const tokenGrant = approverCredentialMatches(presented);
   if (presented !== "" && !tokenGrant) {
@@ -112,4 +113,7 @@ export async function POST(request: Request): Promise<Response> {
     }),
     session.setCookie,
   );
+  } catch (error) {
+    return withSessionCookie(failClosedError(error, "approval grant failed"), session.setCookie);
+  }
 }

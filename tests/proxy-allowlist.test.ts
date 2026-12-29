@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { useMemoryPersistence } from "./helpers/memory-env";
 import { handleChatCompletions } from "../src/lib/proxy";
 import { listReceipts, resetReceiptChain } from "../src/lib/receipts";
 import { listTraces } from "../src/lib/store";
@@ -114,6 +115,14 @@ afterEach(() => {
 });
 
 describe("proxy allowlist walk", () => {
+  let restorePersistence = () => {};
+  beforeEach(() => {
+    restorePersistence = useMemoryPersistence();
+  });
+  afterEach(() => {
+    restorePersistence();
+  });
+
   it("allows an ordinary tool schema", async () => {
     await withUpstream(async () => {
       const result = await proxy(fullRequest());

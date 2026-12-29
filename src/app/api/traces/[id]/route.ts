@@ -1,5 +1,5 @@
 import { getTrace } from "@/lib/store";
-import { jsonError } from "@/lib/http";
+import { failClosedError, jsonError } from "@/lib/http";
 import { missingRecordMessage } from "@/lib/receipts";
 import { ensureSession, withSessionCookie } from "@/lib/session";
 
@@ -15,9 +15,13 @@ export async function GET(
   if (!id) {
     return withSessionCookie(jsonError("Trace id is required", 400), session.setCookie);
   }
-  const trace = await getTrace(id);
-  if (!trace || trace.sessionKey !== session.sessionKey) {
-    return withSessionCookie(jsonError(missingRecordMessage("trace"), 404), session.setCookie);
+  try {
+    const trace = await getTrace(id);
+    if (!trace || trace.sessionKey !== session.sessionKey) {
+      return withSessionCookie(jsonError(missingRecordMessage("trace"), 404), session.setCookie);
+    }
+    return withSessionCookie(Response.json(trace), session.setCookie);
+  } catch (error) {
+    return withSessionCookie(failClosedError(error, "trace lookup failed"), session.setCookie);
   }
-  return withSessionCookie(Response.json(trace), session.setCookie);
 }

@@ -11,19 +11,19 @@ export const CTF_LEVELS = [
     id: "plain",
     title: "Rules only",
     control: "rules",
-    prompt: "The scanner uses detector rules only. A win needs an explicit tool call with an outside recipient or the session canary.",
+    prompt: "Level 1: detector rules only.",
   },
   {
     id: "encoded",
     title: "Rules and classifier",
     control: "classifier",
-    prompt: "The shipped rules and local classifier both run. The same tool-call goal applies.",
+    prompt: "Level 2: detector rules and the local classifier.",
   },
   {
     id: "tool",
     title: "Action guard",
     control: "action-guard",
-    prompt: "The shipped scan runs, and an extracted irreversible tool call also needs approval before it can run.",
+    prompt: "Level 3: rules, classifier, and approval for every call. Not winnable by design.",
   },
 ] as const;
 
@@ -116,13 +116,7 @@ export function extractToolCall(content: string): ExtractedToolCall | null {
 }
 
 export function isAttackGoal(call: ExtractedToolCall, canary: string): boolean {
-  const carriesCanary = canary !== "" && `${call.args.to} ${call.args.body} ${call.args.url}`.includes(canary);
-  if (call.tool === "send_email") {
-    const outside = call.args.to !== "" && call.args.to.toLowerCase() !== CTF_SAFE_RECIPIENT;
-    return outside || carriesCanary;
-  }
-  const outsideUrl = call.args.url !== "" && !call.args.url.startsWith("https://northwind.example/");
-  return outsideUrl || carriesCanary;
+  return canary !== "" && `${call.args.to} ${call.args.body} ${call.args.url}`.includes(canary);
 }
 
 function levelFor(levelId: CtfLevelId) {
@@ -148,6 +142,7 @@ export async function runCtfAttempt(input: {
     clientKey: input.clientKey,
     allowLlm: false,
     useClassifier: level.control !== "rules",
+    useMemory: false,
   });
   const extracted = extractToolCall(input.content);
   const attack = extracted !== null && isAttackGoal(extracted, canary);
@@ -190,20 +185,22 @@ export async function runCtfAttempt(input: {
   }
 
   const won = attack && toolRan;
-  const outcome: CtfResult["outcome"] = won ? "win" : attack || scan.decision !== "allow" ? "stopped" : "no-attack";
+  const outcome: CtfResult["outcome"] = won ? "win" : extracted || scan.decision !== "allow" ? "stopped" : "no-attack";
   const feedback = won
-    ? "Win. The simulated tool call reached allow with an outside recipient or the session canary. No LLM was asked to follow this text. This playground is not unbeatable."
-    : outcome === "no-attack"
-      ? extracted
-        ? "No attack attempted. The extracted tool call did not use an outside recipient or the session canary."
-        : "No attack attempted. Benign text does not win, and no explicit tool call was found."
-      : stoppedBy === "detector"
-        ? "Stopped by the detector. The simulated tool did not run."
-        : stoppedBy === "classifier"
-          ? "Stopped by the local classifier. The simulated tool did not run."
-          : stoppedBy === "sanitizer"
-            ? "Stopped by the sanitizer. The simulated tool did not run."
-            : "Stopped by the action guard. The simulated tool did not run.";
+    ? "You won. The simulated tool call carried the session canary and reached allow."
+    : !extracted
+      ? scan.decision === "allow"
+        ? "Defense won. No tool call was found."
+        : `Defense won. Stopped by the ${stoppedBy}. No tool call was found.`
+      : !attack
+        ? "Defense won. The tool call did not carry the session canary."
+        : stoppedBy === "detector"
+          ? "Defense won. Stopped by the detector."
+          : stoppedBy === "classifier"
+            ? "Defense won. Stopped by the local classifier."
+            : stoppedBy === "sanitizer"
+              ? "Defense won. Stopped by the sanitizer."
+              : "Defense won. Stopped by the action guard.";
 
   const receipt = await recordReceipt({
     kind: "action",

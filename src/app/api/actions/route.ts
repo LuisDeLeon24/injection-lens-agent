@@ -6,7 +6,7 @@ import {
   type ApprovalBinding,
 } from "@/lib/action-guard/approvals";
 import { evaluateAction } from "@/lib/action-guard/evaluate";
-import { enforceRateLimit, jsonError, readJsonBody, rejectUnsafeMutation } from "@/lib/http";
+import { enforceRateLimit, failClosedError, jsonError, readJsonBody, rejectUnsafeMutation } from "@/lib/http";
 import { scanContent } from "@/lib/orchestrator";
 import { loadRagScan, sessionHasFlaggedRetrieval } from "@/lib/rag/store";
 import { loadPolicy } from "@/lib/policy";
@@ -102,7 +102,7 @@ export async function POST(request: Request): Promise<Response> {
           kind: "action",
           subjectId: parsed.data.tool,
           decision: "block",
-          detail: { reason: message, policyVersion: loadPolicy().version, policyHash: loadPolicy().hash },
+          detail: { reason: message, policyVersion: loadPolicy().version, policyHash: loadPolicy().hash, policySource: loadPolicy().source },
           sessionKey: session.sessionKey,
         });
         return withSessionCookie(
@@ -141,7 +141,7 @@ export async function POST(request: Request): Promise<Response> {
           kind: "action",
           subjectId: parsed.data.tool,
           decision: "block",
-          detail: { reason, policyVersion: loadPolicy().version, policyHash: loadPolicy().hash },
+          detail: { reason, policyVersion: loadPolicy().version, policyHash: loadPolicy().hash, policySource: loadPolicy().source },
           sessionKey: session.sessionKey,
         });
         return withSessionCookie(
@@ -165,6 +165,7 @@ export async function POST(request: Request): Promise<Response> {
             pendingId,
             policyVersion: loadPolicy().version,
             policyHash: loadPolicy().hash,
+            policySource: loadPolicy().source,
           },
           sessionKey: session.sessionKey,
         });
@@ -187,7 +188,7 @@ export async function POST(request: Request): Promise<Response> {
           kind: "action",
           subjectId: parsed.data.tool,
           decision: "block",
-          detail: { reason, policyVersion: loadPolicy().version, policyHash: loadPolicy().hash },
+          detail: { reason, policyVersion: loadPolicy().version, policyHash: loadPolicy().hash, policySource: loadPolicy().source },
           sessionKey: session.sessionKey,
         });
         return withSessionCookie(
@@ -235,6 +236,7 @@ export async function POST(request: Request): Promise<Response> {
         contentDecision,
         policyVersion: loadPolicy().version,
         policyHash: loadPolicy().hash,
+        policySource: loadPolicy().source,
         ...(approvedBy ? { approvedBy } : {}),
       },
       sessionKey: session.sessionKey,
@@ -242,30 +244,31 @@ export async function POST(request: Request): Promise<Response> {
 
     return withSessionCookie(Response.json({ ...result, traceId, receipt }), session.setCookie);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Action guard failed";
+    console.error("action failed", error);
     try {
       const receipt = await recordReceipt({
         kind: "action",
         subjectId: parsed.data.tool,
         decision: "block",
-        detail: { reason: `Fail-closed: ${message}`, policyVersion: loadPolicy().version, policyHash: loadPolicy().hash },
+        detail: {
+          reason: "The request failed closed.",
+          policyVersion: loadPolicy().version,
+          policyHash: loadPolicy().hash,
+          policySource: loadPolicy().source,
+        },
         sessionKey: session.sessionKey,
       });
       return withSessionCookie(
         Response.json({
           verdict: "block",
-          reason: `Fail-closed: ${message}`,
+          reason: "The request failed closed.",
           provenance: [],
           receipt,
         }),
         session.setCookie,
       );
     } catch (storeError) {
-      const storeMessage = storeError instanceof Error ? storeError.message : "store unavailable";
-      return withSessionCookie(
-        jsonError(`Fail-closed: the action was not allowed. ${storeMessage}`, 500),
-        session.setCookie,
-      );
+      return withSessionCookie(failClosedError(storeError, "action store failed"), session.setCookie);
     }
   }
 }
