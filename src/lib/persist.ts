@@ -669,6 +669,38 @@ export async function loadRagSessionFlag(sessionKey: string): Promise<boolean> {
   return false;
 }
 
+export async function persistDocumentSessionFlag(sessionKey: string): Promise<void> {
+  const mode = persistenceMode();
+  if (mode === "postgres") {
+    await sql(
+      `insert into document_session_flags (session_key, flagged, updated_at)
+       values ($1, true, now())
+       on conflict (session_key) do update set flagged = true, updated_at = now()`,
+      [sessionKey],
+    );
+    return;
+  }
+  if (mode === "redis") {
+    await redisCommand(["SET", `document-session:${sessionKey}`, "1", "EX", 60 * 60 * 24 * 7]);
+  }
+}
+
+export async function loadDocumentSessionFlag(sessionKey: string): Promise<boolean> {
+  const mode = persistenceMode();
+  if (mode === "postgres") {
+    const rows = await sql<{ flagged: boolean }>(
+      "select flagged from document_session_flags where session_key = $1 limit 1",
+      [sessionKey],
+    );
+    return rows[0]?.flagged === true;
+  }
+  if (mode === "redis") {
+    const payload = await redisCommand(["GET", `document-session:${sessionKey}`]);
+    return payload === "1";
+  }
+  return false;
+}
+
 export async function persistDocumentScan(record: StoredDocumentScan): Promise<void> {
   const mode = persistenceMode();
   if (mode === "postgres") {

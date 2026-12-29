@@ -1304,12 +1304,14 @@ export function LensApp({
         </section>
 
         <section id="documents" className="scroll-mt-24 rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-5">
-          <h2 className="text-2xl font-semibold tracking-tight">Image and document scan</h2>
+          <h2 className="text-2xl font-semibold tracking-tight">Document scan</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
             Upload a PDF, PNG, or JPEG, or pick a bundled sample. The server checks the file type from its bytes, extracts
-            PDF text, metadata, and hidden PDF text, and scans that text. The file is not stored. Image pixels are not
-            analyzed, and server OCR is not included. A file that cannot be read is reported as not analyzed, never as safe.
-            Adversarial pixels, handwriting, and low-contrast text are not covered.
+            PDF text and metadata, and scans that text. Hidden text means rendering mode 3 only. White, tiny, or off-page
+            text is still extracted and scanned, but it is not labeled hidden. The file is not stored. Image pixels are not
+            analyzed, including images inside a PDF, and an image is never allowed. Server OCR is not included. A file that
+            cannot be read is reported as not analyzed, never as safe. Adversarial pixels, handwriting, and low-contrast
+            text are not covered.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             {[

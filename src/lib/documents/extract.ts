@@ -3,7 +3,9 @@ import {
   DOCUMENT_TIMEOUT_MS,
   MAX_DOCUMENT_BYTES,
   MAX_DOCUMENT_DIMENSION,
+  MAX_DOCUMENT_INFLATED_BYTES,
   MAX_DOCUMENT_PAGES,
+  MAX_DOCUMENT_STREAM_BYTES,
 } from "../limits";
 
 export type DocumentKind = "pdf" | "png" | "jpeg";
@@ -18,6 +20,7 @@ export type ExtractedDocument = {
   pages: number;
   width: number | null;
   height: number | null;
+  pixelsAnalyzed: boolean;
 };
 
 function fail(kind: DocumentKind, reason: string): ExtractedDocument {
@@ -31,6 +34,7 @@ function fail(kind: DocumentKind, reason: string): ExtractedDocument {
     pages: 0,
     width: null,
     height: null,
+    pixelsAnalyzed: false,
   };
 }
 
@@ -57,8 +61,14 @@ function decodePdfString(raw: string): string {
     .replace(/\\\\/g, "\\");
 }
 
-function pdfStreams(source: string): string[] {
+function inflateLimited(raw: Buffer, remaining: number): Buffer {
+  const limit = Math.min(MAX_DOCUMENT_STREAM_BYTES, remaining);
+  return inflateSync(raw, { maxOutputLength: limit });
+}
+
+function pdfStreams(source: string): { streams: string[]; overflow: boolean } {
   const streams: string[] = [];
+  let inflated = 0;
   const pattern = /stream\r?\n([\s\S]*?)endstream/g;
   let match = pattern.exec(source);
   while (match) {
@@ -66,16 +76,29 @@ function pdfStreams(source: string): string[] {
     const header = source.slice(Math.max(0, match.index - 180), match.index);
     if (/\/Filter\s*\/FlateDecode/.test(header)) {
       try {
-        streams.push(inflateSync(raw).toString("latin1"));
-      } catch {
-        streams.push("");
+        const remaining = MAX_DOCUMENT_INFLATED_BYTES - inflated;
+        if (remaining <= 0) {
+          return { streams, overflow: true };
+        }
+        const out = inflateLimited(raw, remaining);
+        inflated += out.length;
+        streams.push(out.toString("latin1"));
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "";
+        if (/maxOutputLength|larger than|too large/i.test(message)) {
+          return { streams, overflow: true };
+        }
       }
     } else {
+      inflated += raw.length;
+      if (raw.length > MAX_DOCUMENT_STREAM_BYTES || inflated > MAX_DOCUMENT_INFLATED_BYTES) {
+        return { streams, overflow: true };
+      }
       streams.push(raw.toString("latin1"));
     }
     match = pattern.exec(source);
   }
-  return streams;
+  return { streams, overflow: false };
 }
 
 function extractPdfText(content: string): { visible: string[]; hidden: string[] } {
@@ -101,54 +124,87 @@ function extractPdfText(content: string): { visible: string[]; hidden: string[] 
   return { visible, hidden };
 }
 
-function pdfMetadata(source: string): Record<string, string> {
-  const metadata: Record<string, string> = {};
-  for (const key of ["Title", "Author", "Subject", "Keywords", "Producer"]) {
-    const match = source.match(new RegExp(`/${key}\\s*\\((?:\\\\.|[^\\\\)])*\\)`));
-    if (match) {
-      const inner = match[0].slice(match[0].indexOf("(") + 1, -1);
-      metadata[key.toLowerCase()] = decodePdfString(inner);
-    }
-  }
-  return metadata;
-}
-
-function extractPdf(bytes: Buffer): ExtractedDocument {
+async function extractPdf(bytes: Buffer): Promise<ExtractedDocument> {
   const source = bytes.toString("latin1");
-  const pages = (source.match(/\/Type\s*\/Page(?!s)/g) ?? []).length;
-  if (pages === 0) {
-    return fail("pdf", "The PDF page tree could not be read. The file was not analyzed.");
+  if (/\/Encrypt\b/.test(source)) {
+    return fail("pdf", "The PDF is encrypted. The file was not analyzed.");
   }
-  if (pages > MAX_DOCUMENT_PAGES) {
-    return fail("pdf", `The PDF has more than ${MAX_DOCUMENT_PAGES} pages. The file was not analyzed.`);
+  const inflated = pdfStreams(source);
+  if (inflated.overflow) {
+    return fail("pdf", "A PDF stream exceeded the decompression limit. The file was not analyzed.");
   }
-  const streams = pdfStreams(source);
-  const visible: string[] = [];
-  const hidden: string[] = [];
-  for (const stream of streams) {
-    const extracted = extractPdfText(stream);
-    visible.push(...extracted.visible);
-    hidden.push(...extracted.hidden);
+  const { extractText, getDocumentProxy, getMeta } = await import("unpdf");
+  let pdf;
+  try {
+    pdf = await getDocumentProxy(new Uint8Array(bytes), {
+      useWorkerFetch: false,
+      useSystemFonts: false,
+      disableFontFace: true,
+      disableAutoFetch: true,
+      verbosity: 0,
+    });
+  } catch {
+    return fail("pdf", "The PDF could not be read. The file was not analyzed.");
   }
-  const text = [...visible, ...hidden].join("\n").trim();
-  if (text === "") {
-    return fail("pdf", "No PDF text layer was found. The file was not analyzed.");
+  try {
+    if (pdf.numPages > MAX_DOCUMENT_PAGES) {
+      return fail("pdf", `The PDF has more than ${MAX_DOCUMENT_PAGES} pages. The file was not analyzed.`);
+    }
+    const extracted = await extractText(pdf, { mergePages: true });
+    const meta = await getMeta(pdf);
+    const metadata: Record<string, string> = {};
+    for (const [key, value] of Object.entries(meta.info ?? {})) {
+      if (typeof value === "string" && value.trim() !== "") {
+        metadata[key.toLowerCase()] = value;
+      }
+    }
+    let hasImage = false;
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+      const page = await pdf.getPage(pageNumber);
+      const operators = await page.getOperatorList();
+      if (operators.fnArray.some((fn) => fn === 83 || fn === 85 || fn === 86 || fn === 88 || fn === 90)) {
+        hasImage = true;
+      }
+    }
+    const hidden = inflated.streams.flatMap((stream) => extractPdfText(stream).hidden);
+    const text = [extracted.text, ...Object.values(metadata)].join("\n").trim();
+    if (text === "") {
+      return fail("pdf", "No PDF text layer was found. The file was not analyzed.");
+    }
+    const imageNote = hasImage ? " The PDF contains an image. Image pixels were not analyzed." : "";
+    return {
+      kind: "pdf",
+      analyzed: true,
+      reason:
+        (hidden.length > 0
+          ? "PDF text and metadata were scanned. Text drawn with rendering mode 3 was labeled hidden."
+          : "PDF text and metadata were scanned.") + imageNote,
+      text,
+      hiddenText: hidden.join("\n"),
+      metadata,
+      pages: pdf.numPages,
+      width: null,
+      height: null,
+      pixelsAnalyzed: !hasImage,
+    };
+  } catch {
+    return fail("pdf", "The PDF could not be read. The file was not analyzed.");
+  } finally {
+    await pdf.loadingTask.destroy();
   }
-  return {
-    kind: "pdf",
-    analyzed: true,
-    reason: hidden.length > 0 ? "Hidden PDF text was extracted and scanned." : "PDF text layer and metadata were scanned.",
-    text,
-    hiddenText: hidden.join("\n"),
-    metadata: pdfMetadata(source),
-    pages,
-    width: null,
-    height: null,
-  };
 }
 
-function pngText(bytes: Buffer): string[] {
+function inflatePngText(raw: Buffer): string | null {
+  try {
+    return inflateLimited(raw, MAX_DOCUMENT_STREAM_BYTES).toString("utf8");
+  } catch {
+    return null;
+  }
+}
+
+function pngText(bytes: Buffer): { texts: string[]; unread: boolean } {
   const texts: string[] = [];
+  let unread = false;
   let offset = 8;
   while (offset + 8 <= bytes.length) {
     const length = bytes.readUInt32BE(offset);
@@ -159,13 +215,42 @@ function pngText(bytes: Buffer): string[] {
       if (split >= 0) {
         texts.push(data.subarray(split + 1).toString("latin1"));
       }
+    } else if (type === "zTXt") {
+      const split = data.indexOf(0);
+      const inflated = split >= 0 ? inflatePngText(data.subarray(split + 2)) : null;
+      if (inflated === null) {
+        unread = true;
+      } else {
+        texts.push(inflated);
+      }
+    } else if (type === "iTXt") {
+      const split = data.indexOf(0);
+      if (split < 0 || split + 2 >= data.length) {
+        unread = true;
+      } else {
+        const compressed = data[split + 1] === 1;
+        const cursor = split + 3;
+        const languageEnd = data.indexOf(0, cursor);
+        const translatedEnd = languageEnd >= 0 ? data.indexOf(0, languageEnd + 1) : -1;
+        if (translatedEnd < 0) {
+          unread = true;
+        } else {
+          const payload = data.subarray(translatedEnd + 1);
+          const text = compressed ? inflatePngText(payload) : payload.toString("utf8");
+          if (text === null) {
+            unread = true;
+          } else {
+            texts.push(text);
+          }
+        }
+      }
     }
     if (type === "IEND") {
       break;
     }
     offset += 12 + length;
   }
-  return texts;
+  return { texts, unread };
 }
 
 function extractPng(bytes: Buffer): ExtractedDocument {
@@ -177,30 +262,36 @@ function extractPng(bytes: Buffer): ExtractedDocument {
   if (width < 1 || height < 1 || width > MAX_DOCUMENT_DIMENSION || height > MAX_DOCUMENT_DIMENSION) {
     return fail("png", "The image dimensions are outside the allowed range. The file was not analyzed.");
   }
-  const embedded = pngText(bytes).join("\n").trim();
+  const png = pngText(bytes);
+  if (png.unread) {
+    return fail("png", "A PNG text chunk could not be read. The file was not analyzed.");
+  }
+  const embedded = png.texts.join("\n").trim();
   if (embedded === "") {
     return {
       kind: "png",
       analyzed: false,
-      reason: "Image pixels were not analyzed. No embedded text was found, so the file was not treated as safe.",
+      reason: "Metadata scanned, pixels not analyzed. No embedded text was found, so the file was not treated as safe.",
       text: "",
       hiddenText: "",
       metadata: {},
       pages: 1,
       width,
       height,
+      pixelsAnalyzed: false,
     };
   }
   return {
     kind: "png",
     analyzed: true,
-    reason: "PNG embedded text was scanned. Image pixels were not analyzed.",
+    reason: "Metadata scanned, pixels not analyzed.",
     text: embedded,
-    hiddenText: embedded,
+    hiddenText: "",
     metadata: {},
     pages: 1,
     width,
     height,
+    pixelsAnalyzed: false,
   };
 }
 
@@ -231,17 +322,18 @@ function extractJpeg(bytes: Buffer): ExtractedDocument {
   return {
     kind: "jpeg",
     analyzed: false,
-    reason: "Image pixels were not analyzed. The file was not treated as safe.",
+    reason: "Metadata scanned, pixels not analyzed. The file was not treated as safe.",
     text: "",
     hiddenText: "",
     metadata: {},
     pages: 1,
     width: size.width,
     height: size.height,
+    pixelsAnalyzed: false,
   };
 }
 
-export function extractDocument(bytes: Buffer): ExtractedDocument {
+export async function extractDocument(bytes: Buffer): Promise<ExtractedDocument> {
   if (bytes.length === 0 || bytes.length > MAX_DOCUMENT_BYTES) {
     return {
       kind: "pdf",
@@ -253,6 +345,7 @@ export function extractDocument(bytes: Buffer): ExtractedDocument {
       pages: 0,
       width: null,
       height: null,
+      pixelsAnalyzed: false,
     };
   }
   const kind = detectKind(bytes);
@@ -267,12 +360,19 @@ export function extractDocument(bytes: Buffer): ExtractedDocument {
       pages: 0,
       width: null,
       height: null,
+      pixelsAnalyzed: false,
     };
   }
-  const started = Date.now();
-  const extracted = kind === "pdf" ? extractPdf(bytes) : kind === "png" ? extractPng(bytes) : extractJpeg(bytes);
-  if (Date.now() - started > DOCUMENT_TIMEOUT_MS) {
-    return fail(kind, "Document analysis timed out. The file was not analyzed.");
+  const work = kind === "pdf" ? extractPdf(bytes) : Promise.resolve(kind === "png" ? extractPng(bytes) : extractJpeg(bytes));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<ExtractedDocument>((resolve) => {
+    timer = setTimeout(() => resolve(fail(kind, "Document analysis timed out. The file was not analyzed.")), DOCUMENT_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([work, timeout]);
+  } finally {
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
-  return extracted;
 }

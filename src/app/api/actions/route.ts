@@ -9,7 +9,7 @@ import { evaluateAction } from "@/lib/action-guard/evaluate";
 import { enforceRateLimit, failClosedError, jsonError, readJsonBody, rejectUnsafeMutation } from "@/lib/http";
 import { openIncident } from "@/lib/incidents";
 import { scanContent } from "@/lib/orchestrator";
-import { loadDocumentScan } from "@/lib/documents/store";
+import { loadDocumentScan, sessionHasFlaggedDocument } from "@/lib/documents/store";
 import { loadRagScan, sessionHasFlaggedRetrieval } from "@/lib/rag/store";
 import { loadPolicy } from "@/lib/policy";
 import { missingRecordMessage, recordReceipt } from "@/lib/receipts";
@@ -84,7 +84,7 @@ export async function POST(request: Request): Promise<Response> {
     let contentDecision: Decision = "block";
     let findings: Finding[] = [];
     let traceId = actionRequest.traceId ?? "";
-    let retrievedFlagged = await sessionHasFlaggedRetrieval(session.sessionKey);
+    let retrievedFlagged = (await sessionHasFlaggedRetrieval(session.sessionKey)) || (await sessionHasFlaggedDocument(session.sessionKey));
     let documentUnanalyzed = false;
 
     if (actionRequest.ragId) {

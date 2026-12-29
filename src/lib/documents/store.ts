@@ -1,5 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { loadPersistedDocumentScan, persistDocumentScan, persistenceMode } from "../persist";
+import {
+  loadDocumentSessionFlag,
+  loadPersistedDocumentScan,
+  persistDocumentScan,
+  persistDocumentSessionFlag,
+  persistenceMode,
+} from "../persist";
 import type { Decision, Finding } from "../types";
 
 export type StoredDocumentScan = {
@@ -14,15 +20,24 @@ export type StoredDocumentScan = {
   reason: string;
 };
 
-const memory = globalThis as unknown as { documentScanMemory?: Map<string, StoredDocumentScan> };
+const memory = globalThis as unknown as {
+  documentScanMemory?: Map<string, StoredDocumentScan>;
+  documentSessionFlags?: Set<string>;
+};
 
 function store(): Map<string, StoredDocumentScan> {
   memory.documentScanMemory ??= new Map();
   return memory.documentScanMemory;
 }
 
+function sessionFlags(): Set<string> {
+  memory.documentSessionFlags ??= new Set();
+  return memory.documentSessionFlags;
+}
+
 export function resetDocumentScans(): void {
   memory.documentScanMemory = new Map();
+  memory.documentSessionFlags = new Set();
 }
 
 export async function saveDocumentScan(
@@ -36,10 +51,30 @@ export async function saveDocumentScan(
     ...scan,
   };
   store().set(record.id, record);
+  if (record.flagged || !record.analyzed) {
+    sessionFlags().add(sessionKey);
+  }
   if (persistenceMode() !== "memory") {
     await persistDocumentScan(record);
+    if (record.flagged || !record.analyzed) {
+      await persistDocumentSessionFlag(sessionKey);
+    }
   }
   return record;
+}
+
+export async function sessionHasFlaggedDocument(sessionKey: string): Promise<boolean> {
+  if (sessionFlags().has(sessionKey)) {
+    return true;
+  }
+  if (persistenceMode() === "memory") {
+    return false;
+  }
+  const flagged = await loadDocumentSessionFlag(sessionKey);
+  if (flagged) {
+    sessionFlags().add(sessionKey);
+  }
+  return flagged;
 }
 
 export async function loadDocumentScan(id: string, sessionKey: string): Promise<StoredDocumentScan | null> {

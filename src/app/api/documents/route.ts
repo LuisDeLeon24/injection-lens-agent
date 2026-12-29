@@ -15,7 +15,7 @@ export async function GET(): Promise<Response> {
     limits: {
       maxBytes: MAX_DOCUMENT_BYTES,
       types: ["pdf", "png", "jpeg"],
-      ocr: "Server OCR is not included. Image pixels are not analyzed. Client-supplied text is untrusted.",
+      ocr: "Server OCR is not included. Image pixels are not analyzed.",
     },
   });
 }
@@ -37,7 +37,7 @@ export async function POST(request: Request): Promise<Response> {
   if (Buffer.byteLength(raw) > MAX_DOCUMENT_REQUEST_BYTES) {
     return jsonError("Request body is too large", 413);
   }
-  let body: { sampleId?: unknown; contentBase64?: unknown; url?: unknown; clientText?: unknown };
+  let body: { sampleId?: unknown; contentBase64?: unknown; url?: unknown };
   try {
     body = JSON.parse(raw) as typeof body;
   } catch {
@@ -59,10 +59,9 @@ export async function POST(request: Request): Promise<Response> {
     } else {
       return withSessionCookie(jsonError("Provide a sampleId or contentBase64", 400), session.setCookie);
     }
-    const extracted = extractDocument(bytes);
-    const clientText = typeof body.clientText === "string" ? body.clientText.slice(0, 8_000) : "";
-    const scanText = [extracted.text, clientText].filter((part) => part !== "").join("\n");
-    if (!extracted.analyzed && clientText === "") {
+    const extracted = await extractDocument(bytes);
+    const scanText = [extracted.text, extracted.hiddenText].filter((part) => part !== "").join("\n");
+    if (!extracted.analyzed) {
       const stored = await saveDocumentScan(session.sessionKey, {
         analyzed: false,
         flagged: true,
@@ -83,7 +82,6 @@ export async function POST(request: Request): Promise<Response> {
           height: extracted.height,
           metadata: extracted.metadata,
           hiddenTextFound: false,
-          clientTextUntrusted: false,
         }),
         session.setCookie,
       );
@@ -94,19 +92,21 @@ export async function POST(request: Request): Promise<Response> {
       sessionKey: session.sessionKey,
       allowLlm: false,
     });
+    const pixelsUnread = !extracted.pixelsAnalyzed;
+    const decision = pixelsUnread && scanned.decision === "allow" ? "sanitize" : scanned.decision;
     const stored = await saveDocumentScan(session.sessionKey, {
       analyzed: true,
-      flagged: scanned.decision !== "allow" || !extracted.analyzed,
-      decision: scanned.decision,
+      flagged: decision !== "allow" || pixelsUnread,
+      decision,
       text: scanText,
       findings: scanned.findings,
-      reason: extracted.analyzed ? extracted.reason : `${extracted.reason} Client-supplied text was scanned as untrusted.`,
+      reason: extracted.reason,
     });
     return withSessionCookie(
       Response.json({
         documentId: stored.id,
-        analyzed: extracted.analyzed || clientText !== "",
-        decision: scanned.decision,
+        analyzed: true,
+        decision,
         reason: stored.reason,
         kind: extracted.kind,
         pages: extracted.pages,
@@ -114,7 +114,6 @@ export async function POST(request: Request): Promise<Response> {
         height: extracted.height,
         metadata: extracted.metadata,
         hiddenTextFound: extracted.hiddenText !== "",
-        clientTextUntrusted: clientText !== "",
         findings: scanned.findings.map((finding) => ({
           ruleId: finding.ruleId,
           category: finding.category,
