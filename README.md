@@ -113,6 +113,7 @@ Checks:
 ```bash
 npm run lint
 npm test
+npm run test:examples
 npm run typecheck
 npm run build
 npx playwright install chromium
@@ -157,6 +158,43 @@ The response includes `decision`, `riskScore`, `findings`, `safeText`, `traceId`
 
 `GET /api/receipts/:id` and `GET /api/receipts/verify` return hash-chained signed audit receipts and the verification result.
 
+## SDK, proxy, and MCP quickstart
+
+This package is private and is not published to npm. The SDK, proxy, and MCP server call the same scan and action-guard core.
+
+SDK, in process:
+
+```ts
+import { guardToolCall } from "./src/sdk";
+
+const guarded = await guardToolCall({
+  content: untrustedText,
+  tool: "send_email",
+  args: { to: "team@example.com", body: "..." },
+  invoke: async (args) => sendEmail(args),
+});
+```
+
+The tool runs only when the action verdict is `allow` or `sanitize`. Errors fail closed and the tool is not invoked.
+
+LLM proxy: `POST /api/proxy/v1/chat/completions`. It stays disabled unless `PROXY_AUTH_TOKEN` is set. Callers must send `Authorization: Bearer <PROXY_AUTH_TOKEN>`. An upstream key may be passed in `x-upstream-authorization` or taken from the server LLM env. The proxy does not log or persist those keys, and it only forwards to the configured upstream URL.
+
+MCP server over stdio:
+
+```bash
+npm run mcp
+```
+
+It exposes `scan` and `guard`.
+
+Runnable examples, with no API key:
+
+```bash
+npm run test:examples
+```
+
+That command runs `examples/sdk-guard-tool.ts`, `examples/proxy-chat.ts` against a mock upstream, and `examples/mcp-scan.ts`.
+
 ## Walkthrough script (90-120 seconds)
 
 1. Open the app. The landing page is light by default; the header toggle switches to dark mode. Say the pipeline works with no API key.
@@ -171,7 +209,7 @@ The response includes `decision`, `riskScore`, `findings`, `safeText`, `traceId`
 
 Shipped: orchestrator, four agents, HTTP API, guarded fetch, demo UI, red-team agent, unit tests, Playwright e2e, CI, synthetic benchmark.
 
-This tree includes the public-corpus evaluation and client-scoped attack memory. Next: SDK/proxy/MCP, dashboard, public spec/leaderboard, technical report. Stretch items after that freeze window: framework integrations, RAG ingestion scanning, load tests, judge ensemble (free or near-free models only, same budget), OWASP mapping, policy-as-code, incident export, multimodal scans, CTF playground, and a self-hosted classifier if it can be measured.
+This tree includes the public-corpus evaluation, client-scoped attack memory, and the SDK, LLM proxy, and MCP server. Next: dashboard, public spec/leaderboard, technical report. Stretch items after that freeze window: framework integrations, RAG ingestion scanning, load tests, judge ensemble (free or near-free models only, same budget), OWASP mapping, policy-as-code, incident export, multimodal scans, CTF playground, and a self-hosted classifier if it can be measured.
 
 ## AI use and third-party code
 

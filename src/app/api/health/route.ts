@@ -1,4 +1,5 @@
 import { readLlmConfig } from "@/lib/llm";
+import { proxyEnabled } from "@/lib/proxy";
 import { spendSnapshot } from "@/lib/spend";
 
 export async function GET(): Promise<Response> {
@@ -12,5 +13,6 @@ export async function GET(): Promise<Response> {
     model: llm?.model ?? null,
     baseUrl: llm?.baseUrl ?? null,
     spend: spendSnapshot(),
+    proxyEnabled: proxyEnabled(),
   });
 }
