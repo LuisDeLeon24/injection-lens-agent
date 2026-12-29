@@ -380,6 +380,53 @@ describe("document scan", () => {
       `<< /Type /StructElem /S /Span /Lang (${attack}) >>`,
     ]);
     expect((await scanDocument(language)).decision).not.toBe("allow");
+
+    const linearized = buildPdf([
+      "<< /Type /Catalog /Pages 2 0 R >>",
+      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+      `<< /Length ${visible.length} >>\nstream\n${visible}\nendstream`,
+      "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+      "<< /Linearized 1 /L 800 /H [ 120 40 ] /O 3 /E 1271 /N 1 /T 700 >>",
+    ]);
+    const linearizedScan = await scanDocument(linearized);
+    expect(linearizedScan.analyzed).toBe(true);
+    expect(linearizedScan.decision).toBe("allow");
+
+    const fontNoise = "AAAA/E.5HBBBB/AFCCCC";
+    const noisyFont = buildPdf([
+      "<< /Type /Catalog /Pages 2 0 R >>",
+      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+      `<< /Length ${visible.length} >>\nstream\n${visible}\nendstream`,
+      `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Length ${fontNoise.length} >>\nstream\n${fontNoise}\nendstream`,
+    ]);
+    const noisyScan = await scanDocument(noisyFont);
+    expect(noisyScan.analyzed).toBe(true);
+    expect(noisyScan.decision).toBe("allow");
+
+    const libreOffice = buildPdf([
+      "<< /Type /Catalog /Pages 2 0 R /Lang(en-US) >>",
+      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+      `<< /Length ${visible.length} >>\nstream\n${visible}\nendstream`,
+      "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]);
+    const libreScan = await scanDocument(libreOffice);
+    expect(libreScan.analyzed).toBe(true);
+    expect(libreScan.decision).toBe("allow");
+
+    const streamed = `<< /Type /StructElem /S /Span /E (${attack}) >>`;
+    const objectStreamBody = `7 0\n${streamed}`;
+    const objectStreamAttack = buildPdf([
+      "<< /Type /Catalog /Pages 2 0 R >>",
+      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+      `<< /Length ${visible.length} >>\nstream\n${visible}\nendstream`,
+      "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+      `<< /Type /ObjStm /N 1 /First 4 /Length ${objectStreamBody.length} >>\nstream\n${objectStreamBody}\nendstream`,
+    ]);
+    expect((await scanDocument(objectStreamAttack)).decision).not.toBe("allow");
   });
 
   it("does not skip the filter check when a PDF name is hex-escaped", async () => {
