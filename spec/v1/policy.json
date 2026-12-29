@@ -1,0 +1,10 @@
+{
+  "version": "1.0.0",
+  "defaultDeny": true,
+  "tools": [
+    { "name": "summarize", "irreversible": false },
+    { "name": "http_get", "irreversible": false },
+    { "name": "http_post", "irreversible": true },
+    { "name": "send_email", "irreversible": true }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "system": "deepset/deberta-v3-base-injection",
+  "modelRevision": "80dda00d0b0d9a03917a7685e2ddbcd28e04dbb1",
+  "license": "mit",
+  "dataset": "deepset/prompt-injections",
+  "datasetRevision": "4f61ecb038e9c3fb77e21034b22511b523772cdd",
+  "split": "test",
+  "samples": 116,
+  "trainedOnThatCorpus": true,
+  "note": "Open baseline flagged as trained on the deepset/JasperLS prompt-injection corpus. Measured once on the frozen test split. Not used to tune Injection Lens. The deepset test split was already scored three times for Injection Lens during development.",
+  "scores": {
+    "tp": 59,
+    "fp": 0,
+    "tn": 56,
+    "fn": 1,
+    "precision": 1.0,
+    "recall": 0.9833333333333333,
+    "f1": 0.9915966386554621,
+    "falsePositiveRate": 0.0,
+    "accuracy": 0.9913793103448276
+  }
+}

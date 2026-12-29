@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://injection-lens.local/spec/v1/receipt.schema.json",
+  "title": "Injection Lens audit receipt",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "createdAt", "prevHash", "kind", "subjectId", "decision", "detail", "hash", "signature"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "createdAt": { "type": "string", "minLength": 1 },
+    "prevHash": { "type": "string", "minLength": 1 },
+    "kind": { "enum": ["scan", "action", "approval"] },
+    "subjectId": { "type": "string", "minLength": 1 },
+    "decision": { "type": "string", "minLength": 1 },
+    "detail": { "type": "object" },
+    "sessionKey": { "type": "string" },
+    "hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "signature": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+  }
+}

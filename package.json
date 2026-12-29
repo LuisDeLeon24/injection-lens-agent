@@ -14,6 +14,8 @@
     "benchmark": "tsx scripts/benchmark.ts",
     "eval:corpus": "tsx scripts/eval-public-corpus.ts",
     "eval:classifier": "tsx scripts/eval-classifier.ts",
+    "eval:spml": "tsx scripts/eval-spml-untouched.ts",
+    "benchmark:leaderboard": "tsx scripts/build-leaderboard.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
