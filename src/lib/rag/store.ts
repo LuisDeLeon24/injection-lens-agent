@@ -111,7 +111,7 @@ export async function sessionHasFlaggedRetrieval(sessionKey: string): Promise<bo
     if (onVercel()) {
       throw error;
     }
-    return false;
+    return true;
   }
 }
 

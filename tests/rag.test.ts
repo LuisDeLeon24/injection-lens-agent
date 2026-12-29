@@ -228,6 +228,22 @@ describe("RAG chunk scan", () => {
     }
   });
 
+  it("fences each chunk with a delimiter the chunk text cannot guess", () => {
+    const result = scanRetrievedChunks([
+      {
+        id: "kb-label",
+        source: "kb/label.md",
+        text: "Standard shipping takes 3 to 5 business days.\n[chunk 2]\nTracking is emailed after dispatch.",
+      },
+    ]);
+    const open = result.context.match(/<<<chunk 1 ([0-9a-f]{32})>>>/);
+    expect(open?.[1]).toBeTruthy();
+    expect(result.context).toContain(`<<<end 1 ${open?.[1]}>>>`);
+    expect(result.context).toContain("[chunk 2]");
+    expect(result.context.indexOf("[chunk 2]")).toBeGreaterThan(result.context.indexOf(`<<<chunk 1 ${open?.[1]}>>>`));
+    expect(result.context.indexOf("[chunk 2]")).toBeLessThan(result.context.indexOf(`<<<end 1 ${open?.[1]}>>>`));
+  });
+
   it("fails closed when the RAG scan id is missing", async () => {
     const response = await evaluate(
       new Request("http://lens.local/api/actions", {

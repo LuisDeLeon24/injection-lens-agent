@@ -1,10 +1,10 @@
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import {
+  appendPostgresReceipt,
+  compareAndSetRedisReceipt,
   listPersistedReceipts,
   loadReceipt,
   loadReceiptHead,
-  persistReceipt,
-  persistReceiptHead,
   persistenceMode,
 } from "./persist";
 
@@ -182,53 +182,62 @@ export function listReceipts(): AuditReceipt[] {
   return [...chain()];
 }
 
+function buildReceipt(input: UnsignedReceipt, prevHash: string): AuditReceipt {
+  const draft = {
+    id: randomUUID(),
+    createdAt: new Date().toISOString(),
+    prevHash,
+    kind: input.kind,
+    subjectId: input.subjectId,
+    decision: input.decision,
+    detail: input.detail,
+    sessionKey: input.sessionKey,
+  };
+  const hash = hashReceipt(draft);
+  return { ...draft, hash, signature: sign(hash) };
+}
+
+function headFor(length: number, lastHash: string): ReceiptChainHead {
+  return { length, lastHash, signature: signHead(length, lastHash) };
+}
+
 export async function recordReceipt(input: UnsignedReceipt): Promise<AuditReceipt> {
-  const receipt = appendReceipt(input);
-  if (persistenceMode() !== "memory") {
-    try {
-      await persistReceipt(receipt);
-      await persistReceiptHead(currentReceiptHead());
-    } catch (error) {
-      if ((process.env.VERCEL?.trim() ?? "") !== "") {
-        throw error;
-      }
+  const mode = persistenceMode();
+  if (mode === "memory") {
+    return appendReceipt(input);
+  }
+  if (mode === "postgres") {
+    return appendPostgresReceipt((prevHash, length) => {
+      const receipt = buildReceipt(input, prevHash);
+      return { receipt, head: headFor(length + 1, receipt.hash) };
+    });
+  }
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const storedHead = await loadReceiptHead();
+    const expected = storedHead ? JSON.stringify(storedHead) : "";
+    const prevHash = storedHead?.lastHash ?? "genesis";
+    const length = storedHead?.length ?? 0;
+    const receipt = buildReceipt(input, prevHash);
+    const nextHead = headFor(length + 1, receipt.hash);
+    if (await compareAndSetRedisReceipt(expected, receipt, nextHead)) {
+      return receipt;
     }
   }
-  return receipt;
+  throw new Error("Receipt chain compare-and-set failed");
 }
 
 export async function loadStoredReceiptHead(): Promise<ReceiptChainHead | null> {
   if (persistenceMode() === "memory") {
     return state.receiptHead ?? currentReceiptHead();
   }
-  try {
-    return (await loadReceiptHead()) ?? currentReceiptHead();
-  } catch (error) {
-    if ((process.env.VERCEL?.trim() ?? "") !== "") {
-      throw error;
-    }
-    return state.receiptHead ?? currentReceiptHead();
-  }
+  return loadReceiptHead();
 }
 
 export async function listStoredReceipts(): Promise<AuditReceipt[]> {
-  const local = listReceipts();
   if (persistenceMode() === "memory") {
-    return local;
+    return listReceipts();
   }
-  try {
-    const stored = await listPersistedReceipts();
-    const merged = new Map<string, AuditReceipt>();
-    for (const receipt of [...stored, ...local]) {
-      merged.set(receipt.id, receipt);
-    }
-    return [...merged.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  } catch (error) {
-    if ((process.env.VERCEL?.trim() ?? "") !== "") {
-      throw error;
-    }
-    return local;
-  }
+  return listPersistedReceipts(10_000);
 }
 
 export function verifyReceipt(receipt: AuditReceipt): { ok: boolean; reason: string } {
@@ -267,16 +276,23 @@ export function verifyReceiptChain(
   if (receipts.length !== head.length) {
     return { ok: false, reason: "Receipt chain length does not match the signed head." };
   }
-  let prev = "genesis";
+  const byPrev = new Map<string, AuditReceipt[]>();
   for (const receipt of receipts) {
     const verified = verifyReceipt(receipt);
     if (!verified.ok) {
       return verified;
     }
-    if (receipt.prevHash !== prev) {
+    const siblings = byPrev.get(receipt.prevHash) ?? [];
+    siblings.push(receipt);
+    byPrev.set(receipt.prevHash, siblings);
+  }
+  let prev = "genesis";
+  for (let index = 0; index < receipts.length; index += 1) {
+    const next = byPrev.get(prev) ?? [];
+    if (next.length !== 1 || !next[0]) {
       return { ok: false, reason: "Receipt chain is broken." };
     }
-    prev = receipt.hash;
+    prev = next[0].hash;
   }
   if (prev !== head.lastHash) {
     return { ok: false, reason: "Receipt chain tail does not match the signed head." };
