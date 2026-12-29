@@ -2,7 +2,9 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { MAX_REQUEST_BYTES } from "./limits";
 import { DEFAULT_LLM_BASE_URL, readLlmConfig } from "./llm";
+import { detect } from "./detector/engine";
 import { collectScanTexts, invalidToolCallId, scanCollectedTexts } from "./proxy-scan";
+import { sanitize } from "./sanitizer";
 
 const PROXY_TIMEOUT_MS = 12_000;
 const SCAN_ROLES = ["user", "tool", "function", "system", "assistant", "developer"] as const;
@@ -154,6 +156,62 @@ function upstreamKey(request: Request): string {
   return readLlmConfig()?.apiKey ?? "";
 }
 
+function sanitizedText(text: string): string | null {
+  const result = sanitize(text, detect(text));
+  if (result.decision === "block") {
+    return null;
+  }
+  return result.decision === "sanitize" ? result.safeText : text;
+}
+
+function sanitizeForwardedRequest(payload: z.infer<typeof chatRequestSchema>): { ok: true } | { ok: false } {
+  for (const message of payload.messages) {
+    if (typeof message.content === "string") {
+      const next = sanitizedText(message.content);
+      if (next === null) {
+        return { ok: false };
+      }
+      message.content = next;
+    } else if (message.content && typeof message.content === "object" && !Array.isArray(message.content) && "text" in message.content) {
+      const next = sanitizedText(message.content.text);
+      if (next === null) {
+        return { ok: false };
+      }
+      message.content = { text: next };
+    } else if (Array.isArray(message.content)) {
+      for (const part of message.content) {
+        if (typeof part === "string") {
+          const nextPart = sanitizedText(part);
+          if (nextPart === null) {
+            return { ok: false };
+          }
+          message.content[message.content.indexOf(part)] = nextPart;
+          continue;
+        }
+        const next = sanitizedText(part.text);
+        if (next === null) {
+          return { ok: false };
+        }
+        part.text = next;
+      }
+    }
+    for (const call of message.tool_calls ?? []) {
+      const decision = sanitize(call.function.arguments, detect(call.function.arguments)).decision;
+      if (decision === "block") {
+        return { ok: false };
+      }
+      if (decision === "sanitize") {
+        const next = sanitizedText(call.function.arguments);
+        if (next === null || !argumentsAreJson(next)) {
+          return { ok: false };
+        }
+        call.function.arguments = next;
+      }
+    }
+  }
+  return { ok: true };
+}
+
 function json(status: number, body: Record<string, unknown>): ProxyResult {
   return { status, body };
 }
@@ -199,7 +257,7 @@ export async function handleChatCompletions(
     }
 
     const raw = await request.text();
-    if (raw.length > MAX_REQUEST_BYTES) {
+    if (Buffer.byteLength(raw) > MAX_REQUEST_BYTES) {
       return json(413, { error: "Request body is too large" });
     }
     let payload: unknown;
@@ -244,6 +302,12 @@ export async function handleChatCompletions(
     const scanned = await scanCollectedTexts(collected, clientKey, sessionKey);
     if (!scanned.ok) {
       return json(scanned.status, { error: scanned.error });
+    }
+    if (scanned.decision === "sanitize") {
+      const forwarded = sanitizeForwardedRequest(parsed.data);
+      if (!forwarded.ok) {
+        return json(403, { error: "Blocked by Injection Lens" });
+      }
     }
 
     const key = upstreamKey(request);

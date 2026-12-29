@@ -10,6 +10,8 @@ On the frozen `deepset/prompt-injections` test split, the shipped model recall i
 
 After the later detector change, each corpus was rerun once as a regression check. Those reruns are not untouched scores. SPML shipped recall stayed **84.5%** with a **3.9%** false-positive rate (`docs/measured/spml-regression-rerun.json`). deepset shipped recall stayed **63.3%** with a **3.6%** false-positive rate (`docs/measured/deepset-regression-rerun.json`).
 
+After the PR C detector change, each corpus was rerun once more as a labeled regression check. Those reruns are not untouched scores. SPML shipped recall stayed **84.5%** with a **3.9%** false-positive rate (`docs/measured/spml-regression-rerun-prc.json`). deepset shipped recall stayed **63.3%** with a **3.6%** false-positive rate (`docs/measured/deepset-regression-rerun-prc.json`).
+
 The open baseline `deepset/deberta-v3-base-injection` beats Injection Lens on that deepset test split: recall **98.3%**, false-positive rate **0%**. The baseline was trained on that corpus. Source: `docs/measured/deepset-baseline-eval.json`.
 
 ## Threat model
@@ -84,7 +86,7 @@ Rules+judge is **not measured**. No `OPENROUTER_API_KEY` or `LLM_API_KEY` was se
 - The deepset test split was scored three times during development. The shipped configuration was also constrained by project benign fixtures, so those fixtures are not independent evidence.
 - The DeBERTa baseline beats Injection Lens on deepset and was trained on that corpus. It was not scored on SPML in this report.
 - The 34-variant red team is synthetic. Catching all 34 variants is not evidence about unseen attacks.
-- The project detection held-out half still missed 7 language cases. The detector is not shown to be multilingual beyond the cases that passed.
+- On the project detection held-out half, 10 of 17 non-English attack cases were caught, and 0 of 2 in Chinese. New multilingual variants generalize poorly: 12 of the reviewer's 14 new ones passed. No further per-language rules were added. The LLM judge is the intended answer for that gap, and judge quality is still unmeasured.
 - The synthetic 60-sample project benchmark in `docs/measured/benchmark-rules.json` mirrors the detector rules and is not a public-corpus score. A rerun of the shipped sanitizer records 1 false positive (`b26`) and precision 96.8%.
 - Judge quality, cost, and latency with a live model are unmeasured.
 - Memory, receipts, and the dashboard are operational controls. They are not an accuracy claim.

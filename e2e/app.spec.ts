@@ -76,6 +76,26 @@ test("human approval is a separate UI grant before the action runs", async ({ pa
   await expect(page.getByTestId("action-result")).toContainText(/allow/i);
 });
 
+test("strict approval mode hides the demo grant", async ({ page }) => {
+  await page.route("**/api/health", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as Record<string, unknown>;
+    await route.fulfill({
+      response,
+      json: { ...body, approvalMode: "strict", approvalModeWarning: null },
+    });
+  });
+  await page.goto("/");
+  await page.getByTestId("sample-spanish-override").click();
+  await page.getByTestId("scan-button").click();
+  await expect(page.getByTestId("verdict-decision")).toHaveText(/sanitize/i);
+  await page.getByTestId("action-tool").selectOption("send_email");
+  await page.getByTestId("action-evaluate").click();
+  await expect(page.getByTestId("action-result")).toContainText(/require_approval/i);
+  await expect(page.getByTestId("action-approve")).toHaveCount(0);
+  await expect(page.getByTestId("strict-grant-note")).toContainText("demo grant is disabled");
+});
+
 test("benign sample can be allowed", async ({ page }) => {
   await page.goto("/");
   await page.getByTestId("sample-benign-invoice").click();

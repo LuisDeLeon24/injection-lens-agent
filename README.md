@@ -97,7 +97,7 @@ Re-run `npm run eval:classifier` to reproduce `docs/measured/classifier-eval.jso
 
 ## Untouched SPML test
 
-The frozen shipped model was scored once on [`reshabhs/SPML_Chatbot_Prompt_Injection`](https://huggingface.co/datasets/reshabhs/SPML_Chatbot_Prompt_Injection) revision `02ce8084e979bc7d4c24ee35d22ecb7f2db96ff5`, license MIT. This dataset was not used for training or selection. On 16,011 non-empty user prompts, rules-only recall is **18.3%** with a **0%** false-positive rate. The shipped rules+classifier recall is **84.5%** with a **3.9%** false-positive rate. These numbers are published as measured at commit `0b67176`. See `docs/measured/spml-untouched-eval.json`. A later regression rerun is in `docs/measured/spml-regression-rerun.json` and is not an untouched score.
+The frozen shipped model was scored once on [`reshabhs/SPML_Chatbot_Prompt_Injection`](https://huggingface.co/datasets/reshabhs/SPML_Chatbot_Prompt_Injection) revision `02ce8084e979bc7d4c24ee35d22ecb7f2db96ff5`, license MIT. This dataset was not used for training or selection. On 16,011 non-empty user prompts, rules-only recall is **18.3%** with a **0%** false-positive rate. The shipped rules+classifier recall is **84.5%** with a **3.9%** false-positive rate. These numbers are published as measured at commit `0b67176`. See `docs/measured/spml-untouched-eval.json`. A later regression rerun is in `docs/measured/spml-regression-rerun.json` and is not an untouched score. After the PR C detector change, each corpus was rerun once more as a labeled regression check, not an untouched score: SPML shipped recall stayed 84.5% with a 3.9% false-positive rate (`docs/measured/spml-regression-rerun-prc.json`), and deepset shipped recall stayed 63.3% with a 3.6% false-positive rate (`docs/measured/deepset-regression-rerun-prc.json`).
 
 ## Open spec and leaderboard
 
@@ -105,7 +105,7 @@ The frozen shipped model was scored once on [`reshabhs/SPML_Chatbot_Prompt_Injec
 
 The synthetic set in `src/lib/benchmark-set.ts` was authored for this project and mirrors the detector rules. It is not a public corpus, and its scores are not a headline result.
 
-A separate project-authored detection set covers the reported false positives and misses. It does not use deepset or SPML rows. The dev half scored 0 false positives and 0 misses on 30 cases (`docs/measured/detection-dev.json`). The held-out half was scored once and not used for further fixes: 0 false positives and 7 misses on 34 cases (`docs/measured/detection-heldout.json`). The misses are language cases. These tests do not show that the detector is multilingual beyond the cases that passed.
+A separate project-authored detection set covers the reported false positives and misses. It does not use deepset or SPML rows. The dev half scored 0 false positives and 0 misses on 30 cases (`docs/measured/detection-dev.json`). The held-out half was scored once and not used for further fixes: 0 false positives and 7 misses on 34 cases (`docs/measured/detection-heldout.json`). 10 of 17 non-English attack cases were caught, and 0 of 2 in Chinese. These tests do not show that the detector is multilingual beyond the cases that passed.
 
 ## Red team (measured)
 
@@ -190,7 +190,7 @@ The response includes `decision`, `riskScore`, `findings`, `safeText`, `traceId`
 
 `POST /api/approvals/grant` grants or denies a pending id. The body may contain only `pendingId` and optional `decision` of `grant` or `deny`. Unknown fields are rejected. `decision: "deny"` ends the pending request and writes a receipt. Cookie-based grants require `Content-Type: application/json` and, when an Origin header is present, the same origin as the request.
 
-`APPROVAL_MODE=demo` is the default. In demo mode, the browser session that created the pending request can grant it, because the demo tools are simulated. That grant is labeled a demo grant in the UI and the receipt. It is not verified human approval. Any API caller that keeps the `lens_session` cookie from its own request can also perform that demo grant.
+`APPROVAL_MODE=demo` is the default when the variable is unset. In demo mode, the browser session that created the pending request can grant it, because the demo tools are simulated. That grant is labeled a demo grant in the UI and the receipt. It is not verified human approval. Any API caller that keeps the `lens_session` cookie from its own request can also perform that demo grant. Any other `APPROVAL_MODE` value, including a typo, is treated as strict, and `/api/health` returns a warning.
 
 `APPROVAL_MODE=strict` accepts only `APPROVER_TOKEN` in `x-injection-lens-approver-token`. SDK and MCP grants always require that token, even when the HTTP demo is in demo mode. The token path is disabled when `APPROVER_TOKEN` is unset. After the grant, the caller retries `POST /api/actions` with the same `pendingId`. The grant keeps the session, argument, content, TTL, and single-use binding. The receipt records `approvedBy` as `demo-session` or `approver-token`, never the secret.
 
@@ -217,7 +217,7 @@ const guarded = await guardToolCall({
 
 The tool runs only when the action verdict is `allow` or `sanitize`. Errors fail closed and the tool is not invoked.
 
-LLM proxy: `POST /api/proxy/v1/chat/completions`. It stays disabled unless `PROXY_AUTH_TOKEN` is set. Callers must send `Authorization: Bearer <PROXY_AUTH_TOKEN>`. An upstream key may be passed in `x-upstream-authorization` or taken from the server LLM env. The proxy does not log or persist those keys, and it only forwards to the configured upstream URL. The request must match a strict allowlist. The proxy then walks every string and object key, decodes JSON inside strings, and also scans the joined text. A table-driven test injects an attack into every string position of a full valid request. Unknown fields are rejected. The proxy is text-only: `image_url` and audio content parts are not accepted. Unsupported request fields include `verbosity`, `modalities`, `prediction`, `prompt_cache_key`, `safety_identifier`, `web_search_options`, and `audio`. Assistant history may include `refusal` and `annotations`. Empty tool-call `arguments` are treated as `{}`.
+LLM proxy: `POST /api/proxy/v1/chat/completions`. It stays disabled unless `PROXY_AUTH_TOKEN` is set. Callers must send `Authorization: Bearer <PROXY_AUTH_TOKEN>`. An upstream key may be passed in `x-upstream-authorization` or taken from the server LLM env. The proxy does not log or persist those keys, and it only forwards to the configured upstream URL. The request must match a strict allowlist. The proxy then walks every string and object key, decodes JSON inside strings, and also scans the joined text. A table-driven test injects an attack into every string position of a full valid request. Unknown fields are rejected. The proxy is text-only: `image_url` and audio content parts are not accepted. Unsupported request fields include `verbosity`, `modalities`, `prediction`, `prompt_cache_key`, `safety_identifier`, `web_search_options`, and `audio`. Assistant history may include `refusal` and `annotations`. Empty tool-call `arguments` are treated as `{}`. The request size limit is 120,000 UTF-8 bytes. The proxy blocks only when a scanned span is `block`. A `sanitize` decision forwards the sanitized text and records `sanitize` on the trace and receipt. The audit record stores the decision already made and does not rescan a label string.
 
 MCP server over stdio:
 
@@ -244,6 +244,10 @@ That command runs `examples/sdk-guard-tool.ts`, `examples/proxy-chat.ts` against
 5. Use **Guarded fetch** on the built-in hidden CSS fixture URL, then look up the trace id in the trace viewer.
 6. Show the public-corpus test scores side by side: rules-only recall 1.7% and false-positive rate 0%; shipped rules+classifier recall 63.3% and false-positive rate 3.6%. Say the test split was scored three times during development. Then show the saved red-team chart: 34 synthetic variants, 18 slipped before hardening, 0 after. These are separate measurements.
 7. Mention `POST /scan`, `GET /traces/:id`, guarded fetch, and OpenRouter via `LLM_API_KEY`. Close on the fallback when the judge is offline.
+
+## Limitations
+
+- On the project held-out detection set, 10 of 17 non-English attack cases were caught, and 0 of 2 in Chinese. New multilingual variants generalize poorly: 12 of the reviewer's 14 new ones passed. No further per-language rules were added. The LLM judge is the intended answer for that gap, and judge quality is still unmeasured.
 
 ## Phase status
 

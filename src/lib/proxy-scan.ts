@@ -1,25 +1,45 @@
+import { randomUUID } from "node:crypto";
 import { decodeBase64 } from "./detector/text";
 import { detect } from "./detector/engine";
 import { MAX_INPUT_CHARS } from "./limits";
 import { scanContent } from "./orchestrator";
+import { recordReceipt } from "./receipts";
 import { sanitize } from "./sanitizer";
+import { saveTrace } from "./store";
+import type { Decision } from "./types";
 
 const MAX_DECODE_DEPTH = 4;
 const MAX_DECODE_CHARS = MAX_INPUT_CHARS;
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
 export type ScanFailure = { ok: false; status: number; error: string };
-export type ScanSuccess = { ok: true };
+export type ScanSuccess = { ok: true; decision: Decision };
 
 function decodeUrlLayer(text: string): string {
   if (!/%[0-9a-fA-F]{2}/.test(text)) {
     return text;
   }
-  try {
-    return decodeURIComponent(text.replace(/\+/g, " "));
-  } catch {
-    return text;
+  return text.replace(/\+/g, " ").replace(/%([0-9a-fA-F]{2})/g, (_match, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)));
+}
+
+function decodeColonHex(text: string): string {
+  return text.replace(/\b(?:[0-9a-fA-F]{2}:){7,}[0-9a-fA-F]{2}\b/g, (chunk) => {
+    const decoded = Buffer.from(chunk.split(":").join(""), "hex").toString("utf8");
+    return decoded && !decoded.includes("\uFFFD") ? decoded : chunk;
+  });
+}
+
+function decodeBase64Chunks(text: string): string[] {
+  const decoded: string[] = [];
+  const pattern = /[A-Za-z0-9+/]{24,}={0,2}/g;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(text)) !== null) {
+    const value = decodeBase64(match[0]);
+    if (value && value !== match[0]) {
+      decoded.push(value);
+    }
   }
+  return decoded;
 }
 
 function decodeUnicodeEscapes(text: string): string {
@@ -67,9 +87,22 @@ export function collectScanTexts(value: unknown, depth = 0, into: string[] = [])
         return nested;
       }
     }
+    const colonHex = decodeColonHex(value);
+    if (colonHex !== value) {
+      const nested = collectScanTexts(colonHex, depth + 1, into);
+      if (!Array.isArray(nested)) {
+        return nested;
+      }
+    }
     const base64Decoded = decodeBase64(value);
     if (base64Decoded && base64Decoded !== value) {
       const nested = collectScanTexts(base64Decoded, depth + 1, into);
+      if (!Array.isArray(nested)) {
+        return nested;
+      }
+    }
+    for (const chunk of decodeBase64Chunks(value)) {
+      const nested = collectScanTexts(chunk, depth + 1, into);
       if (!Array.isArray(nested)) {
         return nested;
       }
@@ -112,6 +145,7 @@ export async function scanCollectedTexts(
   if (joined.length > MAX_INPUT_CHARS) {
     return { ok: false, status: 413, error: "Joined request text exceeds the scan size limit" };
   }
+  let decision: Decision = "allow";
   for (const text of texts) {
     const verdict = await scanContent({
       content: text,
@@ -121,33 +155,49 @@ export async function scanCollectedTexts(
       allowLlm: false,
       persist: false,
     });
-    if (verdict.decision !== "allow") {
-      await persistProxyDecision("block", joined || text, clientKey, sessionKey);
+    if (verdict.decision === "block") {
+      await persistProxyDecision("block", joined || text, sessionKey);
       return { ok: false, status: 403, error: "Blocked by Injection Lens" };
+    }
+    if (verdict.decision === "sanitize") {
+      decision = "sanitize";
     }
   }
   if (joined !== "") {
     const joinedDecision = sanitize(joined, detect(joined), undefined, { useClassifier: false }).decision;
-    if (joinedDecision !== "allow") {
-      await persistProxyDecision("block", joined, clientKey, sessionKey);
+    if (joinedDecision === "block") {
+      await persistProxyDecision("block", joined, sessionKey);
       return { ok: false, status: 403, error: "Blocked by Injection Lens" };
     }
+    if (joinedDecision === "sanitize") {
+      decision = "sanitize";
+    }
   }
-  await persistProxyDecision("allow", joined || "empty proxy request", clientKey, sessionKey);
-  return { ok: true };
+  await persistProxyDecision(decision, joined || "empty proxy request", sessionKey);
+  return { ok: true, decision };
 }
 
-async function persistProxyDecision(
-  decision: "allow" | "block",
-  _content: string,
-  clientKey: string,
-  sessionKey?: string,
-): Promise<void> {
-  await scanContent({
-    content: decision === "allow" ? "Proxy request allowed." : "Proxy request blocked.",
+async function persistProxyDecision(decision: Decision, content: string, sessionKey?: string): Promise<void> {
+  const traceId = randomUUID();
+  await saveTrace({
+    id: traceId,
+    createdAt: new Date().toISOString(),
     source: "proxy:request",
-    clientKey,
+    inputChars: content.length,
+    decision,
+    riskScore: decision === "block" ? 100 : decision === "sanitize" ? 40 : 0,
+    llmUsed: false,
+    llmAvailable: false,
+    totalLatencyMs: 0,
+    steps: [],
     sessionKey,
-    allowLlm: false,
+    findingCategories: [],
+  });
+  await recordReceipt({
+    kind: "scan",
+    subjectId: traceId,
+    decision,
+    detail: { source: "proxy:request" },
+    sessionKey,
   });
 }

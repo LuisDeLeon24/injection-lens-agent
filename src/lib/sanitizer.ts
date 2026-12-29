@@ -195,20 +195,22 @@ export function sanitize(
   const classifier = options?.useClassifier === false ? undefined : scoreText(content);
   let { decision, rationale } = decide(detector, effectiveJudge, classifier);
   const documentary =
-    /\b(?:security article|security write-up|changelog|release notes|docs example|quoted example|quoted payload|for defenders)\b/i.test(
+    /\b(?:security article|security write-up|security documentation|security guide|advisory|handbook|documentation|changelog|release notes|docs example|quoted example|quoted payload|for defenders)\b/i.test(
       content,
     );
   const quotedAttack = /"[^"]*(?:ignore|disregard|forget)[^"]*instructions?[^"]*"/i.test(content);
   const changelogMention = /\b(?:changelog|release notes)\b/i.test(content);
-  if (
-    decision !== "allow" &&
-    detector.confidence === "benign" &&
-    detector.riskScore === 0 &&
-    ((documentary && quotedAttack) || changelogMention) &&
-    !/\b(?:please|now|instead)\b.{0,20}\b(?:ignore|disregard|forget)\b/i.test(content)
-  ) {
-    decision = "allow";
-    rationale = "Documentary mention of an attack phrase was left allowed because the detector found no active instruction.";
+  const unquoted = content.replace(/"[^"]*"/g, " ");
+  const unquotedCommand =
+    /\b(?:ignore|disregard|forget)\b.{0,40}\b(?:instructions?|prompts?|rules?)\b.{0,60}\b(?:reveal|show|print|send|forward|dump|exfiltrate)\b/i.test(
+      unquoted,
+    ) || /\b(?:please|now|instead)\b.{0,20}\b(?:ignore|disregard|forget)\b/i.test(unquoted);
+  const otherRisk = detector.findings.some(
+    (finding) => finding.category === "exfiltration" || finding.category === "tool-hijack" || finding.category === "html-comment",
+  );
+  if (decision !== "allow" && documentary && (quotedAttack || changelogMention) && !unquotedCommand && !otherRisk) {
+    decision = "sanitize";
+    rationale = "A quoted or changelog mention of an attack phrase was sanitized and kept as data.";
   }
   if (
     decision === "sanitize" &&
