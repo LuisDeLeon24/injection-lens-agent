@@ -1,5 +1,5 @@
 import { CTF_LEVELS, isCtfLevel, runCtfAttempt, sessionCanary } from "@/lib/ctf";
-import { enforceRateLimit, jsonError, readJsonBody, rejectUnsafeMutation } from "@/lib/http";
+import { enforceRateLimit, failClosedError, jsonError, readJsonBody, rejectUnsafeMutation } from "@/lib/http";
 import { ctfRequestSchema } from "@/lib/schemas";
 import { MAX_INPUT_CHARS } from "@/lib/limits";
 import { clientKey } from "@/lib/rate-limit";
@@ -50,7 +50,6 @@ export async function POST(request: Request): Promise<Response> {
     });
     return withSessionCookie(Response.json(result), session.setCookie);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "CTF attempt failed";
-    return withSessionCookie(jsonError(`Fail-closed: ${message}`, 500), session.setCookie);
+    return withSessionCookie(failClosedError(error, "ctf failed"), session.setCookie);
   }
 }

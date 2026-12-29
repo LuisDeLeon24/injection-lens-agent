@@ -104,5 +104,6 @@ describe("policy as code", () => {
     const receipt = await getStoredReceipt(payload.receipt?.id ?? "");
     expect(receipt?.detail.policyVersion).toBe(loadPolicy().version);
     expect(receipt?.detail.policyHash).toBe(loadPolicy().hash);
+    expect(receipt?.detail.policySource).toBe(loadPolicy().source);
   });
 });

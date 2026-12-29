@@ -5,6 +5,11 @@ const nextConfig: NextConfig = {
   outputFileTracingExcludes: {
     "*": ["./docs/eval/**", "./docs/measured/**"],
   },
+  outputFileTracingIncludes: {
+    "/api/actions": ["./policy/capability.json"],
+    "/api/ctf": ["./policy/capability.json"],
+    "/api/health": ["./policy/capability.json"],
+  },
   turbopack: {
     rules: {
       "*.css": {

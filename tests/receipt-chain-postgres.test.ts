@@ -134,6 +134,7 @@ describe.skipIf(databaseUrl === "")("shared receipt chain on Postgres", () => {
     expect(archiveRows.rows[0]?.reason).toMatch(/manual archive/i);
     const remaining = await client.query<{ count: string }>("select count(*)::text as count from receipts");
     expect(remaining.rows[0]?.count).toBe("0");
+    expect(await verifyInChild()).toBe(true);
   }, 60_000);
 });
 

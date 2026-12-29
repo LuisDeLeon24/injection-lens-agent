@@ -2,6 +2,7 @@ import { approvalMode, approvalModeWarning } from "@/lib/approval-mode";
 import { approverEnabled } from "@/lib/approver";
 import { readLlmConfig } from "@/lib/llm";
 import { persistenceMode } from "@/lib/persist";
+import { loadPolicy } from "@/lib/policy";
 import { proxyEnabled } from "@/lib/proxy";
 import { receiptSigningMode } from "@/lib/receipts";
 import { spendSnapshot } from "@/lib/spend";
@@ -33,6 +34,8 @@ export async function GET(): Promise<Response> {
     approvalMode: approvalMode(),
     approvalModeWarning: approvalModeWarning(),
     persistence: persistenceMode(),
+    policySource: loadPolicy().source,
+    policyVersion: loadPolicy().version,
     receiptSigningConfigured: (process.env.RECEIPT_SIGNING_KEY?.trim() ?? "") !== "",
     receiptSigningMode: signingMode,
     receiptSigningLabel: signingLabel,

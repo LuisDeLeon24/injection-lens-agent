@@ -1,4 +1,4 @@
-import { jsonError } from "@/lib/http";
+import { failClosedError, jsonError } from "@/lib/http";
 import {
   getStoredReceipt,
   loadReceiptSnapshot,
@@ -32,7 +32,6 @@ export async function GET(request: Request): Promise<Response> {
       session.setCookie,
     );
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Receipt verification failed";
-    return withSessionCookie(jsonError(`Fail-closed: the store is unavailable. ${message}`, 500), session.setCookie);
+    return withSessionCookie(failClosedError(error, "receipt verification failed"), session.setCookie);
   }
 }

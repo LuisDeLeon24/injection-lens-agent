@@ -58,6 +58,7 @@ describe("shared receipt chain on Redis mock", () => {
   });
 
   it("appends with compare-and-set and verifies from the shared mock store", async () => {
+    delete process.env.DATABASE_URL;
     process.env.UPSTASH_REDIS_REST_URL = "https://redis.example";
     process.env.UPSTASH_REDIS_REST_TOKEN = "token";
     process.env.RECEIPT_SIGNING_KEY = "redis-receipt-key";

@@ -1,5 +1,5 @@
 import { buildDashboard } from "@/lib/dashboard";
-import { enforceRateLimit, jsonError } from "@/lib/http";
+import { enforceRateLimit, failClosedError } from "@/lib/http";
 import { ensureSession, withSessionCookie } from "@/lib/session";
 
 export const maxDuration = 15;
@@ -15,7 +15,6 @@ export async function GET(request: Request): Promise<Response> {
     const snapshot = await buildDashboard(session.sessionKey);
     return withSessionCookie(Response.json(snapshot), session.setCookie);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Dashboard failed";
-    return withSessionCookie(jsonError(`Fail-closed: ${message}`, 500), session.setCookie);
+    return withSessionCookie(failClosedError(error, "dashboard failed"), session.setCookie);
   }
 }

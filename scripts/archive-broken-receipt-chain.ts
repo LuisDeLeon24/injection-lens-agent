@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
-import { verifyReceiptChain } from "../src/lib/receipts";
+import { emptyReceiptHead, verifyReceiptChain } from "../src/lib/receipts";
 import type { AuditReceipt, ReceiptChainHead } from "../src/lib/receipts";
 
 const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
@@ -51,8 +51,14 @@ async function main(): Promise<void> {
         JSON.stringify(receipts),
       ],
     );
+    const emptyHead = emptyReceiptHead();
     await client.query("delete from receipts");
-    await client.query("delete from receipt_chain_head");
+    await client.query(
+      `insert into receipt_chain_head (id, length, last_hash, signature)
+       values (1, $1, $2, $3)
+       on conflict (id) do update set length = excluded.length, last_hash = excluded.last_hash, signature = excluded.signature`,
+      [emptyHead.length, emptyHead.lastHash, emptyHead.signature],
+    );
     await client.query("commit");
     process.stdout.write(
       JSON.stringify({ archived: true, id, reason: verification.reason, receiptCount: receipts.length }) + "\n",

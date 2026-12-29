@@ -8,6 +8,8 @@ describe("store unavailable", () => {
       scanBody: { error?: string; decision?: string };
       actionStatus: number;
       actionBody: { error?: string; verdict?: string };
+      grantStatus: number;
+      grantText: string;
     }>((resolve, reject) => {
       const child = spawn("npx", ["tsx", "tests/helpers/store-down.ts"], {
         env: {
@@ -29,6 +31,8 @@ describe("store unavailable", () => {
             scanBody: { error?: string; decision?: string };
             actionStatus: number;
             actionBody: { error?: string; verdict?: string };
+            grantStatus: number;
+            grantText: string;
           });
         } else {
           reject(new Error(`store-down helper exited ${code}`));
@@ -37,10 +41,15 @@ describe("store unavailable", () => {
     });
 
     expect(result.scanStatus).toBe(500);
-    expect(result.scanBody.error).toMatch(/fail-closed/i);
+    expect(result.scanBody.error).toBe("The request failed closed.");
+    expect(result.scanBody.error).not.toMatch(/127\.0\.0\.1|ECONNREFUSED/);
     expect(result.scanBody.decision).toBeUndefined();
     expect(result.actionStatus).toBe(500);
     expect(result.actionBody.verdict).not.toBe("allow");
-    expect(result.actionBody.error ?? "").toMatch(/not allowed|fail-closed/i);
+    expect(JSON.stringify(result.actionBody)).not.toMatch(/127\.0\.0\.1|ECONNREFUSED/);
+    expect(result.actionBody.error ?? result.actionBody.verdict).toBeTruthy();
+    expect(result.grantStatus).toBe(500);
+    expect(result.grantText).toContain("The request failed closed.");
+    expect(result.grantText).not.toMatch(/127\.0\.0\.1|ECONNREFUSED/);
   }, 30_000);
 });
