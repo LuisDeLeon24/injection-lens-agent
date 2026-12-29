@@ -56,6 +56,12 @@ test("red team reports measured slips before and after hardening", async ({ page
   expect(after).toBeLessThan(before);
 });
 
+test("technical report is available from the app", async ({ page }) => {
+  await page.goto("/report");
+  await expect(page.getByTestId("technical-report")).toContainText("84.5%");
+  await expect(page.getByTestId("technical-report")).toContainText("docs/measured/spml-untouched-eval.json");
+});
+
 test("benign sample can be allowed", async ({ page }) => {
   await page.goto("/");
   await page.getByTestId("sample-benign-invoice").click();

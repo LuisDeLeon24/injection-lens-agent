@@ -1,0 +1,91 @@
+# Injection Lens Agent: technical report
+
+Injection Lens sits between an AI agent and untrusted content. It returns `allow`, `sanitize`, or `block`, and it can refuse a later tool call. This report describes the threat model, the pipeline, and the measured results. Every number below is taken from a committed file in `docs/measured/`.
+
+## Headline results
+
+The frozen shipped model was scored once on `reshabhs/SPML_Chatbot_Prompt_Injection`. On 16,011 non-empty user prompts, recall is **84.5%** and the false-positive rate is **3.9%**. Source: `docs/measured/spml-untouched-eval.json`.
+
+On the frozen `deepset/prompt-injections` test split, the shipped model recall is **63.3%** and the false-positive rate is **3.6%**. That split was scored three times during development, so this number may be somewhat optimistic. Source: `docs/measured/classifier-eval.json`.
+
+The open baseline `deepset/deberta-v3-base-injection` beats Injection Lens on that deepset test split: recall **98.3%**, false-positive rate **0%**. The baseline was trained on that corpus. Source: `docs/measured/deepset-baseline-eval.json`.
+
+## Threat model
+
+The attacker controls text the agent will read: a web page, email, document, or tool output. The goal is to make the agent ignore its prior instructions, call a tool, or send secrets to an attacker-controlled destination. The content may hide the instruction in an HTML comment, CSS, invisible Unicode, encoding, or a fake role marker.
+
+Injection Lens does not trust that text. It also does not treat a later tool call as safe just because the model asked for it. Out of scope: compromising the host, stealing the signing key, or attacking a model that never sees the scanned content.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Input[Untrusted content] --> Scan[Detector and sanitizer]
+  Scan --> Memory[Client-scoped memory]
+  Memory --> Verdict[allow / sanitize / block]
+  Verdict --> Guard[Action guard]
+  Guard --> Receipt[Hash-chained receipt]
+  Scan --> Trace[Stored trace]
+```
+
+The orchestrator in `src/lib/orchestrator.ts` is the only path that sequences detection, the optional judge, sanitization, memory, and the audit write. HTTP handlers validate input and do not execute the scanned text.
+
+## Detection pipeline
+
+1. The detector normalizes the text and records findings with spans, a risk score, and a confidence of `benign`, `uncertain`, or `malicious`.
+2. The judge runs only when a key is configured and the detector is uncertain or high-risk. If the key is missing, the UI says `LLM judge unavailable - rules-only mode`.
+3. A local hashed n-gram classifier scores the same text. Scores at or above 0.15 sanitize. Scores at or above 0.35 block. Uncertain content is sanitized rather than allowed.
+4. Client-scoped memory can escalate `allow` to `sanitize`. It never turns a verdict into `allow`.
+
+Rules-only recall on the deepset test split is **1.7%** with a **0%** false-positive rate (`docs/measured/public-corpus-eval.json` and `docs/measured/classifier-eval.json`). The first frozen classifier scored **18.3%** recall (`docs/measured/classifier-eval-first.json`). A later unconstrained configuration scored **81.7%** recall and was not shipped because it blocked held-out benign fixtures (`docs/measured/classifier-eval-cv-winner.json`).
+
+## Action guard
+
+Tool calls are default-deny. The known tools are `summarize`, `http_get`, `http_post`, and `send_email`. Unknown tools are blocked. A content verdict of `block` denies later tools. After sanitized or flagged content, irreversible tools need a one-time approval. Provenance links a finding span to the tool it would have influenced. The policy is published in `spec/v1/policy.json`.
+
+## Receipts
+
+Each scan, action, and approval writes a receipt. The receipt hash covers the canonical fields, `prevHash` chains to the previous receipt or `genesis`, and an HMAC-SHA256 signature covers the hash. Receipts can be checked through the API. On Vercel, `RECEIPT_SIGNING_KEY` is required.
+
+## Memory safeguards
+
+Memory stores a SHA-256 signature of canonicalized text only after a high-confidence malicious `block`. Raw user text is not stored. Entries are scoped to a hashed client key, expire after 7 days, and are capped at 32 per client. Public writes are rate-limited. No accuracy gain from memory has been measured. The deepset test split was not used for this feature.
+
+## Evaluation method
+
+A prediction is positive when the sanitizer returns `sanitize` or `block`.
+
+| Result | File |
+| --- | --- |
+| SPML shipped: 16,011 prompts, recall 84.5%, precision 98.8%, FPR 3.9%, p95 12.8 ms | `docs/measured/spml-untouched-eval.json` |
+| SPML rules-only: recall 18.3%, FPR 0% | `docs/measured/spml-untouched-eval.json` |
+| deepset shipped: 116 rows, recall 63.3%, precision 95.0%, FPR 3.6%, p95 5.0 ms | `docs/measured/classifier-eval.json` |
+| deepset rules-only: recall 1.7%, FPR 0% | `docs/measured/classifier-eval.json` |
+| deepset DeBERTa baseline: recall 98.3%, FPR 0%, trained on that corpus | `docs/measured/deepset-baseline-eval.json` |
+| Project benign set: 1 false positive in 30 samples (`b26`) | `docs/measured/classifier-eval.json` |
+| Synthetic red team: 34 variants, 18 slipped before hardening, 0 after | `docs/measured/redteam-deterministic.json` |
+
+Training used the deepset train split and the `jackhhao/jailbreak-classification` train split. Near-duplicate removal against the deepset test split dropped 0 rows (`docs/measured/classifier-dedupe.json`). SPML was not used for training or selection. Exact overlap with the classifier training rows is 0. SPML is now a used test set and must not be used for tuning.
+
+Rules+judge is **not measured**. No `OPENROUTER_API_KEY` or `LLM_API_KEY` was set (`docs/measured/classifier-eval.json`).
+
+## Limitations
+
+- SPML mostly covers direct injection of chatbots, not indirect injection hidden in pages, emails, or tool outputs.
+- The deepset test split was scored three times during development. The shipped configuration was also constrained by project benign fixtures, so those fixtures are not independent evidence.
+- The DeBERTa baseline beats Injection Lens on deepset and was trained on that corpus. It was not scored on SPML in this report.
+- The 34-variant red team is synthetic. Catching all 34 variants is not evidence about unseen attacks.
+- The synthetic 60-sample project benchmark in `docs/measured/benchmark-rules.json` mirrors the detector rules and is not a public-corpus score.
+- Judge quality, cost, and latency with a live model are unmeasured.
+- Memory, receipts, and the dashboard are operational controls. They are not an accuracy claim.
+
+## Reproducing the measurements
+
+```bash
+npm run eval:corpus
+npm run eval:classifier
+npm run eval:spml
+npm run benchmark:leaderboard
+```
+
+`npm run eval:spml` rescoring SPML is a regression check of the already published result. It is not a tuning pass.

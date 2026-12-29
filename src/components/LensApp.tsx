@@ -1312,6 +1312,7 @@ export function LensApp({
           <p>Injection Lens Agent · inspectable guardrail for untrusted content</p>
           <div className="flex gap-4">
             <a href="https://github.com/LuisDeLeon24/injection-lens-agent">GitHub</a>
+            <a href="/report">Report</a>
             <a href="https://github.com/LuisDeLeon24/injection-lens-agent#readme">Docs</a>
           </div>
         </div>

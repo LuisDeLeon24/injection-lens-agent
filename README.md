@@ -6,6 +6,19 @@ Built for the [Zyrelyx Global AI Hackathon](https://zyrelyx-global-ai-hackathon.
 
 **Live URL:** Luis will deploy this app on Vercel. This line is updated with the production URL after that deploy.
 
+## Architecture and setup
+
+Untrusted content enters the orchestrator, then the detector, optional judge, sanitizer, client-scoped memory, and auditor. A separate action guard default-denies tool calls. Receipts are hash-chained and signed. The longer write-up is `docs/technical-report.md`, also served at `/report`.
+
+```bash
+npm ci
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000). The app works with no API key. Optional settings are in `.env.example`. Checks: `npm run lint`, `npm test`, `npm run typecheck`, `npm run build`, `npm run test:e2e`.
+
+On the untouched SPML test, the shipped model scored 84.5% recall and 3.9% false-positive rate on 16,011 prompts, scored once (`docs/measured/spml-untouched-eval.json`). On the frozen deepset test split, shipped recall is 63.3% and the false-positive rate is 3.6%; that split was scored three times during development (`docs/measured/classifier-eval.json`).
+
 ## Problem
 
 Agents read untrusted text. Attackers hide instructions in HTML comments, invisible Unicode, CSS-hidden nodes, base64, fake system roles, markdown image URLs, and tool-hijack phrasing. A model that treats that text as instructions can leak secrets or call tools the user never approved.
@@ -219,11 +232,11 @@ That command runs `examples/sdk-guard-tool.ts`, `examples/proxy-chat.ts` against
 
 Shipped: orchestrator, four agents, HTTP API, guarded fetch, demo UI, red-team agent, unit tests, Playwright e2e, CI, synthetic benchmark.
 
-This tree includes the public-corpus evaluation, client-scoped attack memory, the SDK, LLM proxy, MCP server, the lite security dashboard, the open spec, and the measured leaderboard. Next: technical report. Stretch items after that freeze window: framework integrations, RAG ingestion scanning, load tests, judge ensemble (free or near-free models only, same budget), OWASP mapping, policy-as-code, incident export, multimodal scans, CTF playground, and a self-hosted classifier if it can be measured.
+This tree includes the public-corpus evaluation, client-scoped attack memory, the SDK, LLM proxy, MCP server, the lite security dashboard, the open spec, the measured leaderboard, and the technical report. Stretch items after that freeze window: framework integrations, RAG ingestion scanning, load tests, judge ensemble (free or near-free models only, same budget), OWASP mapping, policy-as-code, incident export, multimodal scans, CTF playground, and a self-hosted classifier if it can be measured.
 
 ## AI use and third-party code
 
-This project was built with AI coding assistance. Application code is original to this repository except for open-source packages declared in `package.json` (Next.js, React, Zod, `pg`, Playwright, Vitest). The pinned `deepset/prompt-injections` snapshot in `docs/eval/` is third-party data; its license notes are in `docs/eval/README.md`. Attack samples in `src/lib/fixtures.ts` and `src/lib/benchmark-set.ts` were written for this project.
+This project was built with AI coding assistance. Application code is original to this repository except for open-source packages declared in `package.json` (Next.js, React, Zod, `pg`, Playwright, Vitest). Third-party data and models used here are `deepset/prompt-injections`, `jackhhao/jailbreak-classification`, `reshabhs/SPML_Chatbot_Prompt_Injection`, and the measured baseline `deepset/deberta-v3-base-injection`. License notes are in `docs/eval/README.md`. Attack samples in `src/lib/fixtures.ts` and `src/lib/benchmark-set.ts` were written for this project.
 
 ## License
 
