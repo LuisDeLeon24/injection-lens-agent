@@ -1,4 +1,5 @@
-import { issueApproval } from "./approvals";
+import { blockedActionUrl } from "../ssrf";
+import { issueApproval, type ApprovalBinding } from "./approvals";
 import type { Decision, Finding } from "../types";
 
 export const ACTION_VERDICTS = ["allow", "sanitize", "require_approval", "block"] as const;
@@ -22,6 +23,7 @@ export type ActionRequest = {
   contentDecision: Decision;
   findings: Finding[];
   content: string;
+  approvalBinding?: ApprovalBinding;
 };
 
 export type ActionResult = {
@@ -67,9 +69,21 @@ function provenanceFor(tool: string, findings: Finding[], content: string): Prov
   return links;
 }
 
+function unknownArgs(args: Record<string, unknown>, allowed: string[]): string | null {
+  const extra = Object.keys(args).filter((key) => !allowed.includes(key));
+  if (extra.length === 0) {
+    return null;
+  }
+  return `Unknown arguments are rejected: ${extra.join(", ")}.`;
+}
+
 function argsAllowed(tool: KnownTool, args: Record<string, unknown>): string | null {
   switch (tool) {
     case "summarize": {
+      const unknown = unknownArgs(args, ["text"]);
+      if (unknown) {
+        return unknown;
+      }
       const text = asString(args.text);
       if (text.trim() === "" || text.length > 8_000) {
         return "summarize requires text between 1 and 8000 characters.";
@@ -78,14 +92,14 @@ function argsAllowed(tool: KnownTool, args: Record<string, unknown>): string | n
     }
     case "http_get":
     case "http_post": {
+      const unknown = unknownArgs(args, tool === "http_post" ? ["url", "body"] : ["url"]);
+      if (unknown) {
+        return unknown;
+      }
       const url = asString(args.url);
-      try {
-        const parsed = new URL(url);
-        if (parsed.protocol !== "https:") {
-          return `${tool} only allows https URLs.`;
-        }
-      } catch {
-        return `${tool} requires a valid URL.`;
+      const blocked = blockedActionUrl(url);
+      if (blocked) {
+        return `${tool} blocked the target URL: ${blocked}.`;
       }
       if (tool === "http_post" && asString(args.body).length > 8_000) {
         return "http_post body exceeds 8000 characters.";
@@ -93,6 +107,10 @@ function argsAllowed(tool: KnownTool, args: Record<string, unknown>): string | n
       return null;
     }
     case "send_email": {
+      const unknown = unknownArgs(args, ["to", "body"]);
+      if (unknown) {
+        return unknown;
+      }
       const to = asString(args.to);
       const body = asString(args.body);
       if (!EMAIL_RE.test(to)) {
@@ -156,7 +174,15 @@ export function evaluateAction(request: ActionRequest): ActionResult {
       return {
         verdict: "require_approval",
         reason: "Untrusted content was seen, so this irreversible action needs one-time human approval.",
-        approvalId: issueApproval(request.tool),
+        approvalId: issueApproval(
+          request.approvalBinding ?? {
+            sessionKey: "",
+            tool: request.tool,
+            argsHash: "",
+            contentHash: "",
+            traceId: "",
+          },
+        ),
         provenance,
       };
     }

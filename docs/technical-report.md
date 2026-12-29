@@ -45,11 +45,11 @@ Tool calls are default-deny. The known tools are `summarize`, `http_get`, `http_
 
 ## Receipts
 
-Each scan, action, and approval writes a receipt. The receipt hash covers the canonical fields, `prevHash` chains to the previous receipt or `genesis`, and an HMAC-SHA256 signature covers the hash. Receipts can be checked through the API. On Vercel, `RECEIPT_SIGNING_KEY` is required.
+Each scan, action, and approval writes a receipt. The receipt hash covers the canonical fields, `prevHash` chains to the previous receipt or `genesis`, and an HMAC-SHA256 signature covers the hash. A signed head records the chain length and last hash, so a truncated or empty chain fails verification. Receipts can be checked through the API. On Vercel, `RECEIPT_SIGNING_KEY` is required. Local development without that key uses an ephemeral random key and labels it.
 
 ## Memory safeguards
 
-Memory stores a SHA-256 signature of canonicalized text only after a high-confidence malicious `block`. Raw user text is not stored. Entries are scoped to a hashed client key, expire after 7 days, and are capped at 32 per client. Public writes are rate-limited. No accuracy gain from memory has been measured. The deepset test split was not used for this feature.
+Memory stores a SHA-256 signature of canonicalized text only after a high-confidence malicious `block`. Raw user text is not stored. Entries are scoped to the browser session, expire after 7 days, and are capped at 32 per session. Visitors who share an IP do not share memory. Public writes are rate-limited. No accuracy gain from memory has been measured. The deepset test split was not used for this feature.
 
 ## Evaluation method
 
@@ -64,8 +64,11 @@ A prediction is positive when the sanitizer returns `sanitize` or `block`.
 | deepset DeBERTa baseline: recall 98.3%, FPR 0%, trained on that corpus | `docs/measured/deepset-baseline-eval.json` |
 | Project benign set: 1 false positive in 30 samples (`b26`) | `docs/measured/classifier-eval.json` |
 | Synthetic red team: 34 variants, 18 slipped before hardening, 0 after | `docs/measured/redteam-deterministic.json` |
+| SPML exact overlap with classifier training rows: 0 | `docs/measured/spml-train-overlap.json` |
 
-Training used the deepset train split and the `jackhhao/jailbreak-classification` train split. Near-duplicate removal against the deepset test split dropped 0 rows (`docs/measured/classifier-dedupe.json`). SPML was not used for training or selection. Exact overlap with the classifier training rows is 0. SPML is now a used test set and must not be used for tuning.
+The red-team before count is Phase 1 rules with the local classifier off. A live run that left the classifier on reported 10 slips, because the classifier caught eight variants the Phase 1 rules missed. The saved measurement and the live endpoint now both use the classifier-off baseline.
+
+Training used the deepset train split and the `jackhhao/jailbreak-classification` train split. Near-duplicate removal against the deepset test split dropped 0 rows (`docs/measured/classifier-dedupe.json`). SPML was not used for training or selection. Exact overlap with the classifier training rows is 0 (`docs/measured/spml-train-overlap.json`). SPML is now a used test set and must not be used for tuning.
 
 Rules+judge is **not measured**. No `OPENROUTER_API_KEY` or `LLM_API_KEY` was set (`docs/measured/classifier-eval.json`).
 
@@ -75,7 +78,7 @@ Rules+judge is **not measured**. No `OPENROUTER_API_KEY` or `LLM_API_KEY` was se
 - The deepset test split was scored three times during development. The shipped configuration was also constrained by project benign fixtures, so those fixtures are not independent evidence.
 - The DeBERTa baseline beats Injection Lens on deepset and was trained on that corpus. It was not scored on SPML in this report.
 - The 34-variant red team is synthetic. Catching all 34 variants is not evidence about unseen attacks.
-- The synthetic 60-sample project benchmark in `docs/measured/benchmark-rules.json` mirrors the detector rules and is not a public-corpus score.
+- The synthetic 60-sample project benchmark in `docs/measured/benchmark-rules.json` mirrors the detector rules and is not a public-corpus score. A rerun of the shipped sanitizer records 1 false positive (`b26`) and precision 96.8%.
 - Judge quality, cost, and latency with a live model are unmeasured.
 - Memory, receipts, and the dashboard are operational controls. They are not an accuracy claim.
 

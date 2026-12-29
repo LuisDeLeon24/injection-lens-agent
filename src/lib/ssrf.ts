@@ -134,16 +134,23 @@ export async function assertSafeUrl(raw: string, requestUrl: string): Promise<Sa
   if (parsed.username || parsed.password) {
     throw new Error("URLs with credentials are not allowed");
   }
-  if (hostnameBlocked(parsed.hostname)) {
-    throw new Error("That host is blocked");
-  }
 
   const self = new URL(requestUrl);
   const host = parsed.hostname.replace(/^\[|\]$/g, "").toLowerCase();
   const selfHost = self.hostname.replace(/^\[|\]$/g, "").toLowerCase();
   const loopback = host === "127.0.0.1" || host === "localhost" || host === "::1";
-  if ((parsed.hostname === self.hostname || (loopback && (selfHost === "127.0.0.1" || selfHost === "localhost"))) && isFixturePath(parsed)) {
+  const selfLoopback = selfHost === "127.0.0.1" || selfHost === "localhost" || selfHost === "::1";
+  const samePort = parsed.port === self.port;
+  if (
+    samePort &&
+    isFixturePath(parsed) &&
+    (host === selfHost || (loopback && selfLoopback))
+  ) {
     return { url: parsed, pinnedIp: null };
+  }
+
+  if (hostnameBlocked(parsed.hostname)) {
+    throw new Error("That host is blocked");
   }
 
   const literal = host;
@@ -221,6 +228,48 @@ function fetchPinned(target: SafeTarget, signal: AbortSignal): Promise<Response>
     req.on("error", reject);
     req.end();
   });
+}
+
+export function blockedActionUrl(raw: string): string | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return "URL is invalid";
+  }
+  if (parsed.protocol !== "https:") {
+    return "Only https URLs are allowed";
+  }
+  if (parsed.username || parsed.password) {
+    return "URLs with credentials are not allowed";
+  }
+  if (hostnameBlocked(parsed.hostname)) {
+    return "That host is blocked";
+  }
+  const host = parsed.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  if (isIP(host) && isPrivateIp(host)) {
+    return "Private or local addresses are blocked";
+  }
+  return null;
+}
+
+export async function assertPublicUrl(raw: string): Promise<void> {
+  const blocked = blockedActionUrl(raw);
+  if (blocked) {
+    throw new Error(blocked);
+  }
+  const parsed = new URL(raw);
+  const host = parsed.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  if (isIP(host)) {
+    return;
+  }
+  const addresses = (await lookup(parsed.hostname, { all: true })).map((entry) => entry.address);
+  if (addresses.length === 0) {
+    throw new Error("Host did not resolve");
+  }
+  if (addresses.some((address) => isPrivateIp(address))) {
+    throw new Error("Private or local addresses are blocked");
+  }
 }
 
 export async function safeFetchText(

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { evaluateAction } from "../src/lib/action-guard/evaluate";
-import { consumeApproval } from "../src/lib/action-guard/approvals";
+import { consumeApproval, hashCanonical } from "../src/lib/action-guard/approvals";
 import { detect } from "../src/lib/detector/engine";
 import { FIXTURES } from "../src/lib/fixtures";
 
@@ -36,17 +36,26 @@ describe("action guard", () => {
 
   it("requires one-time approval for http_post after sanitized untrusted content", () => {
     const detector = detect(poisoned);
+    const args = { url: "https://example.com/collect", body: "ok" };
+    const binding = {
+      sessionKey: "session-a",
+      tool: "http_post",
+      argsHash: hashCanonical(args),
+      contentHash: hashCanonical(poisoned),
+      traceId: "",
+    };
     const result = evaluateAction({
       tool: "http_post",
-      args: { url: "https://example.com/collect", body: "ok" },
+      args,
       contentDecision: "sanitize",
       findings: detector.findings,
       content: poisoned,
+      approvalBinding: binding,
     });
     expect(result.verdict).toBe("require_approval");
     expect(result.approvalId).toBeTruthy();
-    expect(consumeApproval(result.approvalId!)).toBe(true);
-    expect(consumeApproval(result.approvalId!)).toBe(false);
+    expect(consumeApproval(result.approvalId!, binding)).toBe(true);
+    expect(consumeApproval(result.approvalId!, binding)).toBe(false);
   });
 
   it("allows summarize on benign allowed content", () => {

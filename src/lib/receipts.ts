@@ -1,5 +1,12 @@
-import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
-import { listPersistedReceipts, loadReceipt, persistReceipt, persistenceMode } from "./persist";
+import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import {
+  listPersistedReceipts,
+  loadReceipt,
+  loadReceiptHead,
+  persistReceipt,
+  persistReceiptHead,
+  persistenceMode,
+} from "./persist";
 
 export type ReceiptKind = "scan" | "action" | "approval";
 
@@ -19,9 +26,19 @@ export type AuditReceipt = UnsignedReceipt & {
   signature: string;
 };
 
+export type ReceiptChainHead = {
+  length: number;
+  lastHash: string;
+  signature: string;
+};
+
+export type ReceiptSigningMode = "configured" | "ephemeral-local";
+
 const state = globalThis as unknown as {
   receiptChain?: AuditReceipt[];
   receiptIndex?: Map<string, AuditReceipt>;
+  receiptHead?: ReceiptChainHead;
+  ephemeralReceiptKey?: string;
 };
 
 function chain(): AuditReceipt[] {
@@ -34,6 +51,16 @@ function index(): Map<string, AuditReceipt> {
   return state.receiptIndex;
 }
 
+export function receiptSigningMode(): ReceiptSigningMode {
+  if ((process.env.RECEIPT_SIGNING_KEY?.trim() ?? "") !== "") {
+    return "configured";
+  }
+  if ((process.env.VERCEL?.trim() ?? "") !== "") {
+    throw new Error("RECEIPT_SIGNING_KEY is required on Vercel");
+  }
+  return "ephemeral-local";
+}
+
 function signingKey(): string {
   const configured = process.env.RECEIPT_SIGNING_KEY?.trim() ?? "";
   if (configured !== "") {
@@ -42,7 +69,8 @@ function signingKey(): string {
   if ((process.env.VERCEL?.trim() ?? "") !== "") {
     throw new Error("RECEIPT_SIGNING_KEY is required on Vercel");
   }
-  return "local-dev-receipt-key";
+  state.ephemeralReceiptKey ??= randomBytes(32).toString("hex");
+  return state.ephemeralReceiptKey;
 }
 
 function canonical(value: unknown): string {
@@ -81,9 +109,23 @@ function safeEqual(left: string, right: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
+function signHead(length: number, lastHash: string): string {
+  return sign(`head:${length}:${lastHash}`);
+}
+
+export function currentReceiptHead(): ReceiptChainHead {
+  const receipts = chain();
+  const length = receipts.length;
+  const lastHash = receipts.at(-1)?.hash ?? "genesis";
+  const head = { length, lastHash, signature: signHead(length, lastHash) };
+  state.receiptHead = head;
+  return head;
+}
+
 export function resetReceiptChain(): void {
   state.receiptChain = [];
   state.receiptIndex = new Map();
+  state.receiptHead = undefined;
 }
 
 export function appendReceipt(input: UnsignedReceipt): AuditReceipt {
@@ -102,6 +144,7 @@ export function appendReceipt(input: UnsignedReceipt): AuditReceipt {
   const receipt: AuditReceipt = { ...draft, hash, signature: sign(hash) };
   chain().push(receipt);
   index().set(receipt.id, receipt);
+  currentReceiptHead();
   return receipt;
 }
 
@@ -144,6 +187,7 @@ export async function recordReceipt(input: UnsignedReceipt): Promise<AuditReceip
   if (persistenceMode() !== "memory") {
     try {
       await persistReceipt(receipt);
+      await persistReceiptHead(currentReceiptHead());
     } catch (error) {
       if ((process.env.VERCEL?.trim() ?? "") !== "") {
         throw error;
@@ -151,6 +195,20 @@ export async function recordReceipt(input: UnsignedReceipt): Promise<AuditReceip
     }
   }
   return receipt;
+}
+
+export async function loadStoredReceiptHead(): Promise<ReceiptChainHead | null> {
+  if (persistenceMode() === "memory") {
+    return state.receiptHead ?? currentReceiptHead();
+  }
+  try {
+    return (await loadReceiptHead()) ?? currentReceiptHead();
+  } catch (error) {
+    if ((process.env.VERCEL?.trim() ?? "") !== "") {
+      throw error;
+    }
+    return state.receiptHead ?? currentReceiptHead();
+  }
 }
 
 export async function listStoredReceipts(): Promise<AuditReceipt[]> {
@@ -190,7 +248,25 @@ export function verifyReceipt(receipt: AuditReceipt): { ok: boolean; reason: str
   }
 }
 
-export function verifyReceiptChain(receipts: AuditReceipt[]): { ok: boolean; reason: string } {
+export function verifyReceiptChain(
+  receipts: AuditReceipt[],
+  head: ReceiptChainHead | null,
+): { ok: boolean; reason: string } {
+  if (!head) {
+    return { ok: false, reason: "Receipt chain head is missing." };
+  }
+  if (!safeEqual(head.signature, signHead(head.length, head.lastHash))) {
+    return { ok: false, reason: "Receipt chain head signature is invalid." };
+  }
+  if (receipts.length === 0) {
+    if (head.length === 0 && head.lastHash === "genesis") {
+      return { ok: true, reason: "Receipt chain is intact." };
+    }
+    return { ok: false, reason: "Receipt chain is empty but the signed head is not." };
+  }
+  if (receipts.length !== head.length) {
+    return { ok: false, reason: "Receipt chain length does not match the signed head." };
+  }
   let prev = "genesis";
   for (const receipt of receipts) {
     const verified = verifyReceipt(receipt);
@@ -201,6 +277,9 @@ export function verifyReceiptChain(receipts: AuditReceipt[]): { ok: boolean; rea
       return { ok: false, reason: "Receipt chain is broken." };
     }
     prev = receipt.hash;
+  }
+  if (prev !== head.lastHash) {
+    return { ok: false, reason: "Receipt chain tail does not match the signed head." };
   }
   return { ok: true, reason: "Receipt chain is intact." };
 }
