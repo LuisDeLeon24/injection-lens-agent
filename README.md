@@ -188,7 +188,7 @@ An LLM key is optional. Without it, the UI says `LLM judge unavailable - rules +
 
 1. Push this repository to GitHub.
 2. In Vercel, import the repository. Framework preset: Next.js. Build command: `npm run build`. Output: Next.js default.
-3. Set `RECEIPT_SIGNING_KEY` and shared storage. If you use Postgres, `npm run build` runs `scripts/migrate.mjs` automatically. That script applies every pending file in `migrations/`, including `migrations/009_rag_scans.sql` and `migrations/010_receipt_chain_archives.sql`, when `DATABASE_URL` is set. If `DATABASE_URL` is unset, the script prints `migrate: nothing to do` and creates no tables. Redis does not use these SQL files. RAG scans and the session flag are written to Redis keys when the Redis REST variables are set.
+3. Set `RECEIPT_SIGNING_KEY` and shared storage. If you use Postgres, `npm run build` runs `scripts/migrate.mjs` automatically. That script applies every pending file in `migrations/`, including `migrations/009_rag_scans.sql`, `migrations/010_receipt_chain_archives.sql`, and `migrations/011_incidents.sql`, when `DATABASE_URL` is set. If `DATABASE_URL` is unset, the script prints `migrate: nothing to do` and creates no tables. Redis does not use these SQL files. RAG scans and the session flag are written to Redis keys when the Redis REST variables are set.
 4. Optional: set `OPENROUTER_API_KEY` or `LLM_API_KEY` for the judge. Set `APPROVER_TOKEN` if API, SDK, or MCP callers need to grant pending actions.
 5. Deploy. Open the production URL and run `POST /api/scan`, then `GET /api/traces/:id`.
 6. Put that production URL in this README.
@@ -289,6 +289,12 @@ Supported, because each has a test against the real package and a runnable examp
 
 A framework is not listed here unless that test runs.
 
+## Incident export
+
+A blocked or held action opens an incident for that browser session. The owning session can export it as JSON or Markdown from `GET /api/incidents/:id` or `GET /api/incidents/:id?format=markdown`. The report covers what happened, which layer decided, the policy version, linked receipt ids and their verification result, and a suggested response. It stores finding excerpts already produced by the detector. It does not store the raw attack text or tool arguments.
+
+The outbound webhook is off unless `INCIDENT_WEBHOOK_URL` and `INCIDENT_WEBHOOK_SECRET` are set on the server. The URL is never taken from a request. Delivery uses the existing SSRF checks, a 2 second timeout, and an HMAC-SHA256 signature in `x-lens-signature`. A webhook failure is logged and does not change the action verdict. Tests use a local mock receiver. This export is not a claim of compatibility with any SIEM product.
+
 ## Walkthrough script (90-120 seconds)
 
 1. Open the app. The landing page is light by default; the header toggle switches to dark mode. Say the pipeline works with no API key.
@@ -309,7 +315,7 @@ A framework is not listed here unless that test runs.
 
 Shipped: orchestrator, four agents, HTTP API, guarded fetch, demo UI, red-team agent, unit tests, Playwright e2e, CI, synthetic benchmark.
 
-This tree includes the public-corpus evaluation, client-scoped attack memory, the SDK, LLM proxy, MCP server, the lite security dashboard, the open spec, the measured leaderboard, the technical report, RAG chunk scanning, the OWASP LLM Top 10 mapping in `docs/owasp-llm-top-10.md`, the CTF playground, the LangChain JS, Vercel AI SDK, and OpenAI-compatible adapters, and the versioned capability policy. Stretch items after that freeze window: load tests, judge ensemble (free or near-free models only, same budget), incident export, multimodal scans, and a self-hosted classifier if it can be measured.
+This tree includes the public-corpus evaluation, client-scoped attack memory, the SDK, LLM proxy, MCP server, the lite security dashboard, the open spec, the measured leaderboard, the technical report, RAG chunk scanning, the OWASP LLM Top 10 mapping in `docs/owasp-llm-top-10.md`, the CTF playground, the LangChain JS, Vercel AI SDK, and OpenAI-compatible adapters, the versioned capability policy, and incident export. Stretch items after that freeze window: load tests, judge ensemble (free or near-free models only, same budget), multimodal scans, and a self-hosted classifier if it can be measured.
 
 ## Limitations
 

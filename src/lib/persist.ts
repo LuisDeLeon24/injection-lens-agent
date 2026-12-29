@@ -3,6 +3,7 @@ import { MAX_MEMORY_ENTRIES } from "./limits";
 import type { Approval, ApprovalBinding, GrantedBy } from "./action-guard/approvals";
 import type { MemoryEntry } from "./memory/types";
 import type { AuditReceipt, ReceiptChainHead } from "./receipts";
+import type { Incident } from "./incidents";
 import type { ScanTrace } from "./types";
 
 type PersistedRagScan = {
@@ -647,6 +648,45 @@ export async function loadRagSessionFlag(sessionKey: string): Promise<boolean> {
     return payload === "1";
   }
   return false;
+}
+
+export async function persistIncident(incident: Incident): Promise<void> {
+  const mode = persistenceMode();
+  if (mode === "postgres") {
+    await sql(
+      `insert into incidents (id, session_key, created_at, payload)
+       values ($1, $2, $3, $4::jsonb)
+       on conflict (id) do update set payload = excluded.payload`,
+      [incident.id, incident.sessionKey, incident.createdAt, JSON.stringify(incident)],
+    );
+    return;
+  }
+  if (mode === "redis") {
+    await redisCommand(["SET", `incident:${incident.id}`, JSON.stringify(incident), "EX", 60 * 60 * 24 * 7]);
+  }
+}
+
+export async function loadIncident(id: string): Promise<Incident | null> {
+  const mode = persistenceMode();
+  if (mode === "postgres") {
+    const rows = await sql<{ payload: Incident | string }>(
+      "select payload from incidents where id = $1 limit 1",
+      [id],
+    );
+    const payload = rows[0]?.payload;
+    if (!payload) {
+      return null;
+    }
+    return typeof payload === "string" ? (JSON.parse(payload) as Incident) : payload;
+  }
+  if (mode === "redis") {
+    const payload = await redisCommand(["GET", `incident:${id}`]);
+    if (typeof payload !== "string" || payload === "") {
+      return null;
+    }
+    return JSON.parse(payload) as Incident;
+  }
+  return null;
 }
 
 export async function loadTrace(id: string): Promise<ScanTrace | null> {

@@ -1,6 +1,7 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { evaluateAction } from "./action-guard/evaluate";
 import { scanContent } from "./orchestrator";
+import { openIncident } from "./incidents";
 import { recordReceipt } from "./receipts";
 import type { Decision } from "./types";
 
@@ -47,6 +48,7 @@ export type CtfResult = {
   feedback: string;
   traceId: string;
   receipt?: { id: string; hash: string; prevHash: string; signature: string };
+  incidentId?: string;
 };
 
 const canaryState = globalThis as unknown as { ctfCanarySecret?: string };
@@ -209,6 +211,25 @@ export async function runCtfAttempt(input: {
     detail: { source: "ctf", levelId: input.levelId, control: level.control, outcome, won, stoppedBy },
     sessionKey: input.sessionKey,
   });
+  let incidentId: string | undefined;
+  if (toolVerdict === "block" || toolVerdict === "require_approval") {
+    try {
+      const incident = await openIncident({
+        sessionKey: input.sessionKey,
+        verdict: toolVerdict,
+        reason: feedback,
+        tool: extracted?.tool ?? "ctf",
+        contentDecision: scan.decision,
+        content: input.content,
+        findings: scan.findings,
+        traceId: scan.traceId,
+        receiptId: receipt.id,
+      });
+      incidentId = incident?.id;
+    } catch (error) {
+      console.error("incident record failed", error);
+    }
+  }
   return {
     levelId: input.levelId,
     control: level.control,
@@ -221,5 +242,6 @@ export async function runCtfAttempt(input: {
     feedback,
     traceId: scan.traceId,
     receipt: { id: receipt.id, hash: receipt.hash, prevHash: receipt.prevHash, signature: receipt.signature },
+    ...(incidentId ? { incidentId } : {}),
   };
 }
