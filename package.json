@@ -11,6 +11,7 @@
     "test:e2e": "playwright test",
     "benchmark": "tsx scripts/benchmark.ts",
     "eval:corpus": "tsx scripts/eval-public-corpus.ts",
+    "eval:classifier": "tsx scripts/eval-classifier.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

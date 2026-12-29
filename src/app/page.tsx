@@ -1,4 +1,5 @@
 import { LensApp } from "@/components/LensApp";
+import measuredClassifier from "../../docs/measured/classifier-eval.json";
 import measuredCorpus from "../../docs/measured/public-corpus-eval.json";
 import measuredRedteam from "../../docs/measured/redteam-deterministic.json";
 
@@ -24,6 +25,11 @@ export default function Home() {
         precision: test.scores.precision,
         matrix: test.matrix,
         rulesPlusJudge: measuredCorpus.rulesPlusJudge.status,
+        classifierRecall: measuredClassifier.rulesPlusClassifier.scores.recall,
+        classifierFalsePositiveRate: measuredClassifier.rulesPlusClassifier.scores.falsePositiveRate,
+        classifierPrecision: measuredClassifier.rulesPlusClassifier.scores.precision,
+        classifierF1: measuredClassifier.rulesPlusClassifier.scores.f1,
+        classifierMatrix: measuredClassifier.rulesPlusClassifier.matrix,
       }}
     />
   );

@@ -13,4 +13,11 @@ The Hugging Face Hub API and repository tag list the license as **Apache-2.0**. 
 
 ## Use
 
-`npm run eval:corpus` scores the current rules-only pipeline on this snapshot. The test split is held out and is not used for tuning.
+`npm run eval:corpus` scores the rules-only pipeline on this snapshot. The test split is held out and is not used for tuning.
+
+Classifier training also uses:
+- `jackhhao/jailbreak-classification` train split, revision `2f2ceeb39658696fd3f462403562b6eea5306287`, license Apache-2.0
+
+Project fixtures and benchmark samples are held out of training.
+
+`docs/measured/classifier-dedupe.json` records how many extra training rows were removed as exact or near duplicates of the deepset test split.

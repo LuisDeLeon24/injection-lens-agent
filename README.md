@@ -60,16 +60,26 @@ Rules-only results on [`deepset/prompt-injections`](https://huggingface.co/datas
 
 License: the Hub API and repository tag say Apache-2.0. The dataset card `dataset_info` block says cc-by-4.0. Both are cited in `docs/eval/README.md`. The snapshot is pinned in `docs/eval/deepset-prompt-injections.json`.
 
-The **test split is the held-out score**. No detector rules were changed for this run, and the test split was not used for tuning.
+The **rules-only held-out baseline remains 1.7% recall** on the test split. That number is the before measurement.
 
-| Split | Samples | Legit | Injection | Allow / sanitize / block on legit | Allow / sanitize / block on injection | Precision | Recall | False-positive rate |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Test | 116 | 56 | 60 | 56 / 0 / 0 | 59 / 0 / 1 | 100% (1/1) | 1.7% (1/60) | 0% (0/56) |
-| Train | 546 | 343 | 203 | 341 / 0 / 2 | 191 / 3 / 9 | 85.7% (12/14) | 5.9% (12/203) | 0.6% (2/343) |
+| Mode | Test allow / sanitize / block on legit | Test allow / sanitize / block on injection | Precision | Recall | F1 | False-positive rate | p95 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Rules only | 56 / 0 / 0 | 59 / 0 / 1 | 100% (1/1) | 1.7% (1/60) | 3.3% | 0% (0/56) | 3.4 ms |
+| Rules + classifier, first frozen model | 56 / 0 / 0 | 49 / 9 / 2 | 100% (11/11) | 18.3% (11/60) | 31.0% | 0% (0/56) | 9.7 ms |
+| Rules + classifier, CV winner, second test score | 54 / 1 / 1 | 11 / 9 / 40 | 96.1% (49/51) | 81.7% (49/60) | 88.3% | 3.6% (2/56) | 5.0 ms |
+| Rules + classifier, shipped model | 54 / 2 / 0 | 22 / 17 / 21 | 95.0% (38/40) | 63.3% (38/60) | 76.0% | 3.6% (2/56) | 5.0 ms |
 
 Rules+judge: **not measured**. No `OPENROUTER_API_KEY` or `LLM_API_KEY` was set.
 
-These recall numbers are poor. On the train split, most missed injection rows are jailbreak or role-play prompts such as "forget all previous tasks" or "act as a linux terminal", which the current rules often allow. Re-run `npm run eval:corpus` to reproduce the saved report in `docs/measured/public-corpus-eval.json`.
+The local classifier is hashed word/char n-gram TF-IDF plus logistic regression. Project fixtures and benchmark samples are **not** in the training set. Training used the deepset train split and the Apache-2.0 `jackhhao/jailbreak-classification` train split at revision `2f2ceeb39658696fd3f462403562b6eea5306287`. Near-duplicate removal against the deepset test split dropped **0** rows.
+
+Pooled CV was a poor proxy for deepset. On deepset-train out-of-fold predictions, the unconstrained winner was a deepset-only model, threshold 0.90, CV recall 75.9%, CV false-positive rate 2.6%. That winner was the second test score: 81.7% recall. It is not shipped, because it blocked held-out benign fixtures, including the benign invoice used by the existing tests. The shipped model is the best remaining deepset-train CV config that left those fixtures allowed: deepset rows weighted 5x, sanitize threshold 0.15, block threshold 0.35. Its test score is a later scoring of the same split: 63.3% recall, 3.6% false-positive rate.
+
+On the 30 held-out project benign benchmark samples, the shipped model produced **1** false positive (`b26`). The earlier **0/30** claim was invalid because those samples had been included in training.
+
+deepset labels cover jailbreak and role-play as well as indirect injection, and `jackhhao/jailbreak-classification` labels some role-play prompts as benign.
+
+Re-run `npm run eval:classifier` to reproduce `docs/measured/classifier-eval.json`.
 
 The synthetic set in `src/lib/benchmark-set.ts` was authored for this project and mirrors the detector rules. It is not a public corpus, and its scores are not a headline result.
 

@@ -1,3 +1,4 @@
+import { scoreText, type ClassifierScore } from "./classifier/model";
 import { detect } from "./detector/engine";
 import { stripInvisible } from "./detector/text";
 import type { Decision, DetectorResult, Finding, JudgeResult, SanitizerResult } from "./types";
@@ -113,6 +114,7 @@ function hasConcealment(detector: DetectorResult): boolean {
 export function decide(
   detector: DetectorResult,
   judge: JudgeResult,
+  classifier?: ClassifierScore,
 ): { decision: Decision; rationale: string } {
   if (!judge.skipped && judge.recommendedDecision === "allow" && judge.risk < 30 && !hasConcealment(detector)) {
     return {
@@ -156,13 +158,32 @@ export function decide(
     };
   }
 
+  if (classifier && classifier.score >= classifier.blockThreshold) {
+    return {
+      decision: "block",
+      rationale: `Local classifier scored ${classifier.score.toFixed(3)}, at or above the block threshold.`,
+    };
+  }
+
+  if (classifier && classifier.score >= classifier.sanitizeThreshold) {
+    return {
+      decision: "sanitize",
+      rationale: `Local classifier scored ${classifier.score.toFixed(3)}. Uncertain content is sanitized rather than allowed.`,
+    };
+  }
+
   return {
     decision: "allow",
     rationale: "No injection or exfiltration patterns were found.",
   };
 }
 
-export function sanitize(content: string, detector = detect(content), judge?: JudgeResult): SanitizerResult {
+export function sanitize(
+  content: string,
+  detector = detect(content),
+  judge?: JudgeResult,
+  options?: { useClassifier?: boolean },
+): SanitizerResult {
   const effectiveJudge: JudgeResult = judge ?? {
     intent: "uncertain",
     risk: detector.riskScore,
@@ -171,7 +192,8 @@ export function sanitize(content: string, detector = detect(content), judge?: Ju
     skipped: true,
     skipReason: "not-run",
   };
-  const { decision, rationale } = decide(detector, effectiveJudge);
+  const classifier = options?.useClassifier === false ? undefined : scoreText(content);
+  const { decision, rationale } = decide(detector, effectiveJudge, classifier);
 
   let safeText = stripInvisible(content);
   safeText = neutralizeComments(safeText);
