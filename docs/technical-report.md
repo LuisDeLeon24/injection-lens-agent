@@ -82,6 +82,10 @@ Training used the deepset train split and the `jackhhao/jailbreak-classification
 
 Rules+judge is **not measured**. No `OPENROUTER_API_KEY` or `LLM_API_KEY` was set (`docs/measured/classifier-eval.json`).
 
+## OWASP LLM Top 10
+
+The control mapping is `docs/owasp-llm-top-10.md`. It cites a test for each claimed control and marks the rest as not covered.
+
 ## Limitations
 
 - SPML mostly covers direct injection of chatbots, not indirect injection hidden in pages, emails, or tool outputs.

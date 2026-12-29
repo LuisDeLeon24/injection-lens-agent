@@ -177,7 +177,7 @@ An LLM key is optional. Without it, the UI says `LLM judge unavailable - rules +
 
 1. Push this repository to GitHub.
 2. In Vercel, import the repository. Framework preset: Next.js. Build command: `npm run build`. Output: Next.js default.
-3. Set `RECEIPT_SIGNING_KEY` and shared storage. If you use Postgres, the build runs `scripts/migrate.mjs`.
+3. Set `RECEIPT_SIGNING_KEY` and shared storage. If you use Postgres, `npm run build` runs `scripts/migrate.mjs` automatically. That script applies every pending file in `migrations/`, including `migrations/009_rag_scans.sql`, when `DATABASE_URL` is set. If `DATABASE_URL` is unset, the script prints `migrate: nothing to do` and creates no tables. Redis does not use these SQL files. RAG scans and the session flag are written to Redis keys when the Redis REST variables are set.
 4. Optional: set `OPENROUTER_API_KEY` or `LLM_API_KEY` for the judge. Set `APPROVER_TOKEN` if API, SDK, or MCP callers need to grant pending actions.
 5. Deploy. Open the production URL and run `POST /api/scan`, then `GET /api/traces/:id`.
 6. Put that production URL in this README.
@@ -266,11 +266,15 @@ That command runs `examples/sdk-guard-tool.ts`, `examples/proxy-chat.ts` against
 7. Show the public-corpus test scores side by side: rules-only recall 1.7% and false-positive rate 0%; shipped rules+classifier recall 63.3% and false-positive rate 3.6%. Say the test split was scored three times during development. Then show the saved red-team chart: 34 synthetic variants, 18 slipped before hardening, 0 after. These are separate measurements.
 8. Mention `POST /scan`, `GET /traces/:id`, guarded fetch, and OpenRouter via `LLM_API_KEY`. Close on the fallback when the judge is offline.
 
+## OWASP LLM Top 10
+
+`docs/owasp-llm-top-10.md` maps each 2025 risk to a control, the test that proves it, and what is not covered. A risk is not marked covered unless that test exists.
+
 ## Phase status
 
 Shipped: orchestrator, four agents, HTTP API, guarded fetch, demo UI, red-team agent, unit tests, Playwright e2e, CI, synthetic benchmark.
 
-This tree includes the public-corpus evaluation, client-scoped attack memory, the SDK, LLM proxy, MCP server, the lite security dashboard, the open spec, the measured leaderboard, the technical report, and RAG chunk scanning. Stretch items after that freeze window: framework integrations, load tests, judge ensemble (free or near-free models only, same budget), OWASP mapping, policy-as-code, incident export, multimodal scans, CTF playground, and a self-hosted classifier if it can be measured.
+This tree includes the public-corpus evaluation, client-scoped attack memory, the SDK, LLM proxy, MCP server, the lite security dashboard, the open spec, the measured leaderboard, the technical report, RAG chunk scanning, and the OWASP LLM Top 10 mapping in `docs/owasp-llm-top-10.md`. Stretch items after that freeze window: framework integrations, load tests, judge ensemble (free or near-free models only, same budget), policy-as-code, incident export, multimodal scans, CTF playground, and a self-hosted classifier if it can be measured.
 
 ## Limitations
 
