@@ -1,8 +1,8 @@
-import { consumeApproval } from "@/lib/action-guard/approvals";
+import { consumeStoredApproval, persistIssuedApproval } from "@/lib/action-guard/approvals";
 import { evaluateAction } from "@/lib/action-guard/evaluate";
 import { detect } from "@/lib/detector/engine";
 import { enforceRateLimit, jsonError, readJsonBody } from "@/lib/http";
-import { recordReceipt } from "@/lib/receipts";
+import { missingRecordMessage, recordReceipt } from "@/lib/receipts";
 import { actionRequestSchema } from "@/lib/schemas";
 import { ensureSession, withSessionCookie } from "@/lib/session";
 import { getTrace } from "@/lib/store";
@@ -35,25 +35,26 @@ export async function POST(request: Request): Promise<Response> {
     if (parsed.data.traceId) {
       const trace = await getTrace(parsed.data.traceId);
       if (!trace || trace.sessionKey !== session.sessionKey) {
-        return withSessionCookie(jsonError("Trace not found", 404), session.setCookie);
+        return withSessionCookie(jsonError(missingRecordMessage("trace"), 404), session.setCookie);
       }
       contentDecision = trace.decision;
     }
 
     if (parsed.data.approvalId) {
-      const consumed = consumeApproval(parsed.data.approvalId, parsed.data.tool);
+      const consumed = await consumeStoredApproval(parsed.data.approvalId, parsed.data.tool);
       if (!consumed) {
+        const reason = missingRecordMessage("approval");
         const receipt = await recordReceipt({
           kind: "action",
           subjectId: parsed.data.tool,
           decision: "block",
-          detail: { reason: "Approval missing, already used, or bound to another tool." },
+          detail: { reason },
           sessionKey: session.sessionKey,
         });
         return withSessionCookie(
           Response.json({
             verdict: "block",
-            reason: "Fail-closed: approval missing, already used, or bound to another tool.",
+            reason: `Fail-closed: ${reason}`,
             provenance: [],
             receipt,
           }),
@@ -69,6 +70,10 @@ export async function POST(request: Request): Promise<Response> {
       findings,
       content,
     });
+
+    if (result.approvalId) {
+      await persistIssuedApproval(result.approvalId);
+    }
 
     if (parsed.data.approvalId && result.verdict === "require_approval") {
       result.verdict = "allow";

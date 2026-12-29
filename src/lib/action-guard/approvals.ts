@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { loadApproval, persistApproval, persistenceMode } from "../persist";
 
 type Approval = {
   id: string;
@@ -20,6 +21,14 @@ export function issueApproval(tool: string): string {
   return id;
 }
 
+export async function persistIssuedApproval(id: string): Promise<void> {
+  const approval = store().get(id);
+  if (!approval || persistenceMode() === "memory") {
+    return;
+  }
+  await persistApproval(approval);
+}
+
 export function consumeApproval(id: string, tool?: string): boolean {
   const approval = store().get(id);
   if (!approval || approval.used) {
@@ -30,6 +39,21 @@ export function consumeApproval(id: string, tool?: string): boolean {
   }
   approval.used = true;
   return true;
+}
+
+export async function consumeStoredApproval(id: string, tool?: string): Promise<boolean> {
+  if (!store().has(id) && persistenceMode() !== "memory") {
+    const stored = await loadApproval(id);
+    if (stored) {
+      store().set(stored.id, stored);
+    }
+  }
+  const consumed = consumeApproval(id, tool);
+  const approval = store().get(id);
+  if (consumed && approval && persistenceMode() !== "memory") {
+    await persistApproval(approval);
+  }
+  return consumed;
 }
 
 export function resetApprovals(): void {

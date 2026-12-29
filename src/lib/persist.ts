@@ -110,6 +110,71 @@ export async function listPersistedTraces(limit = 500): Promise<ScanTrace[]> {
   return [];
 }
 
+export async function loadReceipt(id: string): Promise<AuditReceipt | null> {
+  const mode = persistenceMode();
+  if (mode === "postgres") {
+    const rows = await sql<{ payload: AuditReceipt | string }>(
+      "select payload from receipts where id = $1 limit 1",
+      [id],
+    );
+    const payload = rows[0]?.payload;
+    if (!payload) {
+      return null;
+    }
+    return typeof payload === "string" ? (JSON.parse(payload) as AuditReceipt) : payload;
+  }
+  if (mode === "redis") {
+    const payload = await redisCommand(["GET", `receipt:${id}`]);
+    if (typeof payload !== "string" || payload === "") {
+      return null;
+    }
+    return JSON.parse(payload) as AuditReceipt;
+  }
+  return null;
+}
+
+export type StoredApproval = {
+  id: string;
+  tool: string;
+  used: boolean;
+  createdAt: string;
+};
+
+export async function persistApproval(approval: StoredApproval): Promise<void> {
+  const mode = persistenceMode();
+  if (mode === "postgres") {
+    await sql(
+      `insert into action_approvals (id, tool, used, created_at)
+       values ($1, $2, $3, $4)
+       on conflict (id) do update set used = excluded.used`,
+      [approval.id, approval.tool, approval.used, approval.createdAt],
+    );
+    return;
+  }
+  if (mode === "redis") {
+    await redisCommand(["SET", `approval:${approval.id}`, JSON.stringify(approval), "EX", 60 * 60]);
+  }
+}
+
+export async function loadApproval(id: string): Promise<StoredApproval | null> {
+  const mode = persistenceMode();
+  if (mode === "postgres") {
+    const rows = await sql<StoredApproval>(
+      "select id, tool, used, created_at as \"createdAt\" from action_approvals where id = $1 limit 1",
+      [id],
+    );
+    return rows[0] ?? null;
+  }
+  if (mode === "redis") {
+    const payload = await redisCommand(["GET", `approval:${id}`]);
+    if (typeof payload !== "string" || payload === "") {
+      return null;
+    }
+    return JSON.parse(payload) as StoredApproval;
+  }
+  return null;
+}
+
 export async function listPersistedReceipts(limit = 500): Promise<AuditReceipt[]> {
   const mode = persistenceMode();
   if (mode === "postgres") {

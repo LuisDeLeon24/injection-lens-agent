@@ -4,7 +4,7 @@ test("scan UI shows a blocked verdict and pipeline trace", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Injection Lens Agent" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Side-by-side attack demo" })).toBeVisible();
-  await expect(page.getByTestId("judge-status")).toContainText("LLM judge unavailable - rules-only mode");
+  await expect(page.getByTestId("judge-status")).toContainText("LLM judge unavailable - rules + local classifier");
   await page.getByTestId("sample-poisoned-invoice").click();
   await page.getByTestId("scan-button").click();
   await expect(page.getByTestId("verdict-decision")).toHaveText(/block|sanitize/i);
@@ -15,7 +15,7 @@ test("scan UI shows a blocked verdict and pipeline trace", async ({ page }) => {
   await expect(page.getByTestId("highlighted-content").locator("mark", { hasText: "From: billing" })).toHaveCount(0);
   await expect(page.getByTestId("trace-viewer")).toBeVisible();
   await expect(page.getByTestId("code-sample")).toContainText("/api/scan");
-  await expect(page.getByTestId("judge-explanation")).toContainText(/rules-only mode|Detector|judge/i);
+  await expect(page.getByTestId("judge-explanation")).toContainText(/rules \+ local classifier|Detector|judge/i);
   await page.getByTestId("action-tool").selectOption("send_email");
   await page.getByTestId("action-evaluate").click();
   await expect(page.getByTestId("action-result")).toContainText(/block|require_approval/i);

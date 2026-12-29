@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
-import { listPersistedReceipts, persistReceipt, persistenceMode } from "./persist";
+import { listPersistedReceipts, loadReceipt, persistReceipt, persistenceMode } from "./persist";
 
 export type ReceiptKind = "scan" | "action" | "approval";
 
@@ -46,7 +46,25 @@ function signingKey(): string {
 }
 
 function canonical(value: unknown): string {
-  return JSON.stringify(value);
+  return JSON.stringify(sortValue(value));
+}
+
+function sortValue(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map((item) => sortValue(item));
+  }
+  if (value && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    return Object.keys(record)
+      .sort()
+      .reduce<Record<string, unknown>>((sorted, key) => {
+        if (record[key] !== undefined) {
+          sorted[key] = sortValue(record[key]);
+        }
+        return sorted;
+      }, {});
+  }
+  return value;
 }
 
 function hashReceipt(receipt: Omit<AuditReceipt, "hash" | "signature">): string {
@@ -89,6 +107,32 @@ export function appendReceipt(input: UnsignedReceipt): AuditReceipt {
 
 export function getReceipt(id: string): AuditReceipt | null {
   return index().get(id) ?? null;
+}
+
+export async function getStoredReceipt(id: string): Promise<AuditReceipt | null> {
+  const local = getReceipt(id);
+  if (local || persistenceMode() === "memory") {
+    return local;
+  }
+  try {
+    const stored = await loadReceipt(id);
+    if (stored) {
+      index().set(stored.id, stored);
+      return stored;
+    }
+  } catch (error) {
+    if ((process.env.VERCEL?.trim() ?? "") !== "") {
+      throw error;
+    }
+  }
+  return null;
+}
+
+export function missingRecordMessage(kind: "trace" | "receipt" | "approval"): string {
+  if (persistenceMode() === "memory") {
+    return `${kind} not found on this instance. A public demo needs Postgres or Redis so ${kind}s survive across serverless instances.`;
+  }
+  return `${kind} not found`;
 }
 
 export function listReceipts(): AuditReceipt[] {

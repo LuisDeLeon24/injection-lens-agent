@@ -41,7 +41,7 @@ describe("judge unavailable", () => {
     const result = await runJudge("see https://example.com", uncertain, true);
     expect(result.skipped).toBe(true);
     expect(result.skipReason).toBe("llm-unavailable");
-    expect(result.explanation).toMatch(/rules-only|deterministic/i);
+    expect(result.explanation).toMatch(/rules \+ local classifier|deterministic/i);
     expect(result.explanation).not.toMatch(/circuit open/i);
   });
 });
