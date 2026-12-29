@@ -72,6 +72,18 @@ describe.skipIf(databaseUrl === "")("shared receipt chain on Postgres", () => {
     expect(result.ok).toBe(true);
   }, 60_000);
 
+  it("returns the newest receipts when a caller uses a small limit", async () => {
+    const rows = await client.query<{ subject: string }>(
+      "select payload->>'subjectId' as subject from receipts order by created_at asc",
+    );
+    expect(rows.rows.length).toBeGreaterThan(2);
+    const listed = await listInChild(2);
+    expect(listed).toHaveLength(2);
+    expect(listed[0]?.createdAt.localeCompare(listed[1]?.createdAt ?? "")).toBeLessThanOrEqual(0);
+    expect(listed.map((receipt) => receipt.subjectId)).toEqual(rows.rows.slice(-2).map((row) => row.subject));
+    expect(listed.map((receipt) => receipt.subjectId)).not.toEqual(rows.rows.slice(0, 2).map((row) => row.subject));
+  });
+
   it("fails verification after a receipt is tampered with, deleted, or reordered", async () => {
     const rows = await client.query<{ id: string; payload: { hash: string; prevHash: string; decision: string } }>(
       "select id, payload from receipts order by created_at asc",
@@ -106,6 +118,30 @@ describe.skipIf(databaseUrl === "")("shared receipt chain on Postgres", () => {
     expect(await verifyInChild()).toBe(false);
   }, 60_000);
 });
+
+function listInChild(limit: number): Promise<Array<{ subjectId: string; createdAt: string }>> {
+  return new Promise((resolve, reject) => {
+    const child = spawn("npx", ["tsx", "tests/helpers/list-receipts.ts", String(limit)], {
+      env: {
+        ...process.env,
+        DATABASE_URL: databaseUrl,
+        RECEIPT_SIGNING_KEY: signingKey,
+      },
+      stdio: ["ignore", "pipe", "inherit"],
+    });
+    let text = "";
+    child.stdout.on("data", (chunk: Buffer) => {
+      text += chunk.toString("utf8");
+    });
+    child.on("exit", (code) => {
+      if (code === 0) {
+        resolve(JSON.parse(text) as Array<{ subjectId: string; createdAt: string }>);
+      } else {
+        reject(new Error(`list receipts exited ${code}`));
+      }
+    });
+  });
+}
 
 async function verifyInChild(): Promise<boolean> {
   const verify = spawn("npx", ["tsx", "tests/helpers/verify-receipts.ts"], {

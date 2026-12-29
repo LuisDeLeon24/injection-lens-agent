@@ -69,8 +69,8 @@ export async function buildDashboard(sessionKey: string): Promise<DashboardSnaps
   const ownTraces = traces.filter((trace) => trace.sessionKey === sessionKey).slice(0, 12);
   const ownHeld = held
     .filter((receipt) => receipt.sessionKey === sessionKey)
-    .slice(-12)
-    .reverse()
+    .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+    .slice(0, 12)
     .map((receipt) => ({ tool: receipt.subjectId, createdAt: receipt.createdAt }));
 
   return {
