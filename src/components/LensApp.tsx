@@ -1310,8 +1310,9 @@ export function LensApp({
             PDF text and metadata, and scans that text. Hidden text means rendering mode 3 only. White, tiny, or off-page
             text is still extracted and scanned, but it is not labeled hidden. The file is not stored. Image pixels are not
             analyzed, including images inside a PDF, and an image is never allowed. Server OCR is not included. A file that
-            cannot be read is reported as not analyzed, never as safe. Adversarial pixels, handwriting, and low-contrast
-            text are not covered.
+            cannot be read is reported as not analyzed, never as safe. Annotation contents and form field values are
+            scanned. A page with no text is not allowed. The 2 second timer is best effort; the size, page, and
+            decompression limits are the bound. Adversarial pixels, handwriting, and low-contrast text are not covered.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             {[

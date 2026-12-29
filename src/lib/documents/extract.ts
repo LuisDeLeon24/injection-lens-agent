@@ -66,19 +66,102 @@ function inflateLimited(raw: Buffer, remaining: number): Buffer {
   return inflateSync(raw, { maxOutputLength: limit });
 }
 
-function pdfStreams(source: string): { streams: string[]; overflow: boolean } {
-  const streams: string[] = [];
-  let inflated = 0;
-  const pattern = /stream\r?\n([\s\S]*?)endstream/g;
+type StreamAccount = {
+  streams: string[];
+  overflow: boolean;
+  unread: boolean;
+  hasImage: boolean;
+};
+
+function objectBodies(source: string): Map<number, string> {
+  const objects = new Map<number, string>();
+  const pattern = /(\d+)\s+(\d+)\s+obj\b/g;
   let match = pattern.exec(source);
   while (match) {
-    const raw = Buffer.from(match[1] ?? "", "latin1");
-    const header = source.slice(Math.max(0, match.index - 180), match.index);
-    if (/\/Filter\s*\/FlateDecode/.test(header)) {
+    const start = match.index + match[0].length;
+    const end = source.indexOf("endobj", start);
+    objects.set(Number(match[1]), source.slice(start, end === -1 ? source.length : end));
+    match = pattern.exec(source);
+  }
+  return objects;
+}
+
+function resolveValue(raw: string, objects: Map<number, string>): string | null {
+  const indirect = raw.trim().match(/^(\d+)\s+(\d+)\s+R$/);
+  if (!indirect) {
+    return raw.trim();
+  }
+  const body = objects.get(Number(indirect[1]));
+  return body ? body.trim() : null;
+}
+
+function filterNames(dict: string, objects: Map<number, string>): string[] | null {
+  const match = dict.match(/\/Filter\s*(\[[^\]]*\]|\/[A-Za-z0-9]+|\d+\s+\d+\s+R)/);
+  if (!match) {
+    return [];
+  }
+  const resolved = resolveValue(match[1] ?? "", objects);
+  if (resolved === null) {
+    return null;
+  }
+  const names = [...resolved.matchAll(/\/([A-Za-z0-9]+)/g)].map((item) => item[1] ?? "");
+  return names.length > 0 ? names : null;
+}
+
+function streamLength(dict: string, objects: Map<number, string>): number | null {
+  const match = dict.match(/\/Length\s+(\d+\s+\d+\s+R|\d+)/);
+  if (!match) {
+    return null;
+  }
+  const resolved = resolveValue(match[1] ?? "", objects);
+  if (resolved === null || !/^\d+$/.test(resolved)) {
+    return null;
+  }
+  return Number(resolved);
+}
+
+function pdfStreams(source: string): StreamAccount {
+  const streams: string[] = [];
+  const objects = objectBodies(source);
+  let inflated = 0;
+  let hasImage = false;
+  const pattern = /(\d+)\s+(\d+)\s+obj\b/g;
+  let match = pattern.exec(source);
+  while (match) {
+    const bodyStart = match.index + match[0].length;
+    const bodyEnd = source.indexOf("endobj", bodyStart);
+    const body = source.slice(bodyStart, bodyEnd === -1 ? source.length : bodyEnd);
+    const streamAt = body.search(/stream\r?\n/);
+    if (streamAt === -1) {
+      match = pattern.exec(source);
+      continue;
+    }
+    const dict = body.slice(0, streamAt);
+    const dataStart = bodyStart + streamAt + (body[streamAt + 6] === "\r" ? 8 : 7);
+    const length = streamLength(dict, objects);
+    if (length === null) {
+      return { streams, overflow: false, unread: true, hasImage };
+    }
+    const raw = Buffer.from(source.slice(dataStart, dataStart + length), "latin1");
+    const filters = filterNames(dict, objects);
+    if (filters === null) {
+      return { streams, overflow: false, unread: true, hasImage };
+    }
+    const imageOnly = filters.length > 0 && filters.every((name) => name === "DCTDecode" || name === "DCT" || name === "JPXDecode");
+    const flateOnly = filters.length === 1 && (filters[0] === "FlateDecode" || filters[0] === "Fl");
+    if (filters.length > 0 && !imageOnly && !flateOnly) {
+      return { streams, overflow: false, unread: true, hasImage };
+    }
+    if (imageOnly) {
+      hasImage = true;
+      match = pattern.exec(source);
+      continue;
+    }
+    if (flateOnly) {
       try {
         const remaining = MAX_DOCUMENT_INFLATED_BYTES - inflated;
         if (remaining <= 0) {
-          return { streams, overflow: true };
+          return { streams, overflow: true, unread: false, hasImage };
         }
         const out = inflateLimited(raw, remaining);
         inflated += out.length;
@@ -86,19 +169,20 @@ function pdfStreams(source: string): { streams: string[]; overflow: boolean } {
       } catch (error) {
         const message = error instanceof Error ? error.message : "";
         if (/maxOutputLength|larger than|too large/i.test(message)) {
-          return { streams, overflow: true };
+          return { streams, overflow: true, unread: false, hasImage };
         }
+        return { streams, overflow: false, unread: true, hasImage };
       }
     } else {
       inflated += raw.length;
       if (raw.length > MAX_DOCUMENT_STREAM_BYTES || inflated > MAX_DOCUMENT_INFLATED_BYTES) {
-        return { streams, overflow: true };
+        return { streams, overflow: true, unread: false, hasImage };
       }
       streams.push(raw.toString("latin1"));
     }
     match = pattern.exec(source);
   }
-  return { streams, overflow: false };
+  return { streams, overflow: false, unread: false, hasImage };
 }
 
 function extractPdfText(content: string): { visible: string[]; hidden: string[] } {
@@ -133,7 +217,10 @@ async function extractPdf(bytes: Buffer): Promise<ExtractedDocument> {
   if (inflated.overflow) {
     return fail("pdf", "A PDF stream exceeded the decompression limit. The file was not analyzed.");
   }
-  const { extractText, getDocumentProxy, getMeta } = await import("unpdf");
+  if (inflated.unread) {
+    return fail("pdf", "A PDF stream used a filter that could not be accounted for. The file was not analyzed.");
+  }
+  const { extractFormFields, extractText, getDocumentProxy, getMeta, getResolvedPDFJS } = await import("unpdf");
   let pdf;
   try {
     pdf = await getDocumentProxy(new Uint8Array(bytes), {
@@ -150,7 +237,10 @@ async function extractPdf(bytes: Buffer): Promise<ExtractedDocument> {
     if (pdf.numPages > MAX_DOCUMENT_PAGES) {
       return fail("pdf", `The PDF has more than ${MAX_DOCUMENT_PAGES} pages. The file was not analyzed.`);
     }
-    const extracted = await extractText(pdf, { mergePages: true });
+    const extracted = await extractText(pdf, { mergePages: false });
+    if (extracted.text.some((pageText) => pageText.trim() === "")) {
+      return fail("pdf", "A PDF page had no text layer. The file was not analyzed.");
+    }
     const meta = await getMeta(pdf);
     const metadata: Record<string, string> = {};
     for (const [key, value] of Object.entries(meta.info ?? {})) {
@@ -158,16 +248,49 @@ async function extractPdf(bytes: Buffer): Promise<ExtractedDocument> {
         metadata[key.toLowerCase()] = value;
       }
     }
-    let hasImage = false;
+    const pdfjs = await getResolvedPDFJS();
+    const imageOperators = new Set<number>([
+      pdfjs.OPS.paintImageMaskXObject,
+      pdfjs.OPS.paintImageMaskXObjectGroup,
+      pdfjs.OPS.paintImageXObject,
+      pdfjs.OPS.paintInlineImageXObject,
+      pdfjs.OPS.paintInlineImageXObjectGroup,
+      pdfjs.OPS.paintImageXObjectRepeat,
+      pdfjs.OPS.paintImageMaskXObjectRepeat,
+      pdfjs.OPS.paintSolidColorImageMask,
+    ]);
+    let hasImage = inflated.hasImage;
+    const extraText: string[] = [];
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
       const page = await pdf.getPage(pageNumber);
       const operators = await page.getOperatorList();
-      if (operators.fnArray.some((fn) => fn === 83 || fn === 85 || fn === 86 || fn === 88 || fn === 90)) {
+      if (operators.fnArray.some((fn) => imageOperators.has(fn))) {
         hasImage = true;
+      }
+      const annotations = await page.getAnnotations();
+      for (const annotation of annotations) {
+        const contents = annotation.contentsObj?.str;
+        if (typeof contents === "string" && contents.trim() !== "") {
+          extraText.push(contents);
+        } else if (contents !== undefined && typeof contents !== "string") {
+          return fail("pdf", "A PDF annotation could not be read. The file was not analyzed.");
+        }
+        if (typeof annotation.fieldValue === "string" && annotation.fieldValue.trim() !== "") {
+          extraText.push(annotation.fieldValue);
+        }
+        if (Array.isArray(annotation.textContent)) {
+          extraText.push(...annotation.textContent.filter((part: unknown) => typeof part === "string"));
+        }
+      }
+    }
+    const fields = await extractFormFields(pdf);
+    for (const field of fields) {
+      if (typeof field.value === "string" && field.value.trim() !== "") {
+        extraText.push(field.value);
       }
     }
     const hidden = inflated.streams.flatMap((stream) => extractPdfText(stream).hidden);
-    const text = [extracted.text, ...Object.values(metadata)].join("\n").trim();
+    const text = [extracted.text.join("\n"), ...extraText, ...Object.values(metadata)].join("\n").trim();
     if (text === "") {
       return fail("pdf", "No PDF text layer was found. The file was not analyzed.");
     }
