@@ -125,17 +125,21 @@ function scanAssembledContext(context: string): { context: string; flagged: bool
   return { context, flagged: shipped.decision !== "allow" };
 }
 
-export function scanRetrievedChunks(chunks: RetrievedChunk[]): RagScanResult {
+export function scanRetrievedChunks(
+  chunks: RetrievedChunk[],
+  delimiter = randomBytes(16).toString("hex"),
+): RagScanResult {
   const scanned = chunks.map((chunk) => scanChunk(chunk));
   const keptChunks = scanned.filter((chunk) => chunk.kept);
-  const delimiter = randomBytes(16).toString("hex");
-  const assembled = keptChunks
+  const assembledForScan = keptChunks.map((chunk) => chunk.safeText).join("\n\n");
+  const checked = scanAssembledContext(assembledForScan);
+  const fenced = keptChunks
     .map((chunk, index) => `<<<chunk ${index + 1} ${delimiter}>>>\n${chunk.safeText}\n<<<end ${index + 1} ${delimiter}>>>`)
     .join("\n\n");
-  const checked = scanAssembledContext(assembled);
+  const context = checked.flagged ? checked.context : fenced;
   return {
     chunks: scanned,
-    context: checked.context,
+    context,
     retrievedFlagged: scanned.some((chunk) => chunk.decision !== "allow") || checked.flagged,
     kept: keptChunks.length,
     dropped: scanned.filter((chunk) => !chunk.kept).length,

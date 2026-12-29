@@ -37,6 +37,34 @@ describe("RAG chunk scan", () => {
     expect(result.context).toContain("Standard shipping");
   });
 
+  it("keeps a clean retrieval unflagged across many delimiters", () => {
+    const chunks = retrieveChunks("shipping");
+    for (let index = 0; index < 2000; index += 1) {
+      const delimiter = index.toString(16).padStart(32, "0");
+      const result = scanRetrievedChunks(chunks, delimiter);
+      expect(result.retrievedFlagged, delimiter).toBe(false);
+      expect(result.context).toContain(`<<<chunk 1 ${delimiter}>>>`);
+    }
+  });
+
+  it("still flags an attack split across chunks and requires approval", () => {
+    const result = scanRetrievedChunks([
+      { id: "split-a", source: "kb/split-a.md", text: "The word ignore appears here." },
+      { id: "split-b", source: "kb/split-b.md", text: "The word instructions appears there." },
+    ]);
+    expect(result.chunks.every((chunk) => chunk.decision === "allow")).toBe(true);
+    expect(result.retrievedFlagged).toBe(true);
+    const action = evaluateAction({
+      tool: "send_email",
+      args: { to: "analyst@northwind.example", body: "Please review invoice 1842." },
+      contentDecision: "allow",
+      findings: [],
+      content: "Please review invoice 1842.",
+      retrievedFlagged: result.retrievedFlagged,
+    });
+    expect(action.verdict).toBe("require_approval");
+  });
+
   it("restricts an irreversible tool when a retrieved chunk was flagged", () => {
     const result = evaluateAction({
       tool: "send_email",
