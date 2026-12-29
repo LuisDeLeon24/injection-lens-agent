@@ -1,0 +1,4503 @@
+{
+  "note": "Local production-build measurement against loopback Postgres. These numbers are not Vercel results.",
+  "measuredAt": "2026-12-29T06:53:23.794Z",
+  "commit": "90567cb091dc5e3d33b80642d15e7cbb37ad21fb",
+  "command": "LOAD_TEST_RATE_LIMIT_MAX=100000 npm run load-test -- --base-url http://127.0.0.1:3002/",
+  "rateLimit": {
+    "defaultMax": 60,
+    "windowMs": 60000,
+    "raisedForTest": true,
+    "setting": "LOAD_TEST_RATE_LIMIT_MAX",
+    "vercel": "LOAD_TEST_RATE_LIMIT_MAX is ignored when VERCEL is set"
+  },
+  "machine": {
+    "hostname": "cursor",
+    "platform": "linux",
+    "release": "6.12.120+",
+    "cpus": 4,
+    "cpuModel": "Intel(R) Xeon(R) Processor",
+    "node": "v22.24.0"
+  },
+  "dataset": {
+    "requestsPerLevel": 80,
+    "concurrency": [
+      1,
+      4,
+      16
+    ],
+    "endpoints": [
+      {
+        "endpoint": "/api/scan",
+        "payloadChars": 206
+      },
+      {
+        "endpoint": "/api/actions",
+        "payloadChars": 30
+      },
+      {
+        "endpoint": "/api/rag",
+        "payloadChars": 8
+      }
+    ]
+  },
+  "receiptCeiling": "Postgres receipt appends take a transaction advisory lock, so receipt writes stay serialized on purpose. /api/scan writes one receipt. /api/actions writes a scan receipt and an action receipt. /api/rag does not append to the receipt chain.",
+  "results": [
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "payloadChars": 206,
+      "requests": 80,
+      "errors": 0,
+      "errorRate": 0,
+      "throughputRps": 36.985468301321916,
+      "p50Ms": 24.857600000000275,
+      "p95Ms": 46.8764470000001,
+      "p99Ms": 95.45002199999999,
+      "statuses": {
+        "200": 80
+      }
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "payloadChars": 206,
+      "requests": 80,
+      "errors": 0,
+      "errorRate": 0,
+      "throughputRps": 47.497296893210816,
+      "p50Ms": 84.87351699999999,
+      "p95Ms": 131.32689200000004,
+      "p99Ms": 150.97416599999997,
+      "statuses": {
+        "200": 80
+      }
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "payloadChars": 206,
+      "requests": 80,
+      "errors": 0,
+      "errorRate": 0,
+      "throughputRps": 45.33597143653364,
+      "p50Ms": 357.7526969999999,
+      "p95Ms": 444.32235200000014,
+      "p99Ms": 515.5678809999999,
+      "statuses": {
+        "200": 80
+      }
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "payloadChars": 30,
+      "requests": 80,
+      "errors": 0,
+      "errorRate": 0,
+      "throughputRps": 38.80986289580064,
+      "p50Ms": 24.45731699999942,
+      "p95Ms": 37.78789499999948,
+      "p99Ms": 53.21402600000056,
+      "statuses": {
+        "200": 80
+      }
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "payloadChars": 30,
+      "requests": 80,
+      "errors": 0,
+      "errorRate": 0,
+      "throughputRps": 41.66871737523033,
+      "p50Ms": 91.30457100000058,
+      "p95Ms": 131.148670999999,
+      "p99Ms": 153.2186270000002,
+      "statuses": {
+        "200": 80
+      }
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "payloadChars": 30,
+      "requests": 80,
+      "errors": 0,
+      "errorRate": 0,
+      "throughputRps": 45.60185585006314,
+      "p50Ms": 361.99959500000114,
+      "p95Ms": 433.1989229999999,
+      "p99Ms": 445.88753200000065,
+      "statuses": {
+        "200": 80
+      }
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "payloadChars": 8,
+      "requests": 80,
+      "errors": 0,
+      "errorRate": 0,
+      "throughputRps": 70.41985473156831,
+      "p50Ms": 10.762312000000748,
+      "p95Ms": 26.280822999999145,
+      "p99Ms": 63.81584800000019,
+      "statuses": {
+        "200": 80
+      }
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "payloadChars": 8,
+      "requests": 80,
+      "errors": 0,
+      "errorRate": 0,
+      "throughputRps": 108.95800469215662,
+      "p50Ms": 34.003176999998686,
+      "p95Ms": 54.22208799999862,
+      "p99Ms": 68.06887199999983,
+      "statuses": {
+        "200": 80
+      }
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "payloadChars": 8,
+      "requests": 80,
+      "errors": 0,
+      "errorRate": 0,
+      "throughputRps": 109.43063410691667,
+      "p50Ms": 152.98683699999856,
+      "p95Ms": 213.8659749999988,
+      "p99Ms": 216.98158499999954,
+      "statuses": {
+        "200": 80
+      }
+    }
+  ],
+  "raw": [
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 95.45002199999999
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 36.86852699999997
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 35.75986499999999
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 56.259180000000015
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 36.41204199999993
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 33.61684600000001
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 36.18698299999994
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 36.450743999999986
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 31.831604999999968
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 21.037188000000015
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 30.400040999999987
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 20.282251999999858
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 34.19515200000001
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 19.874075000000175
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 24.652327999999898
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 24.206893000000036
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 20.704950000000053
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 21.20984700000008
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 22.57754799999998
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 25.53721100000007
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 25.93417700000009
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 23.726347000000032
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 26.544394999999895
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 22.00775900000008
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 49.96237999999994
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 17.587597999999844
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 27.90535799999998
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 15.12780500000008
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 50.39806599999997
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 27.198611000000028
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 13.13777600000003
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 30.380599000000075
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 14.111842999999908
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 25.923384999999826
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 17.55066799999986
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 19.948326999999836
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 13.989958000000115
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 24.094538000000057
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 36.121826000000056
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 18.234807000000046
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 32.23301199999992
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 15.505298000000039
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 17.9952380000002
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 24.239953999999898
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 46.8764470000001
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 25.015924999999925
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 18.54611
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 25.3221309999999
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 13.860713000000032
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 19.50338799999986
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 25.169442000000117
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 28.845475999999962
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 14.947333999999955
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 32.08857399999988
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 19.182208000000173
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 20.297821999999996
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 28.13732899999968
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 28.194416000000274
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 18.291224000000057
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 19.511528
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 25.586187999999765
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 21.963948999999957
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 21.307964999999967
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 25.936901999999918
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 28.229893999999604
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 24.29544900000019
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 13.471585000000232
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 26.84690499999988
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 15.995316000000003
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 31.97348000000011
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 41.17939200000001
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 24.857600000000275
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 38.092575000000124
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 39.96726400000034
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 18.729362000000037
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 38.209507999999914
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 18.108525999999983
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 21.27097700000013
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 30.47965400000021
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 18.281434999999874
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 98.14862799999992
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 140.05105299999968
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 143.97400700000026
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 150.97416599999997
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 74.69407999999976
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 73.36281400000007
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 92.41786300000012
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 102.44894599999998
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 104.40842500000008
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 83.67646800000011
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 87.02538400000003
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 87.312183
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 91.5024870000002
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 95.98304299999972
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 96.32958899999994
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 92.29009799999994
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 101.06354300000021
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 117.73659300000008
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 112.52470700000003
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 121.4286860000002
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 86.8226050000003
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 35.90827300000001
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 78.50461499999983
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 55.91585699999996
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 59.47722700000031
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 80.60392599999977
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 84.75669300000027
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 65.35431599999993
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 88.36638600000015
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 54.65776099999994
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 71.39644999999973
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 61.35987000000023
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 142.0716779999998
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 90.3500570000001
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 91.69718300000022
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 98.06861900000013
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 91.39584400000012
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 93.16910700000017
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 85.41491300000007
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 90.48644699999977
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 93.28057199999967
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 74.59416699999974
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 42.06479500000023
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 93.43527499999982
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 68.18451499999992
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 67.63147299999991
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 79.59329800000023
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 82.38998300000003
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 58.730139999999665
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 48.66625299999987
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 77.6121949999997
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 51.991153999999824
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 66.0466120000001
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 78.60224100000005
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 47.05006500000036
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 65.93968500000028
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 83.79283600000008
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 89.62133500000027
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 75.94954000000007
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 56.388418
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 26.647719000000052
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 54.485263999999916
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 50.36056000000008
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 95.50786999999991
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 104.39010099999996
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 85.40485000000035
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 116.9542220000003
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 63.04063599999972
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 46.70809499999996
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 106.22707300000002
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 64.66843900000003
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 119.53024300000016
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 87.37685500000043
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 131.32689200000004
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 109.8534410000002
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 65.50315500000033
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 108.51480600000014
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 84.87351699999999
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 64.7194759999993
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 52.8208139999997
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 189.57424100000026
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 206.98709400000007
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 213.48114299999997
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 248.12876500000039
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 270.55006499999945
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 282.34725700000035
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 310.766482
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 324.37592099999983
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 376.97868199999994
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 379.4092980000005
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 404.8696799999998
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 411.49003300000004
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 444.32235200000014
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 464.74784
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 469.4488590000001
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 515.5678809999999
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 344.6511220000002
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 362.91797700000006
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 366.2758869999998
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 359.7799580000001
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 355.01618099999996
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 363.01647800000046
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 363.7903489999999
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 358.6668069999996
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 333.9573330000003
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 358.36342499999955
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 360.50135800000044
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 361.9651619999995
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 358.3373069999998
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 339.7893549999999
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 350.86491899999965
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 310.4198579999993
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 319.4246399999993
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 306.7785050000002
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 313.72376200000053
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 338.5194240000001
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 322.272465
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 348.0330549999999
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 346.0484999999999
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 420.2651219999998
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 399.61166200000025
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 380.7353699999994
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 421.61338199999955
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 429.64952600000015
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 406.732078
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 417.9140100000004
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 396.67834700000003
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 441.55730500000027
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 443.6537189999999
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 396.9214000000002
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 434.05846199999996
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 429.0167080000001
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 418.4109490000001
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 461.1161179999999
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 423.44224900000063
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 360.08728900000006
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 388.3880429999999
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 383.407655
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 341.9925400000002
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 336.3026259999997
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 357.7526969999999
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 358.0268850000002
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 348.72446800000034
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 348.9899740000001
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 373.62734999999975
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 370.6564900000003
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 323.55383900000015
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 282.37173000000075
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 283.18548199999987
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 260.84849099999974
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 254.62306700000045
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 230.2286750000003
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 216.09015499999987
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 212.35204200000044
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 178.90471100000013
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 205.20872099999997
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 167.31597800000054
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 160.77536799999962
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 157.03583100000014
+    },
+    {
+      "endpoint": "/api/scan",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 141.91149300000052
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 48.31135600000016
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 40.25245799999993
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 23.009328000000096
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 34.004054
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 26.918211000000156
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 33.63634499999989
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 35.833057000000736
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 18.022463000000243
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 37.03299999999945
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 37.327212999999574
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 27.205328999999438
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 13.567495000000235
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 24.230421000000206
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 53.21402600000056
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 18.43489099999988
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 33.49988399999984
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 23.076420999999755
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 32.6211059999996
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 20.049611999999797
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 31.008665000000292
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 26.833722999999736
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 35.6786460000003
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 28.331514999999854
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 17.937081999999464
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 13.99587800000063
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 26.07671599999958
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 25.11279899999954
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 19.14824200000021
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 18.22811399999955
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 25.668954000000667
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 13.749917000000096
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 31.038894000000255
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 17.257735999999568
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 35.2167730000001
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 35.005723999999645
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 24.45731699999942
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 13.379522000000179
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 12.858457000000271
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 33.58849400000054
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 30.706562999999733
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 18.213693000000603
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 15.32541300000048
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 20.8775770000002
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 27.24134999999933
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 20.31801600000017
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 16.203819000000294
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 24.417912000000797
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 21.725327000000107
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 19.864673999999468
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 18.356980000000476
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 29.214592000000266
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 23.0609029999996
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 21.804901999999856
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 28.180511999999908
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 18.905086000000665
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 20.129431999999724
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 25.178289999999834
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 17.490601999999853
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 22.409641000000192
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 20.667371999999887
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 26.59375799999998
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 20.971590999999535
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 17.87644199999977
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 19.275174000000334
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 17.481936000000132
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 35.942137
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 25.11908499999936
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 20.949714999999742
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 27.8212280000007
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 36.672287000000324
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 31.573497999999745
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 37.26462999999967
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 27.192528000000493
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 27.325917000000118
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 14.799329999999827
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 37.78789499999948
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 41.50279099999989
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 15.662865000000238
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 34.21743100000003
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 19.602592000001096
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 48.4014989999996
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 54.61234400000103
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 70.81730799999968
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 97.67271599999913
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 90.2791159999997
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 88.3848109999999
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 114.15529900000001
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 104.64194399999906
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 88.90815800000018
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 115.00121799999943
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 88.92965099999856
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 121.59520100000009
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 135.2462230000001
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 127.033007
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 121.35788500000126
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 117.8775569999998
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 85.98181199999999
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 113.31352300000071
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 110.05353300000024
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 102.56646899999942
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 126.59386300000006
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 96.88341500000024
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 101.65851199999997
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 77.45770099999936
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 69.10286400000041
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 59.82625100000041
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 62.27905500000088
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 77.83016300000054
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 72.52432399999998
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 104.89900200000011
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 151.68286200000148
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 135.21998499999972
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 153.2186270000002
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 117.76115899999968
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 96.90008199999829
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 93.97707300000002
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 80.42233500000111
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 87.88192200000049
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 83.29715699999906
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 103.80199200000061
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 102.0057880000004
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 106.46481000000131
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 114.60701700000027
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 110.91610700000092
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 108.13851699999941
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 111.33785799999896
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 78.98632399999951
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 88.18808100000024
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 86.2125589999996
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 91.30457100000058
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 100.00928699999895
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 94.24048000000039
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 84.08946599999945
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 75.47168000000056
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 84.8967679999987
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 100.32987399999911
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 124.30127999999968
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 110.50353099999847
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 94.76755100000082
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 74.72844199999963
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 76.94732699999986
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 83.46529499999997
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 83.06718899999942
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 83.45815500000026
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 81.0702680000013
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 82.31449299999986
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 83.77956699999959
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 70.38140100000055
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 67.30285399999957
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 89.26726200000121
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 90.63005900000098
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 105.5578340000011
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 89.99461200000042
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 100.1536159999996
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 131.148670999999
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 122.50792900000124
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 124.92636599999969
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 84.05367500000102
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 48.39164400000118
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 35.966739999999845
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 127.22477100000106
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 167.61115000000063
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 175.90496600000006
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 205.60615399999915
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 213.70761700000003
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 238.40012899999965
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 276.34366600000067
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 298.5903049999997
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 307.9549879999995
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 338.2304729999996
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 355.26083199999994
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 369.7110960000009
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 406.2081479999997
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 433.1989229999999
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 442.73279999999977
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 445.88753200000065
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 404.413912
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 364.9837040000002
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 385.5436179999997
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 386.6924309999995
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 367.79288799999995
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 401.8679490000013
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 379.76021800000126
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 369.3291820000013
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 360.81941899999947
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 374.0587110000015
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 369.13547299999846
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 370.406825
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 378.84325100000024
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 390.7341690000012
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 407.29785400000037
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 425.89772099999936
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 371.76631500000076
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 386.81827599999997
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 383.14647499999955
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 362.7097169999997
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 390.817285000001
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 381.4836670000004
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 361.99959500000114
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 375.123748
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 437.4924009999995
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 402.91370300000017
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 391.75193000000036
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 444.80973600000107
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 425.4517259999993
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 420.58128699999907
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 404.61607900000126
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 411.5904190000001
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 380.83843799999886
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 379.8128059999999
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 333.61109699999906
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 376.9643729999989
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 342.5248199999987
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 362.23559000000023
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 338.94713599999886
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 366.6913020000011
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 323.3179079999991
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 334.6535219999987
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 348.1888650000001
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 309.22389099999964
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 338.01375499999995
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 316.7358270000004
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 315.2455179999997
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 300.49029100000007
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 315.04396500000075
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 303.66609099999914
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 315.3313939999989
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 309.9749210000009
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 291.61693600000035
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 302.144271000001
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 311.42441399999916
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 250.0192700000007
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 270.19180400000005
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 253.37510900000052
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 260.02869699999974
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 234.17884200000117
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 185.0170130000006
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 174.52158099999906
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 174.6100490000008
+    },
+    {
+      "endpoint": "/api/actions",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 168.36253899999974
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 16.167970000000423
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 25.34972000000016
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 9.897409999999581
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 10.767367999998896
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 7.928733999999167
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 13.617482999999993
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 9.006696000000375
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 9.391786000000138
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 22.1845059999996
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 8.643857000000935
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 7.56727200000023
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 10.215555999999197
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 14.817659000000276
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 9.159109999998691
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 22.245017999999618
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 13.885110999999597
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 10.077070000001186
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 12.590613000000303
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 9.277471999999761
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 11.245989999999438
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 26.280822999999145
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 18.752646999999342
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 9.835267000000385
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 8.678689000000304
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 10.06043099999988
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 17.58175400000073
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 10.139635999999882
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 9.052557000000888
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 8.85093599999891
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 15.292610000000423
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 9.92568399999982
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 12.809054999999717
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 18.474522000000434
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 9.908767000000807
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 12.004220000000714
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 8.118209000000206
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 30.72714199999973
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 8.589915000000474
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 7.484726000000592
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 7.610520000000179
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 7.2636509999992995
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 19.306414000000586
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 13.60809800000061
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 18.73070700000062
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 14.673322999999073
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 10.507970000000569
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 10.762312000000748
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 18.475861000000805
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 10.479944000000614
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 63.81584800000019
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 12.192916000001787
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 7.73618499999975
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 18.915839999999662
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 8.122873000000254
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 7.394787000001088
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 23.676261999999042
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 51.68795300000056
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 59.59367399999974
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 17.69052399999964
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 9.65852199999972
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 19.708740000000034
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 8.326342000000295
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 11.929297000000588
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 7.250706000000719
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 6.924388999999792
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 6.750809999999547
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 11.334646999999677
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 6.891059999999925
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 13.223393000000215
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 16.834976000000097
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 9.84132900000077
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 10.847386999999799
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 7.204157000000123
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 19.15558500000043
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 8.487135999999737
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 12.055341999999655
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 12.493752999998833
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 7.820088000000396
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 6.846742000001541
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 1,
+      "status": 200,
+      "ms": 11.1776890000001
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 28.693293000000267
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 29.604393999999957
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 29.430781000000934
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 29.547695000001113
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 22.15382099999988
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 23.224363000001176
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 35.60059300000103
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 15.930457000000388
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 16.938979999998992
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 39.31608199999937
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 50.66757099999995
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 54.21997200000078
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 54.22208799999862
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 53.80641800000012
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 37.823646999999255
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 32.43312499999956
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 32.39725399999952
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 33.00885200000084
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 33.84925699999985
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 34.38861100000031
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 34.003176999998686
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 47.616626999999426
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 36.790625000001455
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 35.92420499999935
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 36.616931999999
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 23.024677999999767
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 43.47136899999896
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 45.055388999999195
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 46.45452600000135
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 44.83538000000044
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 24.937176999999792
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 24.646490999999514
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 24.70578099999875
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 43.633608999998614
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 36.36861999999928
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 35.79668700000002
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 17.923635000001013
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 36.49120799999946
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 67.23088400000051
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 67.41194799999903
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 68.06887199999983
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 67.56773900000007
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 35.9655359999997
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 36.80108199999995
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 38.777249999999185
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 39.049872999999934
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 33.30409899999904
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 33.28874899999937
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 33.12496800000008
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 33.31323199999861
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 44.68585499999972
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 44.74436300000161
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 45.41501100000096
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 44.617496000000756
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 30.687646999998833
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 32.99613500000123
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 32.699415999999474
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 31.98274400000082
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 29.76986599999873
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 31.20872000000054
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 30.936883000000307
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 30.866884000000937
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 40.782248000001346
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 41.32621300000028
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 41.93669199999931
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 42.35042600000088
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 29.376941000000443
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 28.792412999999215
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 30.086472999999387
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 29.198433999999907
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 27.994244999999864
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 27.508278999999675
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 26.83530299999984
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 26.711247000001094
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 41.534145999999964
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 41.46744200000103
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 45.2497800000001
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 48.60618799999975
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 16.64722299999994
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 4,
+      "status": 200,
+      "ms": 16.57253700000001
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 74.08626399999957
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 74.49337100000048
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 75.17783899999995
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 75.8735259999994
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 75.29714499999864
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 124.73780799999986
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 125.0596970000006
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 126.63485799999944
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 127.19223500000044
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 127.72328700000071
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 132.33179399999972
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 132.66467999999986
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 133.66457300000002
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 163.46547099999952
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 92.24524399999973
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 165.7448260000001
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 166.7076309999993
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 121.42562799999905
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 121.64495699999861
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 121.63592199999948
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 153.88815799999975
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 154.57978299999922
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 152.98683699999856
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 152.84384200000022
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 177.09816200000023
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 188.109058
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 196.03829700000097
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 189.53546500000084
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 188.78689599999962
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 156.86215900000025
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 157.5560949999999
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 160.61948999999913
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 128.76754299999993
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 128.722033
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 158.29404500000055
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 129.9387769999994
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 97.97724400000152
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 46.22196500000064
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 46.91378099999929
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 46.27828199999931
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 118.03475099999923
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 127.2446979999986
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 128.28373900000042
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 130.88966699999946
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 141.22123800000008
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 141.49748100000033
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 170.83504899999934
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 169.664592000001
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 170.29213399999935
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 169.92236000000048
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 169.84929699999884
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 179.9783669999997
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 180.2969290000001
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 180.398905
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 180.4376599999996
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 180.46421399999963
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 108.39146400000027
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 99.61834499999895
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 153.50803500000075
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 189.1905829999996
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 174.67160999999942
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 163.59728600000017
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 194.30615899999975
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 165.05558500000006
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 215.41017099999954
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 204.76927499999874
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 205.29335600000013
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 216.98158499999954
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 216.8747170000006
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 213.9403659999989
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 213.8659749999988
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 213.80547999999908
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 197.04549899999984
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 180.03883700000006
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 90.62356300000101
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 121.94032800000059
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 71.3147200000003
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 70.81875500000024
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 90.9846379999999
+    },
+    {
+      "endpoint": "/api/rag",
+      "concurrency": 16,
+      "status": 200,
+      "ms": 70.59014600000046
+    }
+  ]
+}
