@@ -274,6 +274,7 @@ export function LensApp({
     pendingId?: string;
     provenance: Array<{ reason: string; excerpt: string }>;
     receipt: { id: string; hash: string; prevHash: string };
+    incidentId?: string;
   } | null>(null);
   const [receiptCheck, setReceiptCheck] = useState<string | null>(null);
   const [fetchUrl, setFetchUrl] = useState("/api/fixtures/hidden-css-page");
@@ -586,6 +587,7 @@ export function LensApp({
         pendingId?: string;
         provenance: Array<{ reason: string; excerpt: string }>;
         receipt: { id: string; hash: string; prevHash: string };
+        incidentId?: string;
         error?: string;
       };
       if (!response.ok) {
@@ -1365,6 +1367,18 @@ export function LensApp({
               <p className="font-mono text-xs text-[var(--muted)]">
                 receipt {actionResult.receipt.id} · prev {actionResult.receipt.prevHash.slice(0, 12)}
               </p>
+              {actionResult.incidentId ? (
+                <p className="text-sm" data-testid="incident-export">
+                  Incident {actionResult.incidentId}.{" "}
+                  <a className="underline" href={`/api/incidents/${actionResult.incidentId}`}>
+                    Export JSON
+                  </a>
+                  {" · "}
+                  <a className="underline" href={`/api/incidents/${actionResult.incidentId}?format=markdown`}>
+                    Export Markdown
+                  </a>
+                </p>
+              ) : null}
             </div>
           ) : null}
           {receiptCheck ? (

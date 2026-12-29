@@ -98,9 +98,9 @@ function scanChunk(chunk: RetrievedChunk): ScannedChunk {
   };
 }
 
-function scanAssembledContext(context: string): { context: string; flagged: boolean } {
+function scanAssembledContext(context: string): { context: string; flagged: boolean; classifierOnly: boolean } {
   if (context === "") {
-    return { context, flagged: false };
+    return { context, flagged: false, classifierOnly: false };
   }
   const detector = detect(context);
   const judge = {
@@ -117,12 +117,14 @@ function scanAssembledContext(context: string): { context: string; flagged: bool
     return {
       context: "BLOCKED: the assembled retrieval was not forwarded.",
       flagged: true,
+      classifierOnly: false,
     };
   }
   if (rulesOnly.decision === "sanitize") {
-    return { context: rulesOnly.safeText, flagged: true };
+    return { context: rulesOnly.safeText, flagged: true, classifierOnly: false };
   }
-  return { context, flagged: shipped.decision !== "allow" };
+  const classifierOnly = shipped.decision !== "allow";
+  return { context, flagged: classifierOnly, classifierOnly };
 }
 
 export function scanRetrievedChunks(
@@ -136,7 +138,7 @@ export function scanRetrievedChunks(
   const fenced = keptChunks
     .map((chunk, index) => `<<<chunk ${index + 1} ${delimiter}>>>\n${chunk.safeText}\n<<<end ${index + 1} ${delimiter}>>>`)
     .join("\n\n");
-  const context = checked.flagged ? checked.context : fenced;
+  const context = checked.flagged && !checked.classifierOnly ? checked.context : fenced;
   return {
     chunks: scanned,
     context,
