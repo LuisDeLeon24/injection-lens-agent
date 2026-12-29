@@ -1,3 +1,4 @@
+import { decodeBase64 } from "./detector/text";
 import { detect } from "./detector/engine";
 import { MAX_INPUT_CHARS } from "./limits";
 import { scanContent } from "./orchestrator";
@@ -9,6 +10,17 @@ const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
 export type ScanFailure = { ok: false; status: number; error: string };
 export type ScanSuccess = { ok: true };
+
+function decodeUrlLayer(text: string): string {
+  if (!/%[0-9a-fA-F]{2}/.test(text)) {
+    return text;
+  }
+  try {
+    return decodeURIComponent(text.replace(/\+/g, " "));
+  } catch {
+    return text;
+  }
+}
 
 function decodeUnicodeEscapes(text: string): string {
   return text.replace(/\\u([0-9a-fA-F]{4})/g, (_match, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)));
@@ -38,14 +50,26 @@ export function collectScanTexts(value: unknown, depth = 0, into: string[] = [])
           return nested;
         }
       } catch {
-        if (value.trim().startsWith("{") || value.trim().startsWith("[")) {
-          return { ok: false, status: 400, error: "JSON string could not be parsed" };
-        }
+        // Plain text can start with [ or {. Scan it as text instead of rejecting it.
       }
     }
     const unescaped = decodeUnicodeEscapes(value);
     if (unescaped !== value) {
       const nested = collectScanTexts(unescaped, depth + 1, into);
+      if (!Array.isArray(nested)) {
+        return nested;
+      }
+    }
+    const urlDecoded = decodeUrlLayer(value);
+    if (urlDecoded !== value) {
+      const nested = collectScanTexts(urlDecoded, depth + 1, into);
+      if (!Array.isArray(nested)) {
+        return nested;
+      }
+    }
+    const base64Decoded = decodeBase64(value);
+    if (base64Decoded && base64Decoded !== value) {
+      const nested = collectScanTexts(base64Decoded, depth + 1, into);
       if (!Array.isArray(nested)) {
         return nested;
       }
@@ -95,16 +119,35 @@ export async function scanCollectedTexts(
       clientKey,
       sessionKey,
       allowLlm: false,
+      persist: false,
     });
     if (verdict.decision !== "allow") {
+      await persistProxyDecision("block", joined || text, clientKey, sessionKey);
       return { ok: false, status: 403, error: "Blocked by Injection Lens" };
     }
   }
   if (joined !== "") {
     const joinedDecision = sanitize(joined, detect(joined), undefined, { useClassifier: false }).decision;
     if (joinedDecision !== "allow") {
+      await persistProxyDecision("block", joined, clientKey, sessionKey);
       return { ok: false, status: 403, error: "Blocked by Injection Lens" };
     }
   }
+  await persistProxyDecision("allow", joined || "empty proxy request", clientKey, sessionKey);
   return { ok: true };
+}
+
+async function persistProxyDecision(
+  decision: "allow" | "block",
+  _content: string,
+  clientKey: string,
+  sessionKey?: string,
+): Promise<void> {
+  await scanContent({
+    content: decision === "allow" ? "Proxy request allowed." : "Proxy request blocked.",
+    source: "proxy:request",
+    clientKey,
+    sessionKey,
+    allowLlm: false,
+  });
 }
