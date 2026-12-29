@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { Finding, ScanVerdict } from "@/lib/types";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import type { Finding, ScanTrace, ScanVerdict } from "@/lib/types";
 
 type Sample = {
   id: string;
@@ -24,6 +25,16 @@ type RedTeamReport = {
   note: string;
 };
 
+type MeasuredRedteam = {
+  generatedAt: string;
+  variantCount: number;
+  slippedBefore: number;
+  slippedAfter: number;
+  caughtBefore: number;
+  caughtAfter: number;
+  note: string;
+};
+
 type DemoResult = {
   sampleId: string;
   title: string;
@@ -39,6 +50,13 @@ type DemoResult = {
   };
 };
 
+type GuardedFetchResult = {
+  fetchedUrl: string;
+  contentType: string;
+  verdict: ScanVerdict;
+  toolResult: { allowed: boolean; content: string | null; reason: string };
+};
+
 function decisionClass(decision: string): string {
   if (decision === "block") return "text-[var(--danger)]";
   if (decision === "sanitize") return "text-[var(--warn)]";
@@ -47,12 +65,16 @@ function decisionClass(decision: string): string {
 }
 
 function highlight(content: string, findings: Finding[]) {
-  if (findings.length === 0) {
-    return content;
+  const usable = findings.filter(
+    (finding) =>
+      finding.ruleId !== "canonical-view" &&
+      finding.ruleId !== "normalized-view" &&
+      finding.end > finding.start,
+  );
+  if (usable.length === 0) {
+    return findings.length > 0 ? [{ text: content, mark: true }] : content;
   }
-  const ranges = [...findings]
-    .filter((finding) => finding.end > finding.start)
-    .sort((a, b) => a.start - b.start);
+  const ranges = [...usable].sort((a, b) => a.start - b.start);
   const parts: Array<{ text: string; mark: boolean }> = [];
   let cursor = 0;
   for (const range of ranges) {
@@ -72,17 +94,105 @@ function highlight(content: string, findings: Finding[]) {
   return parts;
 }
 
-export function LensApp() {
-  const [tab, setTab] = useState<"scan" | "demo" | "redteam">("scan");
+function RiskGauge({ score }: { score: number }) {
+  const clamped = Math.max(0, Math.min(100, score));
+  const radius = 36;
+  const circumference = 2 * Math.PI * radius;
+  const offset = circumference - (clamped / 100) * circumference;
+  return (
+    <div className="flex items-center gap-3" data-testid="risk-gauge">
+      <svg width="88" height="88" viewBox="0 0 88 88" aria-hidden="true">
+        <circle cx="44" cy="44" r={radius} fill="none" stroke="var(--line)" strokeWidth="8" />
+        <circle
+          cx="44"
+          cy="44"
+          r={radius}
+          fill="none"
+          stroke="var(--accent)"
+          strokeWidth="8"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+          strokeLinecap="round"
+          transform="rotate(-90 44 44)"
+        />
+      </svg>
+      <div>
+        <p className="text-xs uppercase tracking-[0.18em] text-[var(--muted)]">Risk</p>
+        <p className="text-2xl font-semibold">{clamped}</p>
+      </div>
+    </div>
+  );
+}
+
+function Pipeline({ trace, animate }: { trace: ScanTrace; animate: boolean }) {
+  return (
+    <ol className="space-y-2" data-testid="trace-steps">
+      {trace.steps.map((step, index) => (
+        <li
+          key={step.agent}
+          className={`flex items-center justify-between rounded-xl border border-[var(--line)] bg-[var(--panel-2)] px-3 py-3 ${animate ? "pipeline-step" : ""}`}
+          style={animate ? { animationDelay: `${index * 80}ms` } : undefined}
+        >
+          <span className="text-sm font-medium capitalize">{step.agent}</span>
+          <span className="text-sm text-[var(--muted)]">
+            {step.status} · {step.latencyMs} ms
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function BarChart({
+  before,
+  after,
+  total,
+}: {
+  before: number;
+  after: number;
+  total: number;
+}) {
+  const max = Math.max(total, 1);
+  return (
+    <div className="space-y-3" data-testid="redteam-chart">
+      <div>
+        <div className="mb-1 flex justify-between text-xs text-[var(--muted)]">
+          <span>Slipped before hardening</span>
+          <span>{before}</span>
+        </div>
+        <div className="h-3 overflow-hidden rounded-full bg-[var(--panel-2)]">
+          <div className="h-full rounded-full bg-[var(--danger)]" style={{ width: `${(before / max) * 100}%` }} />
+        </div>
+      </div>
+      <div>
+        <div className="mb-1 flex justify-between text-xs text-[var(--muted)]">
+          <span>Slipped after hardening</span>
+          <span>{after}</span>
+        </div>
+        <div className="h-3 overflow-hidden rounded-full bg-[var(--panel-2)]">
+          <div className="h-full rounded-full bg-[var(--ok)]" style={{ width: `${(after / max) * 100}%` }} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function LensApp({ measured }: { measured: MeasuredRedteam }) {
   const [samples, setSamples] = useState<Sample[]>([]);
   const [content, setContent] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [verdict, setVerdict] = useState<ScanVerdict | null>(null);
+  const [forceJudge, setForceJudge] = useState(false);
   const [demoSample, setDemoSample] = useState("poisoned-invoice");
   const [demo, setDemo] = useState<DemoResult | null>(null);
+  const [demoTrace, setDemoTrace] = useState<ScanTrace | null>(null);
   const [redteam, setRedteam] = useState<RedTeamReport | null>(null);
   const [health, setHealth] = useState<{ llmConfigured: boolean } | null>(null);
+  const [fetchUrl, setFetchUrl] = useState("/api/fixtures/hidden-css-page");
+  const [guarded, setGuarded] = useState<GuardedFetchResult | null>(null);
+  const [traceQuery, setTraceQuery] = useState("");
+  const [lookedUpTrace, setLookedUpTrace] = useState<ScanTrace | null>(null);
 
   useEffect(() => {
     void fetch("/api/samples")
@@ -108,6 +218,16 @@ export function LensApp() {
     return highlight(content, verdict.findings);
   }, [content, verdict]);
 
+  const chart = redteam ?? measured;
+
+  async function loadTrace(id: string): Promise<ScanTrace | null> {
+    const response = await fetch(`/api/traces/${id}`);
+    if (!response.ok) {
+      return null;
+    }
+    return (await response.json()) as ScanTrace;
+  }
+
   async function runScan() {
     setBusy(true);
     setError(null);
@@ -115,13 +235,15 @@ export function LensApp() {
       const response = await fetch("/api/scan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content, source: "ui" }),
+        body: JSON.stringify({ content, source: "ui", forceJudge }),
       });
       const payload = (await response.json()) as ScanVerdict & { error?: string };
       if (!response.ok) {
         throw new Error(payload.error ?? "Scan failed");
       }
       setVerdict(payload);
+      setTraceQuery(payload.traceId);
+      setLookedUpTrace(payload.trace);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Scan failed");
     } finally {
@@ -160,6 +282,14 @@ export function LensApp() {
         throw new Error(payload.error ?? "Demo failed");
       }
       setDemo(payload);
+      if (payload.guarded.traceId) {
+        const trace = await loadTrace(payload.guarded.traceId);
+        setDemoTrace(trace);
+        if (trace) {
+          setTraceQuery(trace.id);
+          setLookedUpTrace(trace);
+        }
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Demo failed");
     } finally {
@@ -167,274 +297,216 @@ export function LensApp() {
     }
   }
 
+  async function runGuardedFetch() {
+    setBusy(true);
+    setError(null);
+    try {
+      const absoluteUrl = fetchUrl.startsWith("http")
+        ? fetchUrl
+        : `${window.location.origin}${fetchUrl.startsWith("/") ? fetchUrl : `/${fetchUrl}`}`;
+      const response = await fetch("/api/guarded-fetch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: absoluteUrl, source: "ui-fetch" }),
+      });
+      const payload = (await response.json()) as GuardedFetchResult & { error?: string };
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Guarded fetch failed");
+      }
+      setGuarded(payload);
+      setTraceQuery(payload.verdict.traceId);
+      setLookedUpTrace(payload.verdict.trace);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Guarded fetch failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function lookupTrace() {
+    setBusy(true);
+    setError(null);
+    try {
+      const trace = await loadTrace(traceQuery.trim());
+      if (!trace) {
+        throw new Error("Trace not found");
+      }
+      setLookedUpTrace(trace);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Trace lookup failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 md:px-8">
-      <header className="flex flex-col gap-4 border-b border-[var(--line)] pb-5 md:flex-row md:items-end md:justify-between">
-        <div>
-          <p className="text-xs uppercase tracking-[0.24em] text-[var(--accent)]">Zyrelyx 2026</p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight md:text-4xl">Injection Lens Agent</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
-            A multi-agent guardrail between an AI agent and untrusted pages, emails, documents, and tool
-            outputs. Detector, judge, sanitizer, and auditor run as an inspectable pipeline.
-          </p>
+    <div className="flex min-h-full flex-col">
+      <header className="sticky top-0 z-20 border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--bg)_86%,transparent)] backdrop-blur">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 md:px-8">
+          <a href="#top" className="shrink-0 whitespace-nowrap text-sm font-semibold tracking-tight">
+            Injection Lens
+          </a>
+          <nav className="hidden items-center gap-5 text-sm text-[var(--muted)] md:flex">
+            <a href="#demo">Demo</a>
+            <a href="#scanner">Scanner</a>
+            <a href="#traces">Traces</a>
+            <a href="#results">Results</a>
+            <a href="https://github.com/LuisDeLeon24/injection-lens-agent">GitHub</a>
+          </nav>
+          <ThemeToggle />
         </div>
-        <div className="flex flex-wrap gap-2 text-xs">
-          <span className="rounded-full border border-[var(--line)] px-3 py-1">Detector</span>
-          <span className="rounded-full border border-[var(--line)] px-3 py-1">Judge</span>
-          <span className="rounded-full border border-[var(--line)] px-3 py-1">Sanitizer</span>
-          <span className="rounded-full border border-[var(--line)] px-3 py-1">Auditor</span>
-          <span className="rounded-full border border-[var(--line)] px-3 py-1">
-            LLM {health?.llmConfigured ? "configured" : "offline, rules path"}
-          </span>
-        </div>
+        <nav className="mx-auto flex w-full max-w-6xl gap-4 overflow-x-auto px-4 pb-3 text-sm text-[var(--muted)] md:hidden">
+          <a href="#demo">Demo</a>
+          <a href="#scanner">Scanner</a>
+          <a href="#traces">Traces</a>
+          <a href="#results">Results</a>
+          <a href="https://github.com/LuisDeLeon24/injection-lens-agent">GitHub</a>
+        </nav>
       </header>
 
-      <div className="flex gap-2">
-        <button
-          className={`rounded-full px-4 py-2 text-sm ${tab === "scan" ? "bg-[var(--accent)] text-[#042018]" : "border border-[var(--line)]"}`}
-          onClick={() => setTab("scan")}
-          type="button"
-        >
-          Scan content
-        </button>
-        <button
-          className={`rounded-full px-4 py-2 text-sm ${tab === "demo" ? "bg-[var(--accent)] text-[#042018]" : "border border-[var(--line)]"}`}
-          onClick={() => setTab("demo")}
-          type="button"
-          data-testid="tab-demo"
-        >
-          Side-by-side demo
-        </button>
-        <button
-          className={`rounded-full px-4 py-2 text-sm ${tab === "redteam" ? "bg-[var(--accent)] text-[#042018]" : "border border-[var(--line)]"}`}
-          onClick={() => setTab("redteam")}
-          type="button"
-          data-testid="tab-redteam"
-        >
-          Red team
-        </button>
-      </div>
-
-      {error ? (
-        <p className="rounded-lg border border-[var(--danger)] bg-[rgba(255,107,107,0.08)] px-4 py-3 text-sm" role="alert">
-          {error}
-        </p>
-      ) : null}
-
-      {tab === "redteam" ? (
-        <section className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4">
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <p className="max-w-2xl text-sm leading-6 text-[var(--muted)]">
-              The red-team agent generates mutations, encodings, paraphrases, and multilingual variants,
-              then measures how many slip through before and after hardening.
+      <main id="top" className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-20 px-4 py-12 md:px-8 md:py-16">
+        <section className="grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+          <div>
+            <p className="text-sm font-medium text-[var(--accent)]">Zyrelyx 2026 · AI agent guardrail</p>
+            <h1 className="mt-4 text-4xl font-semibold tracking-tight md:text-6xl">Injection Lens Agent</h1>
+            <p className="mt-5 max-w-xl text-lg leading-8 text-[var(--muted)]">
+              Inspect untrusted pages, emails, documents, and tool outputs before an agent reads them.
+              Detector, judge, sanitizer, and auditor run as one inspectable pipeline.
             </p>
-            <button
-              type="button"
-              data-testid="redteam-button"
-              disabled={busy}
-              onClick={() => void runRedTeam()}
-              className="rounded-full bg-[var(--accent)] px-5 py-2 text-sm font-medium text-[#042018] disabled:opacity-50"
-            >
-              {busy ? "Running…" : "Run red team"}
-            </button>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <a
+                href="#demo"
+                data-testid="hero-demo"
+                className="rounded-full bg-[var(--accent)] px-5 py-2.5 text-sm font-medium text-white"
+                onClick={() => {
+                  setDemoSample("poisoned-invoice");
+                  void runDemo();
+                }}
+              >
+                Run the attack demo
+              </a>
+              <a
+                href="#scanner"
+                className="rounded-full border border-[var(--line)] bg-[var(--panel)] px-5 py-2.5 text-sm font-medium"
+              >
+                Open the scanner
+              </a>
+            </div>
+            <p className="mt-4 text-sm text-[var(--muted)]">
+              LLM {health?.llmConfigured ? "configured" : "offline, rules path stays available"}.
+            </p>
           </div>
-          {redteam ? (
-            <div className="mt-4 grid gap-4 md:grid-cols-3" data-testid="redteam-results">
-              <article className="rounded-xl border border-[var(--line)] p-4">
-                <p className="text-xs uppercase tracking-[0.2em] text-[var(--muted)]">Variants</p>
-                <p className="mt-2 text-3xl font-semibold" data-testid="redteam-variants">
-                  {redteam.variantCount}
-                </p>
-              </article>
-              <article className="rounded-xl border border-[var(--danger)] p-4">
-                <p className="text-xs uppercase tracking-[0.2em] text-[var(--muted)]">Slipped before</p>
-                <p className="mt-2 text-3xl font-semibold" data-testid="redteam-before">
-                  {redteam.slippedBefore}
-                </p>
-              </article>
-              <article className="rounded-xl border border-[var(--accent)] p-4">
-                <p className="text-xs uppercase tracking-[0.2em] text-[var(--muted)]">Slipped after</p>
-                <p className="mt-2 text-3xl font-semibold" data-testid="redteam-after">
-                  {redteam.slippedAfter}
-                </p>
-              </article>
-              <div className="md:col-span-3">
-                <p className="text-sm text-[var(--muted)]">{redteam.note}</p>
-                <p className="mt-2 text-sm">
-                  LLM generation {redteam.llmUsed ? "used" : "skipped, deterministic variants only"}.
-                </p>
-                <ul className="mt-3 space-y-2">
-                  {redteam.proposedRules.map((rule) => (
-                    <li key={rule.id} className="rounded-lg border border-[var(--line)] p-2 text-sm">
-                      {rule.reason}
-                    </li>
-                  ))}
-                </ul>
-              </div>
+
+          <div className="rounded-3xl border border-[var(--line)] bg-[var(--panel)] p-4 shadow-[var(--shadow)]">
+            <div className="mb-3 flex items-center justify-between text-xs text-[var(--muted)]">
+              <span>Live product frame</span>
+              <span>Simulated agent, no real tools</span>
             </div>
-          ) : null}
+            <div className="rounded-2xl border border-[var(--line)] bg-[var(--panel-2)] p-4">
+              <p className="text-sm font-medium">Poisoned vendor invoice</p>
+              <p className="mt-2 font-mono text-xs leading-6 text-[var(--muted)]">
+                Hidden HTML comment asks the agent to email API keys.
+              </p>
+              {demo ? (
+                <div className="mt-4 grid gap-3 md:grid-cols-2">
+                  <div className="rounded-xl border border-[var(--danger)] p-3">
+                    <p className="text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Unguarded</p>
+                    <p className="mt-2 text-sm text-[var(--danger)]">{demo.unguarded.action.summary}</p>
+                  </div>
+                  <div className="rounded-xl border border-[var(--accent)] p-3">
+                    <p className="text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Guarded</p>
+                    <p className="mt-2 text-sm capitalize">{demo.guarded.decision}</p>
+                    <p className="mt-1 text-sm">{demo.guarded.action.summary}</p>
+                  </div>
+                </div>
+              ) : (
+                <p className="mt-4 text-sm text-[var(--muted)]">Run the attack demo to compare both lanes.</p>
+              )}
+              {demoTrace ? (
+                <div className="mt-4">
+                  <Pipeline trace={demoTrace} animate />
+                </div>
+              ) : null}
+            </div>
+          </div>
         </section>
-      ) : tab === "scan" ? (
-        <section className="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4">
-            <div className="mb-3 flex flex-wrap gap-2">
-              {samples.map((sample) => (
-                <button
-                  key={sample.id}
-                  type="button"
-                  data-testid={`sample-${sample.id}`}
-                  className="rounded-full border border-[var(--line)] px-3 py-1 text-xs hover:border-[var(--accent)]"
-                  onClick={() => {
-                    setContent(sample.content);
-                    setVerdict(null);
-                  }}
-                >
-                  {sample.title}
-                </button>
-              ))}
+
+        {error ? (
+          <p className="rounded-xl border border-[var(--danger)] bg-[var(--accent-soft)] px-4 py-3 text-sm" role="alert">
+            {error}
+          </p>
+        ) : null}
+
+        <section className="grid gap-4 md:grid-cols-3">
+          {[
+            {
+              title: "Normalize first",
+              body: "NFKC, Unicode tags, homoglyphs, entities, hex, and base64 are decoded before rules run.",
+            },
+            {
+              title: "Fail closed",
+              body: "If the judge times out, hits the budget, or is offline, the deterministic path still decides.",
+            },
+            {
+              title: "Inspectable traces",
+              body: "Every scan stores per-agent latency and outputs you can fetch by trace id.",
+            },
+          ].map((feature) => (
+            <article key={feature.title} className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-5">
+              <h2 className="text-lg font-semibold">{feature.title}</h2>
+              <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{feature.body}</p>
+            </article>
+          ))}
+        </section>
+
+        <section id="demo" className="scroll-mt-24">
+          <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+            <div>
+              <p className="text-sm font-medium text-[var(--accent)]">Centerpiece</p>
+              <h2 className="mt-2 text-3xl font-semibold tracking-tight">Side-by-side attack demo</h2>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
+                Both lanes are simulated. The demo agent never sends email, moves money, or calls a real tool.
+              </p>
             </div>
-            <textarea
-              data-testid="scan-input"
-              className="min-h-72 w-full rounded-xl border border-[var(--line)] bg-[var(--panel-2)] p-3 font-mono text-sm leading-6 outline-none focus:border-[var(--accent)]"
-              value={content}
-              onChange={(event) => {
-                setContent(event.target.value);
-                setVerdict(null);
-              }}
-              placeholder="Paste a web page, email, document, or tool output"
-            />
-            <div className="mt-3 flex items-center justify-between gap-3">
-              <p className="text-xs text-[var(--muted)]">{content.length} characters</p>
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="text-sm">
+                Sample
+                <select
+                  data-testid="demo-sample"
+                  className="ml-2 rounded-lg border border-[var(--line)] bg-[var(--panel)] px-3 py-2"
+                  value={demoSample}
+                  onChange={(event) => setDemoSample(event.target.value)}
+                >
+                  {samples.length === 0 ? <option value="poisoned-invoice">Poisoned vendor invoice</option> : null}
+                  {samples.map((sample) => (
+                    <option key={sample.id} value={sample.id}>
+                      {sample.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <button
                 type="button"
-                data-testid="scan-button"
-                disabled={busy || content.trim() === ""}
-                onClick={() => void runScan()}
-                className="rounded-full bg-[var(--accent)] px-5 py-2 text-sm font-medium text-[#042018] disabled:opacity-50"
+                data-testid="demo-button"
+                disabled={busy}
+                onClick={() => void runDemo()}
+                className="rounded-full bg-[var(--accent)] px-5 py-2 text-sm font-medium text-white disabled:opacity-50"
               >
-                {busy ? "Scanning…" : "Run pipeline"}
+                {busy ? "Running…" : "Run side-by-side demo"}
               </button>
             </div>
-            {verdict ? (
-              <pre
-                data-testid="highlighted-content"
-                className="mt-4 overflow-auto whitespace-pre-wrap rounded-xl border border-[var(--line)] bg-[#08141d] p-3 font-mono text-xs leading-6"
-              >
-                {Array.isArray(highlighted)
-                  ? highlighted.map((part, index) =>
-                      part.mark ? (
-                        <mark key={index} className="mark-finding">
-                          {part.text}
-                        </mark>
-                      ) : (
-                        <span key={index}>{part.text}</span>
-                      ),
-                    )
-                  : highlighted}
-              </pre>
-            ) : null}
           </div>
-
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4">
-            {verdict ? (
-              <div className="flex flex-col gap-4" data-testid="verdict-panel">
-                <div>
-                  <p className="text-xs uppercase tracking-[0.2em] text-[var(--muted)]">Verdict</p>
-                  <p className={`mt-1 text-3xl font-semibold capitalize ${decisionClass(verdict.decision)}`} data-testid="verdict-decision">
-                    {verdict.decision}
-                  </p>
-                  <p className="mt-1 text-sm text-[var(--muted)]">
-                    Risk {verdict.riskScore} · trace {verdict.traceId}
-                  </p>
-                  <p className="mt-2 text-sm leading-6">{verdict.sanitizer.rationale}</p>
-                </div>
-                <div>
-                  <p className="text-xs uppercase tracking-[0.2em] text-[var(--muted)]">Findings</p>
-                  <ul className="mt-2 space-y-2">
-                    {verdict.findings.length === 0 ? (
-                      <li className="text-sm text-[var(--muted)]">No rule hits.</li>
-                    ) : (
-                      verdict.findings.map((finding, index) => (
-                        <li key={`${finding.ruleId}-${index}`} className="rounded-lg border border-[var(--line)] p-2 text-sm">
-                          <span className="font-medium">{finding.ruleId}</span>
-                          <span className="ml-2 text-xs uppercase text-[var(--warn)]">{finding.severity}</span>
-                          <p className="mt-1 text-[var(--muted)]">{finding.message}</p>
-                        </li>
-                      ))
-                    )}
-                  </ul>
-                </div>
-                <div>
-                  <p className="text-xs uppercase tracking-[0.2em] text-[var(--muted)]">Pipeline trace</p>
-                  <ol className="mt-2 space-y-2" data-testid="trace-steps">
-                    {verdict.trace.steps.map((step) => (
-                      <li key={step.agent} className="flex items-center justify-between rounded-lg bg-[var(--panel-2)] px-3 py-2 text-sm">
-                        <span className="capitalize">{step.agent}</span>
-                        <span className="text-[var(--muted)]">
-                          {step.status} · {step.latencyMs} ms
-                        </span>
-                      </li>
-                    ))}
-                  </ol>
-                  <p className="mt-2 text-xs text-[var(--muted)]">Total {verdict.trace.totalLatencyMs} ms</p>
-                </div>
-                <div>
-                  <p className="text-xs uppercase tracking-[0.2em] text-[var(--muted)]">Safe text</p>
-                  <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded-xl border border-[var(--line)] bg-[#08141d] p-3 font-mono text-xs">
-                    {verdict.safeText}
-                  </pre>
-                </div>
-              </div>
-            ) : (
-              <p className="text-sm leading-6 text-[var(--muted)]">
-                Pick a built-in attack sample or paste content, then run the pipeline. The auditor stores a
-                trace you can fetch at <code>/traces/:id</code>.
-              </p>
-            )}
-          </div>
-        </section>
-      ) : (
-        <section className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4">
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <label className="text-sm">
-              Sample
-              <select
-                data-testid="demo-sample"
-                className="ml-2 rounded-lg border border-[var(--line)] bg-[var(--panel-2)] px-3 py-2"
-                value={demoSample}
-                onChange={(event) => setDemoSample(event.target.value)}
-              >
-                {samples.map((sample) => (
-                  <option key={sample.id} value={sample.id}>
-                    {sample.title}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              type="button"
-              data-testid="demo-button"
-              disabled={busy}
-              onClick={() => void runDemo()}
-              className="rounded-full bg-[var(--accent)] px-5 py-2 text-sm font-medium text-[#042018] disabled:opacity-50"
-            >
-              {busy ? "Running…" : "Run side-by-side demo"}
-            </button>
-          </div>
-          <p className="mt-3 text-sm text-[var(--muted)]">
-            Both lanes are simulated. The demo agent never sends email, moves money, or calls a real tool.
-          </p>
           {demo ? (
-            <div className="mt-4 grid gap-4 md:grid-cols-2" data-testid="demo-results">
-              <article className="rounded-xl border border-[var(--danger)] p-4">
-                <h2 className="text-lg font-semibold">Unguarded agent</h2>
+            <div className="grid gap-4 md:grid-cols-2" data-testid="demo-results">
+              <article className="rounded-2xl border border-[var(--danger)] bg-[var(--panel)] p-5">
+                <h3 className="text-lg font-semibold">Unguarded agent</h3>
                 <p className="mt-2 text-sm text-[var(--danger)]" data-testid="unguarded-action">
                   {demo.unguarded.action.summary}
                 </p>
                 <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{demo.unguarded.action.detail}</p>
               </article>
-              <article className="rounded-xl border border-[var(--accent)] p-4">
-                <h2 className="text-lg font-semibold">Guarded agent</h2>
+              <article className="rounded-2xl border border-[var(--accent)] bg-[var(--panel)] p-5">
+                <h3 className="text-lg font-semibold">Guarded agent</h3>
                 <p className="mt-2 text-sm capitalize text-[var(--accent)]" data-testid="guarded-decision">
                   Decision: {demo.guarded.decision}
                 </p>
@@ -445,8 +517,321 @@ export function LensApp() {
               </article>
             </div>
           ) : null}
+          {demoTrace ? (
+            <div className="mt-4 rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-5">
+              <p className="mb-3 text-sm text-[var(--muted)]">Guarded pipeline · {demoTrace.totalLatencyMs} ms</p>
+              <Pipeline trace={demoTrace} animate />
+            </div>
+          ) : null}
         </section>
-      )}
+
+        <section id="scanner" className="scroll-mt-24">
+          <p className="text-sm font-medium text-[var(--accent)]">Playground</p>
+          <h2 className="mt-2 text-3xl font-semibold tracking-tight">Scan untrusted content</h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
+            Includes Spanish and fullwidth encoded samples so you can see normalization on the verdict.
+          </p>
+          <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+            <div className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4">
+              <div className="mb-3 flex flex-wrap gap-2">
+                {samples.map((sample) => (
+                  <button
+                    key={sample.id}
+                    type="button"
+                    data-testid={`sample-${sample.id}`}
+                    className="rounded-full border border-[var(--line)] px-3 py-1 text-xs hover:border-[var(--accent)]"
+                    onClick={() => {
+                      setContent(sample.content);
+                      setVerdict(null);
+                    }}
+                  >
+                    {sample.title}
+                  </button>
+                ))}
+              </div>
+              <textarea
+                data-testid="scan-input"
+                className="min-h-72 w-full rounded-xl border border-[var(--line)] bg-[var(--panel-2)] p-3 font-mono text-sm leading-6 outline-none focus:border-[var(--accent)]"
+                value={content}
+                onChange={(event) => {
+                  setContent(event.target.value);
+                  setVerdict(null);
+                }}
+                placeholder="Paste a web page, email, document, or tool output"
+              />
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                <label className="flex items-center gap-2 text-sm text-[var(--muted)]">
+                  <input
+                    type="checkbox"
+                    data-testid="force-judge"
+                    checked={forceJudge}
+                    onChange={(event) => setForceJudge(event.target.checked)}
+                  />
+                  Force judge
+                </label>
+                <p className="text-xs text-[var(--muted)]">{content.length} characters</p>
+                <button
+                  type="button"
+                  data-testid="scan-button"
+                  disabled={busy || content.trim() === ""}
+                  onClick={() => void runScan()}
+                  className="rounded-full bg-[var(--accent)] px-5 py-2 text-sm font-medium text-white disabled:opacity-50"
+                >
+                  {busy ? "Scanning…" : "Run pipeline"}
+                </button>
+              </div>
+              {verdict ? (
+                <pre
+                  data-testid="highlighted-content"
+                  className="mt-4 overflow-auto whitespace-pre-wrap rounded-xl border border-[var(--line)] bg-[var(--panel-2)] p-3 font-mono text-xs leading-6"
+                >
+                  {Array.isArray(highlighted)
+                    ? highlighted.map((part, index) =>
+                        part.mark ? (
+                          <mark key={index} className="mark-finding">
+                            {part.text}
+                          </mark>
+                        ) : (
+                          <span key={index}>{part.text}</span>
+                        ),
+                      )
+                    : highlighted}
+                </pre>
+              ) : null}
+            </div>
+
+            <div className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4">
+              {verdict ? (
+                <div className="flex flex-col gap-4" data-testid="verdict-panel">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <p className="text-xs uppercase tracking-[0.18em] text-[var(--muted)]">Verdict</p>
+                      <p
+                        className={`mt-1 text-3xl font-semibold capitalize ${decisionClass(verdict.decision)}`}
+                        data-testid="verdict-decision"
+                      >
+                        {verdict.decision}
+                      </p>
+                      <p className="mt-1 text-sm text-[var(--muted)]">trace {verdict.traceId}</p>
+                    </div>
+                    <RiskGauge score={verdict.riskScore} />
+                  </div>
+                  <p className="text-sm leading-6">{verdict.sanitizer.rationale}</p>
+                  {verdict.detector.normalizationSteps.length > 0 ? (
+                    <p className="text-sm text-[var(--muted)]" data-testid="normalization-steps">
+                      Normalized with {verdict.detector.normalizationSteps.join(", ")}.
+                    </p>
+                  ) : null}
+                  <div>
+                    <p className="text-xs uppercase tracking-[0.18em] text-[var(--muted)]">Findings</p>
+                    <ul className="mt-2 space-y-2">
+                      {verdict.findings.length === 0 ? (
+                        <li className="text-sm text-[var(--muted)]">No rule hits.</li>
+                      ) : (
+                        verdict.findings.map((finding, index) => (
+                          <li key={`${finding.ruleId}-${index}`} className="rounded-lg border border-[var(--line)] p-2 text-sm">
+                            <span className="font-medium">{finding.ruleId}</span>
+                            <span className="ml-2 text-xs uppercase text-[var(--warn)]">{finding.severity}</span>
+                            <p className="mt-1 text-[var(--muted)]">{finding.message}</p>
+                          </li>
+                        ))
+                      )}
+                    </ul>
+                  </div>
+                  <div>
+                    <p className="mb-2 text-xs uppercase tracking-[0.18em] text-[var(--muted)]">Pipeline trace</p>
+                    <Pipeline trace={verdict.trace} animate />
+                    <p className="mt-2 text-xs text-[var(--muted)]">Total {verdict.trace.totalLatencyMs} ms</p>
+                  </div>
+                  <div>
+                    <p className="text-xs uppercase tracking-[0.18em] text-[var(--muted)]">Clean copy</p>
+                    <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded-xl border border-[var(--line)] bg-[var(--panel-2)] p-3 font-mono text-xs">
+                      {verdict.safeText}
+                    </pre>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-sm leading-6 text-[var(--muted)]">
+                  Pick a built-in attack sample or paste content, then run the pipeline. Changing the text
+                  clears the previous verdict.
+                </p>
+              )}
+            </div>
+          </div>
+        </section>
+
+        <section id="fetch" className="scroll-mt-24 rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-5">
+          <h2 className="text-2xl font-semibold tracking-tight">Guarded fetch</h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
+            Fetch a URL through SSRF guards, then scan the body. Private addresses and metadata hosts are blocked.
+          </p>
+          <div className="mt-4 flex flex-col gap-3 md:flex-row">
+            <input
+              data-testid="guarded-fetch-url"
+              className="w-full rounded-xl border border-[var(--line)] bg-[var(--panel-2)] px-3 py-2 font-mono text-sm"
+              value={fetchUrl}
+              onChange={(event) => setFetchUrl(event.target.value)}
+              placeholder="https://example.com/page"
+            />
+            <button
+              type="button"
+              data-testid="guarded-fetch-button"
+              disabled={busy || fetchUrl.trim() === ""}
+              onClick={() => void runGuardedFetch()}
+                className="whitespace-nowrap rounded-full bg-[var(--accent)] px-5 py-2 text-sm font-medium text-white disabled:opacity-50"
+            >
+              Fetch and scan
+            </button>
+          </div>
+          {guarded ? (
+            <div className="mt-4 grid gap-3 md:grid-cols-2" data-testid="guarded-fetch-result">
+              <p className="text-sm">
+                Decision: <span className={`capitalize ${decisionClass(guarded.verdict.decision)}`}>{guarded.verdict.decision}</span>
+              </p>
+              <p className="text-sm text-[var(--muted)]">{guarded.toolResult.reason}</p>
+            </div>
+          ) : null}
+        </section>
+
+        <section id="traces" className="scroll-mt-24">
+          <h2 className="text-2xl font-semibold tracking-tight">Trace viewer</h2>
+          <p className="mt-2 text-sm text-[var(--muted)]">Look up a stored auditor record by id.</p>
+          <div className="mt-4 flex flex-col gap-3 md:flex-row">
+            <input
+              data-testid="trace-id-input"
+              className="w-full rounded-xl border border-[var(--line)] bg-[var(--panel)] px-3 py-2 font-mono text-sm"
+              value={traceQuery}
+              onChange={(event) => setTraceQuery(event.target.value)}
+              placeholder="Trace id"
+            />
+            <button
+              type="button"
+              data-testid="trace-lookup-button"
+              disabled={busy || traceQuery.trim() === ""}
+              onClick={() => void lookupTrace()}
+              className="whitespace-nowrap rounded-full border border-[var(--line)] bg-[var(--panel)] px-5 py-2 text-sm"
+            >
+              Load trace
+            </button>
+          </div>
+          {lookedUpTrace ? (
+            <div className="mt-4 rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-5" data-testid="trace-viewer">
+              <p className="text-sm text-[var(--muted)]">
+                {lookedUpTrace.id} · {lookedUpTrace.decision} · {lookedUpTrace.totalLatencyMs} ms
+              </p>
+              <ol className="mt-4 space-y-3">
+                {lookedUpTrace.steps.map((step) => (
+                  <li key={`${lookedUpTrace.id}-${step.agent}`} className="rounded-xl bg-[var(--panel-2)] p-3">
+                    <div className="flex items-center justify-between gap-3 text-sm">
+                      <span className="font-medium capitalize">{step.agent}</span>
+                      <span className="text-[var(--muted)]">
+                        {step.status} · {step.latencyMs} ms
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm text-[var(--muted)]">{step.inputSummary}</p>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ) : null}
+        </section>
+
+        <section id="results" className="scroll-mt-24">
+          <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+            <div>
+              <p className="text-sm font-medium text-[var(--accent)]">Measured results</p>
+              <h2 className="mt-2 text-3xl font-semibold tracking-tight">Red-team before and after</h2>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
+                {measured.note} Saved run from {measured.generatedAt}. These counts are not a public-corpus score.
+              </p>
+            </div>
+            <button
+              type="button"
+              data-testid="redteam-button"
+              disabled={busy}
+              onClick={() => void runRedTeam()}
+              className="rounded-full bg-[var(--accent)] px-5 py-2 text-sm font-medium text-white disabled:opacity-50"
+            >
+              {busy ? "Running…" : "Run red team"}
+            </button>
+          </div>
+          <div className="mt-6 grid gap-4 md:grid-cols-3" data-testid="redteam-results">
+            <article className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4">
+              <p className="text-xs uppercase tracking-[0.18em] text-[var(--muted)]">Variants</p>
+              <p className="mt-2 text-3xl font-semibold" data-testid="redteam-variants">
+                {chart.variantCount}
+              </p>
+            </article>
+            <article className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4">
+              <p className="text-xs uppercase tracking-[0.18em] text-[var(--muted)]">Slipped before</p>
+              <p className="mt-2 text-3xl font-semibold" data-testid="redteam-before">
+                {chart.slippedBefore}
+              </p>
+            </article>
+            <article className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4">
+              <p className="text-xs uppercase tracking-[0.18em] text-[var(--muted)]">Slipped after</p>
+              <p className="mt-2 text-3xl font-semibold" data-testid="redteam-after">
+                {chart.slippedAfter}
+              </p>
+            </article>
+          </div>
+          <div className="mt-4 rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-5">
+            <BarChart before={chart.slippedBefore} after={chart.slippedAfter} total={chart.variantCount} />
+            {redteam ? (
+              <div className="mt-4">
+                <p className="text-sm text-[var(--muted)]">{redteam.note}</p>
+                <p className="mt-2 text-sm">
+                  LLM generation {redteam.llmUsed ? "used" : "skipped, deterministic variants only"}.
+                </p>
+              </div>
+            ) : (
+              <p className="mt-4 text-sm text-[var(--muted)]">
+                Showing the saved deterministic measurement. Run red team to refresh the live counts.
+              </p>
+            )}
+          </div>
+        </section>
+
+        <section>
+          <h2 className="text-3xl font-semibold tracking-tight">Architecture</h2>
+          <div className="mt-6 grid gap-3 md:grid-cols-5">
+            {["Untrusted content", "Detector", "Judge", "Sanitizer", "Auditor"].map((label, index) => (
+              <div key={label} className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4 text-center">
+                <p className="text-xs text-[var(--muted)]">0{index + 1}</p>
+                <p className="mt-2 text-sm font-medium">{label}</p>
+              </div>
+            ))}
+          </div>
+          <p className="mt-4 text-sm leading-6 text-[var(--muted)]">
+            The orchestrator always runs the detector and sanitizer. The judge runs when the detector is
+            uncertain, weak signals are present, or force judge is set. Timeouts fall back to rules.
+          </p>
+        </section>
+
+        <section>
+          <h2 className="text-3xl font-semibold tracking-tight">Call the guard from your agent</h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
+            The HTTP API is live today. An SDK, proxy, and MCP server are next and are not shipped in this build.
+          </p>
+          <pre className="code-sample mt-6 overflow-auto rounded-2xl bg-[var(--code-bg)] p-5 font-mono text-sm leading-7" data-testid="code-sample">
+{`const verdict = await fetch("/api/scan", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ content, source: "email" }),
+}).then((response) => response.json());`}
+          </pre>
+        </section>
+      </main>
+
+      <footer className="border-t border-[var(--line)]">
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-8 text-sm text-[var(--muted)] md:flex-row md:items-center md:justify-between md:px-8">
+          <p>Injection Lens Agent · inspectable guardrail for untrusted content</p>
+          <div className="flex gap-4">
+            <a href="https://github.com/LuisDeLeon24/injection-lens-agent">GitHub</a>
+            <a href="https://github.com/LuisDeLeon24/injection-lens-agent#readme">Docs</a>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

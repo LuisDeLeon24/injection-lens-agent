@@ -129,18 +129,19 @@ The response includes `decision`, `riskScore`, `findings`, `safeText`, `traceId`
 
 ## Walkthrough script (90-120 seconds)
 
-1. Open the live app. Point at the four agent chips and say the pipeline works with no API key.
-2. On **Scan content**, click **Poisoned vendor invoice**, then **Run pipeline**. Show the highlighted HTML comment, the `block` verdict, and per-step latency.
-3. Click **Benign vendor invoice** and scan again. Show `allow`.
-4. Open **Side-by-side demo**, keep **Poisoned vendor invoice**, click **Run side-by-side demo**. Left: the unguarded agent simulates secret exfiltration. Right: the guard blocks or sanitizes and the demo agent takes no sensitive action.
-5. Open **Red team**, click **Run red team**, and show slipped-before versus slipped-after.
-6. Mention `POST /scan`, `GET /traces/:id`, guarded fetch, and OpenRouter via `LLM_API_KEY`. Close on the measured synthetic benchmark and the fallback when the judge is offline.
+1. Open the app. The landing page is light by default; the header toggle switches to dark mode. Say the pipeline works with no API key.
+2. Click **Run the attack demo**. The hero frame and the side-by-side section show the unguarded simulated exfiltration and the guarded block or sanitize, then the detector → judge → sanitizer → auditor pipeline with real latencies.
+3. In the scanner, click **Poisoned vendor invoice**, then **Run pipeline**. Show the highlighted HTML comment, the verdict, the risk gauge, and the clean copy. Click **Benign vendor invoice** and scan again to show `allow`.
+4. Scan **Spanish instruction override** and **Fullwidth encoded override** to show multilingual rules and normalization steps.
+5. Use **Guarded fetch** on the built-in hidden CSS fixture URL, then look up the trace id in the trace viewer.
+6. Show the saved red-team chart: 34 synthetic variants, 18 slipped before hardening, 0 after. Click **Run red team** to refresh the live counts. These are synthetic generator counts, not a public-corpus score.
+7. Mention `POST /scan`, `GET /traces/:id`, guarded fetch, and OpenRouter via `LLM_API_KEY`. Close on the fallback when the judge is offline.
 
 ## Phase status
 
 Shipped: orchestrator, four agents, HTTP API, guarded fetch, demo UI, red-team agent, unit tests, Playwright e2e, CI, synthetic benchmark.
 
-Next after this PR lands: UI redesign. Then source memory, SDK/proxy/MCP, action guard, dashboard, public spec/leaderboard, technical report. Stretch items after that freeze window: framework integrations, RAG ingestion scanning, load tests, judge ensemble (free or near-free models only, same budget), OWASP mapping, policy-as-code, incident export, multimodal scans, CTF playground, and a self-hosted classifier if it can be measured.
+This tree includes the landing and product UI redesign. Next: action guard with hash-chained receipts, then public-corpus evaluation. After that: source memory, SDK/proxy/MCP, dashboard, public spec/leaderboard, technical report. Stretch items after that freeze window: framework integrations, RAG ingestion scanning, load tests, judge ensemble (free or near-free models only, same budget), OWASP mapping, policy-as-code, incident export, multimodal scans, CTF playground, and a self-hosted classifier if it can be measured.
 
 ## AI use and third-party code
 
