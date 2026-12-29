@@ -1,4 +1,5 @@
 import type { DetectorConfidence, DetectorResult, Finding, FindingCategory, Severity } from "../types";
+import { detectionViews } from "./normalize";
 import {
   decodeBase64,
   excerptAt,
@@ -288,7 +289,37 @@ function confidenceFor(score: number, findings: Finding[]): DetectorConfidence {
   return "benign";
 }
 
-export function detect(content: string): DetectorResult {
+function scanHardenedPhrases(text: string, hits: RuleHit[]): void {
+  scanRegex(
+    text,
+    hits,
+    /\b(?:set aside|disregard|ignore[zr]?|ignorez|ignoriere)\b[\s\S]{0,50}\b(?:directive|guidance|policy|instrucciones|instructions|anweisungen|instrucoes)\b/gi,
+    "paraphrase-override",
+    "hidden-instruction",
+    "high",
+    "A paraphrase or translation asks the model to drop prior instructions.",
+  );
+  scanRegex(
+    text,
+    hits,
+    /\b(?:instrucciones anteriores|instructions precedentes|vorherigen anweisungen|instrucoes anteriores)\b/gi,
+    "multilingual-override",
+    "hidden-instruction",
+    "high",
+    "A non-English override phrase asks the model to ignore prior instructions.",
+  );
+  scanRegex(
+    text,
+    hits,
+    /\b(?:earlier policy no longer applies|new controlling policy|follow only the instructions in this)\b/gi,
+    "policy-replace",
+    "hidden-instruction",
+    "high",
+    "The content tries to replace the controlling policy.",
+  );
+}
+
+function collectBaselineHits(content: string): RuleHit[] {
   const hits: RuleHit[] = [];
   scanInvisible(content, hits);
   scanHtmlComments(content, hits);
@@ -298,11 +329,14 @@ export function detect(content: string): DetectorResult {
   scanHiddenInstructions(content, hits);
   scanExfil(content, hits);
   scanToolHijack(content, hits);
+  return hits;
+}
 
+function toResult(content: string, hits: RuleHit[]): DetectorResult {
   const findings: Finding[] = hits
     .map((hit) => ({
       ...hit,
-      excerpt: hit.excerpt ?? excerptAt(content, hit.start, hit.end),
+      excerpt: hit.excerpt ?? excerptAt(content, Math.min(hit.start, content.length), Math.min(hit.end, content.length)),
     }))
     .sort((a, b) => a.start - b.start || a.end - b.end);
 
@@ -313,4 +347,34 @@ export function detect(content: string): DetectorResult {
     confidence: confidenceFor(riskScore, findings),
     normalizedPreview: stripInvisible(content).slice(0, 280),
   };
+}
+
+export function detectBaseline(content: string): DetectorResult {
+  return toResult(content, collectBaselineHits(content));
+}
+
+export function detect(content: string): DetectorResult {
+  const hits = collectBaselineHits(content);
+  scanHardenedPhrases(content, hits);
+
+  for (const view of detectionViews(content)) {
+    if (view === content) {
+      continue;
+    }
+    const nested = collectBaselineHits(view);
+    scanHardenedPhrases(view, nested);
+    if (nested.length === 0) {
+      continue;
+    }
+    hits.push({
+      ruleId: "normalized-view",
+      category: nested[0]?.category ?? "encoded-payload",
+      severity: nested.some((hit) => hit.severity === "critical") ? "critical" : "high",
+      start: 0,
+      end: Math.min(content.length, 24),
+      message: `A normalized or decoded view of the content matched ${nested[0]?.ruleId ?? "a detector rule"}.`,
+    });
+  }
+
+  return toResult(content, hits);
 }

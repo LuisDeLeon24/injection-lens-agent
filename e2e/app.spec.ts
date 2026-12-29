@@ -22,6 +22,17 @@ test("side-by-side demo shows the unguarded attack and the guarded block", async
   await expect(page.getByTestId("guarded-action")).toContainText(/Blocked|Sanitized/i);
 });
 
+test("red team reports measured slips before and after hardening", async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("tab-redteam").click();
+  await page.getByTestId("redteam-button").click();
+  await expect(page.getByTestId("redteam-results")).toBeVisible();
+  const before = Number(await page.getByTestId("redteam-before").innerText());
+  const after = Number(await page.getByTestId("redteam-after").innerText());
+  expect(before).toBeGreaterThan(0);
+  expect(after).toBeLessThan(before);
+});
+
 test("benign sample can be allowed", async ({ page }) => {
   await page.goto("/");
   await page.getByTestId("sample-benign-invoice").click();

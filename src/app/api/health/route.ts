@@ -7,5 +7,6 @@ export async function GET(): Promise<Response> {
     service: "injection-lens-agent",
     llmConfigured: llm !== null,
     model: llm?.model ?? null,
+    baseUrl: llm?.baseUrl ?? null,
   });
 }
