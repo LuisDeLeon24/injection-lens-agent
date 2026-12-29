@@ -19,6 +19,18 @@ export const KNOWN_PRICES: Record<string, ModelPrice> = {
     completionUsdPerToken: 0.00000004,
     source: "openrouter.ai/api/v1/models",
   },
+  "mistralai/mistral-nemo": {
+    model: "mistralai/mistral-nemo",
+    promptUsdPerToken: 0.000000029,
+    completionUsdPerToken: 0.00000003,
+    source: "openrouter.ai/api/v1/models",
+  },
+  "google/gemma-3-4b-it": {
+    model: "google/gemma-3-4b-it",
+    promptUsdPerToken: 0.00000005,
+    completionUsdPerToken: 0.0000001,
+    source: "openrouter.ai/api/v1/models",
+  },
   "openai/gpt-4o-mini": {
     model: "openai/gpt-4o-mini",
     promptUsdPerToken: 0.00000015,

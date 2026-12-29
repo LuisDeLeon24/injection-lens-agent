@@ -5,7 +5,8 @@ import { persistenceMode, probeStore } from "@/lib/persist";
 import { loadPolicy } from "@/lib/policy";
 import { proxyEnabled } from "@/lib/proxy";
 import { receiptSigningMode } from "@/lib/receipts";
-import { spendSnapshot } from "@/lib/spend";
+import { ensembleConfigured } from "@/lib/judge-ensemble";
+import { budgetUsd, spendSnapshot } from "@/lib/spend";
 
 export async function GET(): Promise<Response> {
   const llm = readLlmConfig();
@@ -21,16 +22,27 @@ export async function GET(): Promise<Response> {
     signingMode = "missing";
   }
   const store = await probeStore();
+  const ensemble = ensembleConfigured();
+  let spend = { spentUsd: 0, budgetUsd: budgetUsd(), calls: 0, remainingUsd: budgetUsd() };
+  try {
+    spend = await spendSnapshot();
+  } catch {
+    spend = { spentUsd: 0, budgetUsd: budgetUsd(), calls: 0, remainingUsd: 0 };
+  }
   return Response.json({
     ok: store !== "unavailable",
     store,
     service: "injection-lens-agent",
-    llmConfigured: llm !== null,
-    judgeMode: llm !== null ? "llm" : "rules+classifier",
-    judgeStatus: llm !== null ? "LLM judge configured" : "LLM judge unavailable - rules + local classifier",
+    llmConfigured: llm !== null || ensemble,
+    judgeMode: ensemble ? "ensemble" : llm !== null ? "llm" : "rules+classifier",
+    judgeStatus: ensemble
+      ? "Judge ensemble configured. The ensemble is unmeasured until a real run exists."
+      : llm !== null
+        ? "LLM judge configured"
+        : "LLM judge unavailable - rules + local classifier",
     model: llm?.model ?? null,
     baseUrl: llm?.baseUrl ?? null,
-    spend: spendSnapshot(),
+    spend,
     proxyEnabled: proxyEnabled(),
     approverEnabled: approverEnabled(),
     approvalMode: approvalMode(),

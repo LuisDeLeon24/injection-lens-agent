@@ -1,5 +1,5 @@
 import { JUDGE_MAX_RETRIES, JUDGE_TIMEOUT_MS, JUDGE_TOTAL_BUDGET_MS, LLM_CIRCUIT_OPEN_MS } from "./limits";
-import { canSpend, recordSpend } from "./spend";
+import { reserveSpend, settleSpend } from "./spend";
 import { estimateCostUsd } from "./pricing";
 import { judgeOutputSchema, type JudgeOutput } from "./schemas";
 
@@ -80,7 +80,7 @@ async function chatCompletion(system: string, prompt: string, jsonMode: boolean)
   const deadline = Date.now() + JUDGE_TOTAL_BUDGET_MS;
 
   const reserved = estimateCostUsd(config.model, 800, maxTokens());
-  if (!canSpend(reserved)) {
+  if (!(await reserveSpend(reserved))) {
     throw new Error("LLM budget exhausted");
   }
 
@@ -135,10 +135,13 @@ async function chatCompletion(system: string, prompt: string, jsonMode: boolean)
       if (!content) {
         throw new Error("LLM returned an empty completion");
       }
-      recordSpend(
-        config.model,
-        payload.usage?.prompt_tokens ?? 800,
-        payload.usage?.completion_tokens ?? maxTokens(),
+      await settleSpend(
+        reserved,
+        estimateCostUsd(
+          config.model,
+          payload.usage?.prompt_tokens ?? 800,
+          payload.usage?.completion_tokens ?? maxTokens(),
+        ),
       );
       return content;
     } catch (error) {
