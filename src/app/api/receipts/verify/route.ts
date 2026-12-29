@@ -1,4 +1,4 @@
-import { enforceRateLimit, failClosedError, jsonError } from "@/lib/http";
+import { enforceReadRateLimit, failClosedError, jsonError } from "@/lib/http";
 import {
   getStoredReceipt,
   loadReceiptSnapshot,
@@ -12,7 +12,7 @@ export const maxDuration = 15;
 export const runtime = "nodejs";
 
 export async function GET(request: Request): Promise<Response> {
-  const limited = enforceRateLimit(request);
+  const limited = enforceReadRateLimit(request);
   if (limited) {
     return limited;
   }

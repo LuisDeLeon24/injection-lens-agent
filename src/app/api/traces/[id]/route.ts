@@ -1,5 +1,5 @@
 import { getTrace } from "@/lib/store";
-import { enforceRateLimit, failClosedError, jsonError } from "@/lib/http";
+import { enforceReadRateLimit, failClosedError, jsonError } from "@/lib/http";
 import { missingRecordMessage } from "@/lib/receipts";
 import { ensureSession, withSessionCookie } from "@/lib/session";
 
@@ -10,7 +10,7 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ id: string }> },
 ): Promise<Response> {
-  const limited = enforceRateLimit(request);
+  const limited = enforceReadRateLimit(request);
   if (limited) {
     return limited;
   }

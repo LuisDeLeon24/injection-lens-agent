@@ -1,11 +1,11 @@
 import { getFixture } from "@/lib/fixtures";
-import { enforceRateLimit, jsonError } from "@/lib/http";
+import { enforceReadRateLimit, jsonError } from "@/lib/http";
 
 export async function GET(
   request: Request,
   context: { params: Promise<{ id: string }> },
 ): Promise<Response> {
-  const limited = enforceRateLimit(request);
+  const limited = enforceReadRateLimit(request);
   if (limited) {
     return limited;
   }

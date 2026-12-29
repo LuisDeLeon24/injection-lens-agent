@@ -1,7 +1,7 @@
 import { extractDocument } from "@/lib/documents/extract";
 import { DOCUMENT_SAMPLES, documentSample } from "@/lib/documents/samples";
 import { saveDocumentScan } from "@/lib/documents/store";
-import { enforceRateLimit, failClosedError, jsonError, rejectUnsafeMutation } from "@/lib/http";
+import { enforceRateLimit, enforceReadRateLimit, failClosedError, jsonError, rejectUnsafeMutation } from "@/lib/http";
 import { MAX_DOCUMENT_BYTES, MAX_DOCUMENT_REQUEST_BYTES } from "@/lib/limits";
 import { scanContent } from "@/lib/orchestrator";
 import { ensureSession, withSessionCookie } from "@/lib/session";
@@ -10,7 +10,7 @@ export const maxDuration = 15;
 export const runtime = "nodejs";
 
 export async function GET(request: Request): Promise<Response> {
-  const limited = enforceRateLimit(request);
+  const limited = enforceReadRateLimit(request);
   if (limited) {
     return limited;
   }
