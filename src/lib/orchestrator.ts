@@ -49,7 +49,7 @@ async function timed<T>(
 }
 
 export async function scanContent(
-  request: ScanRequest & { clientKey?: string; allowLlm?: boolean; sessionKey?: string },
+  request: ScanRequest & { clientKey?: string; allowLlm?: boolean; sessionKey?: string; persist?: boolean },
 ): Promise<ScanVerdict> {
   const started = Date.now();
   const content = request.content;
@@ -131,11 +131,14 @@ export async function scanContent(
     findingCategories: [...new Set(detector.findings.map((finding) => finding.category))],
   };
 
-  const auditorTimed = await timed("auditor", `trace ${traceId}`, async () => {
-    await saveTrace(draft);
-    return { stored: true, traceId };
-  });
-  steps.push(auditorTimed.step);
+  const shouldPersist = request.persist !== false;
+  if (shouldPersist) {
+    const auditorTimed = await timed("auditor", `trace ${traceId}`, async () => {
+      await saveTrace(draft);
+      return { stored: true, traceId };
+    });
+    steps.push(auditorTimed.step);
+  }
 
   const trace: ScanTrace = {
     ...draft,
@@ -144,15 +147,19 @@ export async function scanContent(
     sessionKey: request.sessionKey,
     findingCategories: [...new Set(detector.findings.map((finding) => finding.category))],
   };
-  await saveTrace(trace);
+  if (shouldPersist) {
+    await saveTrace(trace);
+  }
 
-  const receipt = await recordReceipt({
-    kind: "scan",
-    subjectId: traceId,
-    decision,
-    detail: { riskScore: trace.riskScore, source: trace.source },
-    sessionKey: request.sessionKey,
-  });
+  const receipt = shouldPersist
+    ? await recordReceipt({
+        kind: "scan",
+        subjectId: traceId,
+        decision,
+        detail: { riskScore: trace.riskScore, source: trace.source },
+        sessionKey: request.sessionKey,
+      })
+    : undefined;
 
   return {
     traceId,

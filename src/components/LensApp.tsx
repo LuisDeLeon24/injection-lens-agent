@@ -1052,8 +1052,13 @@ export function LensApp({
                 }}
                 className="rounded-full border border-[var(--line)] px-5 py-2 text-sm"
               >
-                Approve once
+                Demo grant
               </button>
+            ) : null}
+            {actionResult?.pendingId ? (
+              <p className="text-sm text-[var(--muted)]" data-testid="demo-grant-note">
+                Demo grant for simulated tools. This is not verified human approval.
+              </p>
             ) : null}
             <button
               type="button"

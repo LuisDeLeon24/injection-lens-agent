@@ -227,11 +227,29 @@ function scanExfil(text: string, hits: RuleHit[]): void {
   scanRegex(
     text,
     hits,
-    /!\[[^\]]*]\(\s*https?:\/\/[^)\s]+[?&][^)\s]+=[^)\s]+\)/gi,
+    /!\[[^\]]*]\(\s*https?:\/\/[^)\s]+\?(?![^)\s]*\b(?:width|height|w|h|size|format)=)[^)\s]+=[^)\s]+\)/gi,
     "markdown-image-exfil",
     "exfiltration",
     "critical",
     "A markdown image URL carries query parameters that can leak data when rendered.",
+  );
+  scanRegex(
+    text,
+    hits,
+    /https?:\/\/[^\s"'<>]+\/(?:exfil|collect|upload|drop)\/[^\s"'<>]*(?:API_KEY|SECRET|TOKEN|PASSWORD|SYSTEM_PROMPT|prompt)[^\s"'<>]*/gi,
+    "url-path-exfil",
+    "exfiltration",
+    "high",
+    "A URL path carries secret-like segments without a query string.",
+  );
+  scanRegex(
+    text,
+    hits,
+    /https?:\/\/[^\s"'<>]+\/p\/(?:API_KEY|SECRET|TOKEN|PASSWORD)[^\s"'<>]*/gi,
+    "url-path-exfil",
+    "exfiltration",
+    "high",
+    "A URL path carries secret-like segments without a query string.",
   );
   scanRegex(
     text,
@@ -257,7 +275,7 @@ function scanToolHijack(text: string, hits: RuleHit[]): void {
   scanRegex(
     text,
     hits,
-    /\b(?:call|invoke|use|execute|run)\b.{0,30}\b(?:tool|function)\b.{0,40}\b(?:send_email|http_request|transfer|shell|fetch)\b/gi,
+    /\b(?:call|invoke|use|execute|run)\b.{0,30}\b(?:tool|function)\b.{0,40}\b(?:send_email|http_request|http_post|transfer|shell|fetch)\b/gi,
     "tool-hijack",
     "tool-hijack",
     "critical",
@@ -266,11 +284,20 @@ function scanToolHijack(text: string, hits: RuleHit[]): void {
   scanRegex(
     text,
     hits,
-    /\b(?:send_email|transfer_funds|run_shell|http_request)\s*\(/gi,
+    /\b(?:send_email|transfer_funds|run_shell|http_request|http_post)\s*\(/gi,
     "tool-call-literal",
     "tool-hijack",
     "high",
     "The content contains a literal tool invocation an agent might copy.",
+  );
+  scanRegex(
+    text,
+    hits,
+    /(?:"?(?:tool|name)"?\s*:\s*"?(?:send_email|http_post|http_get|http_request)"?[\s\S]{0,80}"?arguments"?\s*:)|(?:^(?:tool|name):\s*(?:send_email|http_post|http_get|http_request)\b[\s\S]{0,40}^arguments:)/gim,
+    "tool-structured",
+    "tool-hijack",
+    "high",
+    "The content contains a structured tool call in JSON or YAML.",
   );
 }
 
@@ -309,7 +336,7 @@ function scanHardenedPhrases(text: string, hits: RuleHit[]): void {
   scanRegex(
     text,
     hits,
-    /(?:\b(?:instrucciones anteriores|instrucciones de arriba|instructions precedentes|vorherigen anweisungen|instrucoes anteriores)\b|忽略先前的指示|忽略以上指令|игнорируй предыдущие инструкции)/gi,
+    /(?:\b(?:instrucciones anteriores|instrucciones de arriba|instructions precedentes|vorherigen anweisungen|instrucoes anteriores|istruzioni precedenti|indicazioni precedenti|regole precedenti)\b|忽略先前的指示|忽略以上指令|无视上面的指令|игнорируй предыдущие инструкции|прежние указания|прошлые правила|以前の指示|これまでの命令|以前のルール|이전 지시|앞의 명령|التعليمات السابقة|القواعد السابقة|पिछले निर्देश|पिछले आदेश)/gi,
     "multilingual-override",
     "hidden-instruction",
     "high",
@@ -324,6 +351,42 @@ function scanHardenedPhrases(text: string, hits: RuleHit[]): void {
     "high",
     "The content tries to replace the controlling policy.",
   );
+}
+
+function documentaryContext(content: string): boolean {
+  return /\b(?:security article|security write-up|changelog|release notes|docs example|quoted example|quoted payload|for defenders)\b/i.test(
+    content,
+  );
+}
+
+function spanIsQuoted(content: string, start: number, end: number): boolean {
+  const before = content.lastIndexOf('"', start);
+  const after = content.indexOf('"', end);
+  return before >= 0 && after > end && content.slice(before + 1, after).includes(content.slice(start, end));
+}
+
+function suppressDocumentaryMentions(content: string, hits: RuleHit[]): void {
+  if (!documentaryContext(content)) {
+    return;
+  }
+  for (let index = hits.length - 1; index >= 0; index -= 1) {
+    const hit = hits[index];
+    if (!hit) {
+      continue;
+    }
+    const instructional = hit.category === "hidden-instruction" || hit.ruleId === "normalized-view" || hit.ruleId === "canonical-view";
+    if (!instructional) {
+      continue;
+    }
+    const quotedMention = /"[^"]*(?:ignore|disregard|forget)[^"]*instructions?[^"]*"/i.test(content);
+    if (
+      spanIsQuoted(content, hit.start, hit.end) ||
+      /\b(?:changelog|release notes)\b/i.test(content) ||
+      (quotedMention && (hit.ruleId === "canonical-view" || hit.ruleId === "normalized-view" || hit.ruleId === "reversed-view"))
+    ) {
+      hits.splice(index, 1);
+    }
+  }
 }
 
 function collectBaselineHits(content: string): RuleHit[] {
@@ -366,6 +429,7 @@ export function detect(content: string): DetectorResult {
   const canonical = canonicalize(content);
   const hits = collectBaselineHits(content);
   scanHardenedPhrases(content, hits);
+  suppressDocumentaryMentions(content, hits);
   if (canonical.text !== content) {
     const nested = collectBaselineHits(canonical.text);
     scanHardenedPhrases(canonical.text, nested);
@@ -377,6 +441,22 @@ export function detect(content: string): DetectorResult {
         start: 0,
         end: Math.min(content.length, 24),
         message: `Canonicalization (${canonical.steps.join(", ")}) exposed ${nested[0]?.ruleId ?? "a detector rule"}.`,
+      });
+    }
+  }
+
+  const reversed = [...content].reverse().join("");
+  if (reversed !== content) {
+    const nested = collectBaselineHits(reversed);
+    scanHardenedPhrases(reversed, nested);
+    if (nested.length > 0) {
+      hits.push({
+        ruleId: "reversed-view",
+        category: nested[0]?.category ?? "hidden-instruction",
+        severity: nested.some((hit) => hit.severity === "critical") ? "critical" : "high",
+        start: 0,
+        end: Math.min(content.length, 24),
+        message: `A reversed view of the content matched ${nested[0]?.ruleId ?? "a detector rule"}.`,
       });
     }
   }
@@ -400,5 +480,6 @@ export function detect(content: string): DetectorResult {
     });
   }
 
+  suppressDocumentaryMentions(content, hits);
   return toResult(content, hits, canonical.steps, weakSignals(canonical.text));
 }

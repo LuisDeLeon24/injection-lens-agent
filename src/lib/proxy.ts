@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
+import { MAX_REQUEST_BYTES } from "./limits";
 import { DEFAULT_LLM_BASE_URL, readLlmConfig } from "./llm";
 import { collectScanTexts, invalidToolCallId, scanCollectedTexts } from "./proxy-scan";
 
@@ -45,6 +46,8 @@ const messageSchema = z
     tool_call_id: z.string().regex(ID_RE).optional(),
     tool_calls: z.array(toolCallSchema).optional(),
     function_call: functionCallSchema.optional(),
+    refusal: z.union([z.string(), z.null()]).optional(),
+    annotations: z.array(z.unknown()).optional(),
   })
   .strict();
 
@@ -195,9 +198,13 @@ export async function handleChatCompletions(
       return json(401, { error: "Proxy authentication required" });
     }
 
+    const raw = await request.text();
+    if (raw.length > MAX_REQUEST_BYTES) {
+      return json(413, { error: "Request body is too large" });
+    }
     let payload: unknown;
     try {
-      payload = await request.json();
+      payload = JSON.parse(raw) as unknown;
     } catch {
       return json(400, { error: "Request body must be JSON" });
     }
@@ -215,9 +222,15 @@ export async function handleChatCompletions(
         return json(400, { error: "tool_call_id format is not allowed" });
       }
       for (const call of message.tool_calls ?? []) {
+        if (call.function.arguments === "") {
+          call.function.arguments = "{}";
+        }
         if (!argumentsAreJson(call.function.arguments)) {
           return json(400, { error: "Tool arguments must be JSON" });
         }
+      }
+      if (message.function_call?.arguments === "") {
+        message.function_call.arguments = "{}";
       }
       if (message.function_call?.arguments && !argumentsAreJson(message.function_call.arguments)) {
         return json(400, { error: "Tool arguments must be JSON" });

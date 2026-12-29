@@ -1,4 +1,5 @@
 import { denyStoredApproval, grantStoredApproval, loadStoredApproval } from "@/lib/action-guard/approvals";
+import { approvalMode } from "@/lib/approval-mode";
 import { approverCredentialMatches, approverEnabled, readApproverCredential } from "@/lib/approver";
 import { enforceRateLimit, jsonError, readJsonBody, rejectUnsafeMutation } from "@/lib/http";
 import { recordReceipt } from "@/lib/receipts";
@@ -41,15 +42,22 @@ export async function POST(request: Request): Promise<Response> {
     return withSessionCookie(jsonError("Pending approval not found", 404), session.setCookie);
   }
 
-  const grantedBy = tokenGrant ? "approver-token" : "ui-session";
+  if (!tokenGrant && approvalMode() === "strict") {
+    return withSessionCookie(
+      jsonError("Strict approval mode requires APPROVER_TOKEN", 401),
+      session.setCookie,
+    );
+  }
+
+  const grantedBy = tokenGrant ? "approver-token" : "demo-session";
   if (!tokenGrant && readSessionId(request) === null) {
-    return withSessionCookie(jsonError("Approval requires the human session or APPROVER_TOKEN", 401), session.setCookie);
+    return withSessionCookie(jsonError("Approval requires a demo session grant or APPROVER_TOKEN", 401), session.setCookie);
   }
 
   if (parsed.data.decision === "deny") {
     const denied = await denyStoredApproval(
       parsed.data.pendingId,
-      grantedBy === "ui-session" ? session.sessionKey : null,
+      grantedBy === "demo-session" ? session.sessionKey : null,
     );
     if (!denied) {
       return withSessionCookie(jsonError("Pending approval cannot be denied", 409), session.setCookie);
@@ -70,7 +78,7 @@ export async function POST(request: Request): Promise<Response> {
   const granted = await grantStoredApproval(
     parsed.data.pendingId,
     grantedBy,
-    grantedBy === "ui-session" ? session.sessionKey : null,
+    grantedBy === "demo-session" ? session.sessionKey : null,
   );
   if (!granted) {
     return withSessionCookie(jsonError("Pending approval cannot be granted", 409), session.setCookie);
@@ -83,6 +91,10 @@ export async function POST(request: Request): Promise<Response> {
     detail: {
       pendingId: granted.id,
       approvedBy: grantedBy,
+      grantLabel:
+        grantedBy === "demo-session"
+          ? "Demo grant for simulated tools; not verified human approval"
+          : "Approver token grant",
     },
     sessionKey: session.sessionKey,
   });
@@ -92,6 +104,10 @@ export async function POST(request: Request): Promise<Response> {
       granted: true,
       pendingId: granted.id,
       approvedBy: grantedBy,
+      grantLabel:
+        grantedBy === "demo-session"
+          ? "Demo grant for simulated tools; not verified human approval"
+          : "Approver token grant",
       receipt,
     }),
     session.setCookie,

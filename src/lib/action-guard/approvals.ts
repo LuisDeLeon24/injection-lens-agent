@@ -16,7 +16,7 @@ export type ApprovalBinding = {
   traceId: string;
 };
 
-export type GrantedBy = "ui-session" | "approver-token";
+export type GrantedBy = "demo-session" | "approver-token";
 
 export type Approval = ApprovalBinding & {
   id: string;
@@ -117,7 +117,7 @@ export function grantApproval(
   if (Date.parse(approval.expiresAt) <= now) {
     return null;
   }
-  if (grantedBy === "ui-session" && approval.sessionKey !== sessionKey) {
+  if (grantedBy === "demo-session" && approval.sessionKey !== sessionKey) {
     return null;
   }
   approval.granted = true;

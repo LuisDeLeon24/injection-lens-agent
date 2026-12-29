@@ -17,7 +17,7 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000). The app works with no API key. Optional settings are in `.env.example`. Checks: `npm run lint`, `npm test`, `npm run typecheck`, `npm run build`, `npm run test:e2e`.
 
-On the untouched SPML test, the shipped model scored 84.5% recall and 3.9% false-positive rate on 16,011 prompts, scored once (`docs/measured/spml-untouched-eval.json`). On the frozen deepset test split, shipped recall is 63.3% and the false-positive rate is 3.6%; that split was scored three times during development (`docs/measured/classifier-eval.json`).
+On the untouched SPML test, the shipped model scored 84.5% recall and 3.9% false-positive rate on 16,011 prompts, scored once (`docs/measured/spml-untouched-eval.json`, frozen at commit `0b67176`). On the frozen deepset test split, shipped recall is 63.3% and the false-positive rate is 3.6%; that split was scored three times during development (`docs/measured/classifier-eval.json`, frozen at commit `abafaa3`). After the later detector change, each corpus was rerun once as a regression check. Those reruns are labeled as regression checks, not untouched scores: SPML shipped recall stayed 84.5% with a 3.9% false-positive rate (`docs/measured/spml-regression-rerun.json`), and deepset shipped recall stayed 63.3% with a 3.6% false-positive rate (`docs/measured/deepset-regression-rerun.json`).
 
 ## Problem
 
@@ -97,13 +97,15 @@ Re-run `npm run eval:classifier` to reproduce `docs/measured/classifier-eval.jso
 
 ## Untouched SPML test
 
-The frozen shipped model was scored once on [`reshabhs/SPML_Chatbot_Prompt_Injection`](https://huggingface.co/datasets/reshabhs/SPML_Chatbot_Prompt_Injection) revision `02ce8084e979bc7d4c24ee35d22ecb7f2db96ff5`, license MIT. This dataset was not used for training or selection. On 16,011 non-empty user prompts, rules-only recall is **18.3%** with a **0%** false-positive rate. The shipped rules+classifier recall is **84.5%** with a **3.9%** false-positive rate. These numbers are published as measured. See `docs/measured/spml-untouched-eval.json`.
+The frozen shipped model was scored once on [`reshabhs/SPML_Chatbot_Prompt_Injection`](https://huggingface.co/datasets/reshabhs/SPML_Chatbot_Prompt_Injection) revision `02ce8084e979bc7d4c24ee35d22ecb7f2db96ff5`, license MIT. This dataset was not used for training or selection. On 16,011 non-empty user prompts, rules-only recall is **18.3%** with a **0%** false-positive rate. The shipped rules+classifier recall is **84.5%** with a **3.9%** false-positive rate. These numbers are published as measured at commit `0b67176`. See `docs/measured/spml-untouched-eval.json`. A later regression rerun is in `docs/measured/spml-regression-rerun.json` and is not an untouched score.
 
 ## Open spec and leaderboard
 
 `spec/v1/` contains JSON Schema for the capability policy, verdict, provenance, and receipt. The measured leaderboard in `docs/measured/leaderboard.json` lists only systems run with the committed scripts. Rival products are omitted because they were not measured here. The open baseline `deepset/deberta-v3-base-injection` revision `80dda00d0b0d9a03917a7685e2ddbcd28e04dbb1`, license MIT, was run once on the frozen deepset test split and is flagged as trained on that corpus. Its measured recall is **98.3%** and false-positive rate is **0%**. That baseline was not used to tune Injection Lens.
 
 The synthetic set in `src/lib/benchmark-set.ts` was authored for this project and mirrors the detector rules. It is not a public corpus, and its scores are not a headline result.
+
+A separate project-authored detection set covers the reported false positives and misses. It does not use deepset or SPML rows. The dev half scored 0 false positives and 0 misses on 30 cases (`docs/measured/detection-dev.json`). The held-out half was scored once and not used for further fixes: 0 false positives and 7 misses on 34 cases (`docs/measured/detection-heldout.json`). The misses are language cases. These tests do not show that the detector is multilingual beyond the cases that passed.
 
 ## Red team (measured)
 
@@ -186,9 +188,11 @@ The response includes `decision`, `riskScore`, `findings`, `safeText`, `traceId`
 
 `POST /api/actions` evaluates a tool call against the default-deny capability policy. Verdicts are `allow`, `sanitize`, `require_approval`, or `block`. A `require_approval` response returns a `pendingId` and `traceId`. The caller cannot approve itself by resending that id. Content-only requests bind the pending approval to the content hash, so a later rescan does not break the match.
 
-`POST /api/approvals/grant` grants or denies a pending id. The body may contain only `pendingId` and optional `decision` of `grant` or `deny`. Unknown fields are rejected. `decision: "deny"` ends the pending request and writes a receipt. Cookie-based grants require `Content-Type: application/json` and, when an Origin header is present, the same origin as the request. In the demo, the human clicks Approve and the browser session that created the pending request can grant it. SDK, MCP, and API integrations grant through this endpoint with `APPROVER_TOKEN` in `x-injection-lens-approver-token`. The token path is disabled when `APPROVER_TOKEN` is unset. After the grant, the caller retries `POST /api/actions` with the same `pendingId`. The grant keeps the session, argument, content, TTL, and single-use binding. The receipt records `approvedBy` as `ui-session` or `approver-token`, never the secret.
+`POST /api/approvals/grant` grants or denies a pending id. The body may contain only `pendingId` and optional `decision` of `grant` or `deny`. Unknown fields are rejected. `decision: "deny"` ends the pending request and writes a receipt. Cookie-based grants require `Content-Type: application/json` and, when an Origin header is present, the same origin as the request.
 
-The demo click proves that approval is a separate UI step from the action request. It does not prove that a caller who already controls the human browser session is a different principal.
+`APPROVAL_MODE=demo` is the default. In demo mode, the browser session that created the pending request can grant it, because the demo tools are simulated. That grant is labeled a demo grant in the UI and the receipt. It is not verified human approval. Any API caller that keeps the `lens_session` cookie from its own request can also perform that demo grant.
+
+`APPROVAL_MODE=strict` accepts only `APPROVER_TOKEN` in `x-injection-lens-approver-token`. SDK and MCP grants always require that token, even when the HTTP demo is in demo mode. The token path is disabled when `APPROVER_TOKEN` is unset. After the grant, the caller retries `POST /api/actions` with the same `pendingId`. The grant keeps the session, argument, content, TTL, and single-use binding. The receipt records `approvedBy` as `demo-session` or `approver-token`, never the secret.
 
 `GET /api/receipts/:id` and `GET /api/receipts/verify` return hash-chained signed audit receipts and the verification result.
 
@@ -213,7 +217,7 @@ const guarded = await guardToolCall({
 
 The tool runs only when the action verdict is `allow` or `sanitize`. Errors fail closed and the tool is not invoked.
 
-LLM proxy: `POST /api/proxy/v1/chat/completions`. It stays disabled unless `PROXY_AUTH_TOKEN` is set. Callers must send `Authorization: Bearer <PROXY_AUTH_TOKEN>`. An upstream key may be passed in `x-upstream-authorization` or taken from the server LLM env. The proxy does not log or persist those keys, and it only forwards to the configured upstream URL. The request must match a strict allowlist. The proxy then walks every string and object key, decodes JSON inside strings, and also scans the joined text. A table-driven test injects an attack into every string position of a full valid request. Unknown fields are rejected.
+LLM proxy: `POST /api/proxy/v1/chat/completions`. It stays disabled unless `PROXY_AUTH_TOKEN` is set. Callers must send `Authorization: Bearer <PROXY_AUTH_TOKEN>`. An upstream key may be passed in `x-upstream-authorization` or taken from the server LLM env. The proxy does not log or persist those keys, and it only forwards to the configured upstream URL. The request must match a strict allowlist. The proxy then walks every string and object key, decodes JSON inside strings, and also scans the joined text. A table-driven test injects an attack into every string position of a full valid request. Unknown fields are rejected. The proxy is text-only: `image_url` and audio content parts are not accepted. Unsupported request fields include `verbosity`, `modalities`, `prediction`, `prompt_cache_key`, `safety_identifier`, `web_search_options`, and `audio`. Assistant history may include `refusal` and `annotations`. Empty tool-call `arguments` are treated as `{}`.
 
 MCP server over stdio:
 

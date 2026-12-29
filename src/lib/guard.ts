@@ -162,18 +162,11 @@ export async function grantPendingApproval(input: {
   pendingId: string;
   approverToken?: string;
   sessionKey?: string;
-}): Promise<{ granted: boolean; approvedBy?: "ui-session" | "approver-token"; reason?: string }> {
+}): Promise<{ granted: boolean; approvedBy?: "demo-session" | "approver-token"; reason?: string }> {
   const token = input.approverToken?.trim() ?? "";
-  if (token !== "") {
-    if (!approverCredentialMatches(token)) {
-      return { granted: false, reason: "Approver authentication failed" };
-    }
-    const granted = await grantStoredApproval(input.pendingId, "approver-token", null);
-    return granted ? { granted: true, approvedBy: "approver-token" } : { granted: false, reason: "Pending approval cannot be granted" };
+  if (token === "" || !approverCredentialMatches(token)) {
+    return { granted: false, reason: "SDK and MCP grants require APPROVER_TOKEN" };
   }
-  if (!input.sessionKey) {
-    return { granted: false, reason: "Approval requires the human session or APPROVER_TOKEN" };
-  }
-  const granted = await grantStoredApproval(input.pendingId, "ui-session", input.sessionKey);
-  return granted ? { granted: true, approvedBy: "ui-session" } : { granted: false, reason: "Pending approval cannot be granted" };
+  const granted = await grantStoredApproval(input.pendingId, "approver-token", null);
+  return granted ? { granted: true, approvedBy: "approver-token" } : { granted: false, reason: "Pending approval cannot be granted" };
 }

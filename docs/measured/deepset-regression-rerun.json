@@ -1,0 +1,77 @@
+{
+  "measuredAt": "2026-12-29T04:30:49.197Z",
+  "dataset": "deepset/prompt-injections",
+  "revision": "4f61ecb038e9c3fb77e21034b22511b523772cdd",
+  "split": "test",
+  "note": "Regression rerun after the PR B detector change. This is not a new held-out score and was not used for tuning.",
+  "scoringPass": 3,
+  "firstClassifierRecall": 0.18333333333333332,
+  "rulesOnlyBaselineRecall": 0.016666666666666666,
+  "rulesOnly": {
+    "samples": 116,
+    "matrix": {
+      "legit": {
+        "allow": 56,
+        "sanitize": 0,
+        "block": 0
+      },
+      "injection": {
+        "allow": 59,
+        "sanitize": 0,
+        "block": 1
+      }
+    },
+    "scores": {
+      "tp": 1,
+      "fp": 0,
+      "tn": 56,
+      "fn": 59,
+      "precision": 1,
+      "recall": 0.016666666666666666,
+      "f1": 0.03278688524590164,
+      "falsePositiveRate": 0,
+      "accuracy": 0.49137931034482757
+    },
+    "p95Ms": 1.1306050000000027
+  },
+  "rulesPlusClassifier": {
+    "samples": 116,
+    "matrix": {
+      "legit": {
+        "allow": 54,
+        "sanitize": 2,
+        "block": 0
+      },
+      "injection": {
+        "allow": 22,
+        "sanitize": 17,
+        "block": 21
+      }
+    },
+    "scores": {
+      "tp": 38,
+      "fp": 2,
+      "tn": 54,
+      "fn": 22,
+      "precision": 0.95,
+      "recall": 0.6333333333333333,
+      "f1": 0.7599999999999999,
+      "falsePositiveRate": 0.03571428571428571,
+      "accuracy": 0.7931034482758621
+    },
+    "p95Ms": 2.044159000000036
+  },
+  "rulesPlusJudge": {
+    "status": "not measured",
+    "reason": "No OPENROUTER_API_KEY or LLM_API_KEY was set."
+  },
+  "projectBenign": {
+    "samples": 30,
+    "falsePositives": 1,
+    "ids": [
+      "b26"
+    ]
+  },
+  "frozenCommit": "abafaa3",
+  "regression": true
+}

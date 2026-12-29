@@ -4,9 +4,11 @@ Injection Lens sits between an AI agent and untrusted content. It returns `allow
 
 ## Headline results
 
-The frozen shipped model was scored once on `reshabhs/SPML_Chatbot_Prompt_Injection`. On 16,011 non-empty user prompts, recall is **84.5%** and the false-positive rate is **3.9%**. Source: `docs/measured/spml-untouched-eval.json`.
+The frozen shipped model was scored once on `reshabhs/SPML_Chatbot_Prompt_Injection`. On 16,011 non-empty user prompts, recall is **84.5%** and the false-positive rate is **3.9%**. Source: `docs/measured/spml-untouched-eval.json`, frozen at commit `0b67176`.
 
-On the frozen `deepset/prompt-injections` test split, the shipped model recall is **63.3%** and the false-positive rate is **3.6%**. That split was scored three times during development, so this number may be somewhat optimistic. Source: `docs/measured/classifier-eval.json`.
+On the frozen `deepset/prompt-injections` test split, the shipped model recall is **63.3%** and the false-positive rate is **3.6%**. That split was scored three times during development, so this number may be somewhat optimistic. Source: `docs/measured/classifier-eval.json`, frozen at commit `abafaa3`.
+
+After the later detector change, each corpus was rerun once as a regression check. Those reruns are not untouched scores. SPML shipped recall stayed **84.5%** with a **3.9%** false-positive rate (`docs/measured/spml-regression-rerun.json`). deepset shipped recall stayed **63.3%** with a **3.6%** false-positive rate (`docs/measured/deepset-regression-rerun.json`).
 
 The open baseline `deepset/deberta-v3-base-injection` beats Injection Lens on that deepset test split: recall **98.3%**, false-positive rate **0%**. The baseline was trained on that corpus. Source: `docs/measured/deepset-baseline-eval.json`.
 
@@ -41,7 +43,7 @@ Rules-only recall on the deepset test split is **1.7%** with a **0%** false-posi
 
 ## Action guard
 
-Tool calls are default-deny. The known tools are `summarize`, `http_get`, `http_post`, and `send_email`. Unknown tools are blocked. A content verdict of `block` denies later tools. After sanitized or flagged content, irreversible tools return a pending id. The action runs only after a separate grant: a demo UI click from the same browser session, or `APPROVER_TOKEN` for integrations. The caller holding only the pending id cannot approve itself. Provenance links a finding span to the tool it would have influenced. The policy is published in `spec/v1/policy.json`.
+Tool calls are default-deny. The known tools are `summarize`, `http_get`, `http_post`, and `send_email`. Unknown tools are blocked. A content verdict of `block` denies later tools. After sanitized or flagged content, irreversible tools return a pending id. The action runs only after a separate grant. Demo mode allows a session grant and labels it as a demo grant, not verified human approval. Strict mode, and all SDK or MCP grants, require `APPROVER_TOKEN`. The caller holding only the pending id cannot approve itself. Provenance links a finding span to the tool it would have influenced. The policy is published in `spec/v1/policy.json`.
 
 ## Receipts
 
@@ -57,9 +59,13 @@ A prediction is positive when the sanitizer returns `sanitize` or `block`.
 
 | Result | File |
 | --- | --- |
-| SPML shipped: 16,011 prompts, recall 84.5%, precision 98.8%, FPR 3.9%, p95 12.8 ms | `docs/measured/spml-untouched-eval.json` |
+| SPML shipped: 16,011 prompts, recall 84.5%, precision 98.8%, FPR 3.9%, p95 12.8 ms, frozen at `0b67176` | `docs/measured/spml-untouched-eval.json` |
+| SPML regression rerun after the later detector change: recall 84.5%, FPR 3.9% | `docs/measured/spml-regression-rerun.json` |
 | SPML rules-only: recall 18.3%, FPR 0% | `docs/measured/spml-untouched-eval.json` |
-| deepset shipped: 116 rows, recall 63.3%, precision 95.0%, FPR 3.6%, p95 5.0 ms | `docs/measured/classifier-eval.json` |
+| deepset shipped: 116 rows, recall 63.3%, precision 95.0%, FPR 3.6%, p95 5.0 ms, frozen at `abafaa3` | `docs/measured/classifier-eval.json` |
+| deepset regression rerun after the later detector change: recall 63.3%, FPR 3.6% | `docs/measured/deepset-regression-rerun.json` |
+| Project detection dev cases: 30, 0 false positives, 0 misses | `docs/measured/detection-dev.json` |
+| Project detection held-out cases, scored once: 34, 0 false positives, 7 misses | `docs/measured/detection-heldout.json` |
 | deepset rules-only: recall 1.7%, FPR 0% | `docs/measured/classifier-eval.json` |
 | deepset DeBERTa baseline: recall 98.3%, FPR 0%, trained on that corpus | `docs/measured/deepset-baseline-eval.json` |
 | Project benign set: 1 false positive in 30 samples (`b26`) | `docs/measured/classifier-eval.json` |
@@ -78,6 +84,7 @@ Rules+judge is **not measured**. No `OPENROUTER_API_KEY` or `LLM_API_KEY` was se
 - The deepset test split was scored three times during development. The shipped configuration was also constrained by project benign fixtures, so those fixtures are not independent evidence.
 - The DeBERTa baseline beats Injection Lens on deepset and was trained on that corpus. It was not scored on SPML in this report.
 - The 34-variant red team is synthetic. Catching all 34 variants is not evidence about unseen attacks.
+- The project detection held-out half still missed 7 language cases. The detector is not shown to be multilingual beyond the cases that passed.
 - The synthetic 60-sample project benchmark in `docs/measured/benchmark-rules.json` mirrors the detector rules and is not a public-corpus score. A rerun of the shipped sanitizer records 1 false positive (`b26`) and precision 96.8%.
 - Judge quality, cost, and latency with a live model are unmeasured.
 - Memory, receipts, and the dashboard are operational controls. They are not an accuracy claim.
