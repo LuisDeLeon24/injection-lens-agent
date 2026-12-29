@@ -126,8 +126,17 @@ async function callJudge(model: string, prompt: string): Promise<JudgeVote> {
       choices?: Array<{ message?: { content?: string } }>;
       usage?: { prompt_tokens?: number; completion_tokens?: number };
     };
-    if (payload.usage?.prompt_tokens !== undefined && payload.usage.completion_tokens !== undefined) {
-      await settleSpend(reserved, estimateCostUsd(model, payload.usage.prompt_tokens, payload.usage.completion_tokens));
+    const promptTokens = payload.usage?.prompt_tokens;
+    const completionTokens = payload.usage?.completion_tokens;
+    if (
+      typeof promptTokens === "number" &&
+      typeof completionTokens === "number" &&
+      Number.isFinite(promptTokens) &&
+      Number.isFinite(completionTokens) &&
+      promptTokens > 0 &&
+      completionTokens > 0
+    ) {
+      await settleSpend(reserved, estimateCostUsd(model, promptTokens, completionTokens));
     }
     const content = payload.choices?.[0]?.message?.content;
     if (!content) {

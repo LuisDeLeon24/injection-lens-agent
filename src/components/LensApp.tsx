@@ -706,7 +706,7 @@ export function LensApp({
           </nav>
           <ThemeToggle />
         </div>
-        <nav className="mx-auto flex w-full max-w-6xl gap-4 overflow-x-auto px-4 pb-3 text-sm text-[var(--muted)] md:hidden">
+        <nav className="mx-auto flex w-full max-w-6xl min-w-0 flex-wrap gap-x-4 gap-y-2 px-4 pb-3 text-sm text-[var(--muted)] md:hidden">
           <a href="#demo">Demo</a>
           <a href="#dashboard">Dashboard</a>
           <a href="#scanner">Scanner</a>
@@ -755,6 +755,7 @@ export function LensApp({
             <p className="mt-4 text-sm text-[var(--muted)]" data-testid="judge-status">
               {health?.judgeStatus ??
                 (health?.llmConfigured ? "LLM judge configured" : "LLM judge unavailable - rules + local classifier")}
+              {health?.llmConfigured ? " Text is sent to OpenRouter when a key is set." : ""}
             </p>
             {health?.receiptSigningLabel ? (
               <p className="mt-1 text-sm text-[var(--muted)]" data-testid="receipt-signing">
@@ -1421,6 +1422,7 @@ export function LensApp({
             <input
               data-testid="document-file"
               type="file"
+              className="max-w-full"
               accept="application/pdf,image/png,image/jpeg"
               onChange={(event) => {
                 const file = event.target.files?.[0];

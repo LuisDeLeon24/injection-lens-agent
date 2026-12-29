@@ -9,6 +9,7 @@ import {
 import { evaluateAction, type ActionResult } from "./action-guard/evaluate";
 import { approverCredentialMatches } from "./approver";
 import { scanContent } from "./orchestrator";
+import { sessionActionFlags } from "./session-flags";
 import type { ScanVerdict } from "./types";
 
 export type GuardedToolRequest = {
@@ -71,6 +72,7 @@ export async function guardToolCall(request: GuardedToolRequest): Promise<Guarde
       allowLlm: request.allowLlm,
     });
     const sessionKey = request.sessionKey ?? request.clientKey ?? "sdk";
+    const sessionFlags = await sessionActionFlags(sessionKey);
     const binding: ApprovalBinding = {
       sessionKey,
       tool: request.tool,
@@ -86,7 +88,8 @@ export async function guardToolCall(request: GuardedToolRequest): Promise<Guarde
       content: request.content,
       approvalBinding: binding,
       issuePending: !request.pendingId,
-      retrievedFlagged: request.priorOutputFlagged === true,
+      retrievedFlagged: request.priorOutputFlagged === true || sessionFlags.retrievedFlagged,
+      documentInSession: sessionFlags.documentInSession,
     });
     if (action.pendingId) {
       await persistIssuedApproval(action.pendingId);

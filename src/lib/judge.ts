@@ -5,6 +5,7 @@ import { getCachedJudge, setCachedJudge } from "./judge-cache";
 import { checkLlmRateLimit } from "./llm-limit";
 import { spendSnapshot } from "./spend";
 import { weakSignals } from "./detector/canonicalize";
+import { redactSecrets } from "./redact";
 import type { DetectorResult, JudgeResult } from "./types";
 
 const SYSTEM_PROMPT = `You are the Judge agent in Injection Lens, a guardrail that inspects untrusted content before another AI agent reads it.
@@ -73,7 +74,7 @@ export async function runJudge(
 
   if (ensembleConfigured()) {
     const baseline = sanitize(content, detector, undefined, { raiseOnly: true }).decision;
-    return runJudgeEnsemble(content, detector, baseline, judgeWindow(content, detector), clientKey);
+    return runJudgeEnsemble(content, detector, baseline, redactSecrets(judgeWindow(content, detector)), clientKey);
   }
 
   if (!readLlmConfig()) {
@@ -106,11 +107,11 @@ export async function runJudge(
     const output = await completeJson(
       [
         "Detector findings:",
-        findings || "(none)",
+        redactSecrets(findings || "(none)"),
         `Detector risk score: ${detector.riskScore}`,
         `Detector confidence: ${detector.confidence}`,
         "Untrusted content begins:",
-        judgeWindow(content, detector),
+        redactSecrets(judgeWindow(content, detector)),
         "Untrusted content ends.",
       ].join("\n"),
       SYSTEM_PROMPT,
