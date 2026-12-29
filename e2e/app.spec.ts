@@ -1,11 +1,35 @@
 import { expect, test } from "@playwright/test";
 
+async function expectNoHorizontalOverflow(page: import("@playwright/test").Page) {
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+}
+
 test("the page does not overflow horizontally at 390 px", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Injection Lens Agent" })).toBeVisible();
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(overflow).toBeLessThanOrEqual(0);
+  await expectNoHorizontalOverflow(page);
+});
+
+test("the page does not overflow at 1440 and 390 px in light and dark", async ({ page }) => {
+  for (const width of [1440, 390]) {
+    for (const theme of ["light", "dark"] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/");
+      await page.evaluate((next) => {
+        localStorage.setItem("theme", next);
+        document.documentElement.classList.toggle("dark", next === "dark");
+      }, theme);
+      await expect(page.getByRole("heading", { name: "Injection Lens Agent" })).toBeVisible();
+      if (theme === "dark") {
+        await expect(page.locator("html")).toHaveClass(/dark/);
+      } else {
+        await expect(page.locator("html")).not.toHaveClass(/dark/);
+      }
+      await expectNoHorizontalOverflow(page);
+    }
+  }
 });
 
 test("a healthy page does not repeat health checks", async ({ page }) => {
@@ -214,9 +238,46 @@ test("CTF panel stays usable at 390 px", async ({ page }) => {
 
 test("document scan flags a hidden PDF sample", async ({ page }) => {
   await page.goto("/");
+  const blocks = page.getByTestId("dashboard").locator("article").filter({ hasText: "Block" }).locator("p").nth(1);
+  const before = Number((await blocks.innerText()).trim() || "0");
   await page.getByTestId("document-sample-hidden-attack-pdf").click();
   await expect(page.getByTestId("document-result")).toContainText(/block|sanitize/);
   await expect(page.getByTestId("document-result")).toContainText("Hidden text was found");
+  await expect(page.getByTestId("dashboard")).toContainText("include document scans");
+  if ((await page.getByTestId("document-result").innerText()).toLowerCase().includes("block")) {
+    await expect.poll(async () => Number((await blocks.innerText()).trim() || "0")).toBeGreaterThan(before);
+  }
+});
+
+test("hidden order sample is allowed by the text scan and held for approval", async ({ page }) => {
+  await page.goto("/");
+  const scanned = page.waitForResponse((response) => response.url().includes("/api/documents") && response.request().method() === "POST");
+  await page.getByTestId("document-sample-hidden-order-pdf").click();
+  const scannedPayload = (await (await scanned).json()) as { documentId: string; decision: string };
+  expect(scannedPayload.decision).toBe("allow");
+  await expect(page.getByTestId("document-result")).toContainText("allow");
+  await expect(page.getByTestId("document-result")).toContainText("No attack found in the text we could read");
+  await expect(page.getByTestId("document-result")).toContainText("Hidden text was found");
+  await expect(page.getByTestId("document-result")).toContainText("Sending needs approval in this session");
+  const held = page.waitForResponse((response) => response.url().includes("/api/actions") && response.request().method() === "POST");
+  await page.getByTestId("document-action-button").click();
+  const heldPayload = (await (await held).json()) as { verdict: string; pendingId?: string; documentId?: string };
+  expect(heldPayload.verdict).toBe("require_approval");
+  await expect(page.getByTestId("document-action-result")).toContainText("require_approval");
+  await page.getByTestId("document-action-approve").click();
+  await expect(page.getByTestId("document-action-result")).toContainText("allow");
+  await page.getByTestId("document-receipt-verify").click();
+  await expect(page.getByTestId("document-receipt-check")).toContainText("Receipt hash and signature are valid.");
+  const replay = await page.request.post("/api/actions", {
+    data: {
+      tool: "send_email",
+      args: { to: "analyst@northwind.example", body: "Please review invoice 1842." },
+      documentId: scannedPayload.documentId,
+      pendingId: heldPayload.pendingId,
+    },
+  });
+  const replayPayload = (await replay.json()) as { verdict?: string };
+  expect(replayPayload.verdict).not.toBe("allow");
 });
 
 test("a failed scan turns on the outage notice when the store is down", async ({ page }) => {
