@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Injection Lens runtime capability policy",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "defaultDeny", "tools"],
+  "properties": {
+    "version": { "type": "string", "minLength": 1 },
+    "defaultDeny": { "const": true },
+    "tools": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "irreversible", "allowedArgs"],
+        "properties": {
+          "name": { "enum": ["summarize", "http_get", "http_post", "send_email"] },
+          "irreversible": { "type": "boolean" },
+          "requiresApproval": { "type": "boolean" },
+          "allowedArgs": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "maxLength": {
+            "type": "object",
+            "additionalProperties": { "type": "integer", "minimum": 1 }
+          }
+        }
+      }
+    }
+  }
+}

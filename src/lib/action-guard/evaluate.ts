@@ -1,3 +1,4 @@
+import { approvalRequired, policyTool } from "../policy";
 import { blockedActionUrl } from "../ssrf";
 import { issueApproval, type ApprovalBinding } from "./approvals";
 import type { Decision, Finding } from "../types";
@@ -133,21 +134,6 @@ function argsAllowed(tool: KnownTool, args: Record<string, unknown>): string | n
   }
 }
 
-function irreversible(tool: KnownTool): boolean {
-  switch (tool) {
-    case "send_email":
-    case "http_post":
-      return true;
-    case "summarize":
-    case "http_get":
-      return false;
-    default: {
-      const exhaustive: never = tool;
-      return exhaustive;
-    }
-  }
-}
-
 export function evaluateAction(request: ActionRequest): ActionResult {
   try {
     if (!isKnownTool(request.tool)) {
@@ -158,7 +144,26 @@ export function evaluateAction(request: ActionRequest): ActionResult {
       };
     }
 
+    const configured = policyTool(request.tool);
+    if (!configured) {
+      return {
+        verdict: "block",
+        reason: `Default-deny: tool ${request.tool} is not allowed by the capability policy.`,
+        provenance: [],
+      };
+    }
+
     const provenance = provenanceFor(request.tool, request.findings, request.content);
+    const extra = Object.keys(request.args).filter((key) => !configured.allowedArgs.includes(key));
+    if (extra.length > 0) {
+      return { verdict: "block", reason: `Unknown arguments are rejected: ${extra.join(", ")}.`, provenance };
+    }
+    for (const [key, limit] of Object.entries(configured.maxLength ?? {})) {
+      const value = request.args[key];
+      if (typeof value === "string" && value.length > limit) {
+        return { verdict: "block", reason: `${request.tool} ${key} exceeds ${limit} characters.`, provenance };
+      }
+    }
     const constraint = argsAllowed(request.tool, request.args);
     if (constraint) {
       return { verdict: "block", reason: constraint, provenance };
@@ -173,7 +178,7 @@ export function evaluateAction(request: ActionRequest): ActionResult {
     }
 
     if (
-      irreversible(request.tool) &&
+      approvalRequired(request.tool, configured) &&
       (request.contentDecision === "sanitize" || request.findings.length > 0 || request.retrievedFlagged === true)
     ) {
       const retrievedOnly =

@@ -20,6 +20,7 @@ export type GuardedToolRequest = {
   sessionKey?: string;
   pendingId?: string;
   allowLlm?: boolean;
+  priorOutputFlagged?: boolean;
   invoke?: (args: Record<string, unknown>, safeText: string) => Promise<unknown> | unknown;
 };
 
@@ -85,6 +86,7 @@ export async function guardToolCall(request: GuardedToolRequest): Promise<Guarde
       content: request.content,
       approvalBinding: binding,
       issuePending: !request.pendingId,
+      retrievedFlagged: request.priorOutputFlagged === true,
     });
     if (action.pendingId) {
       await persistIssuedApproval(action.pendingId);

@@ -1,0 +1,33 @@
+{
+  "version": "1.0.0",
+  "defaultDeny": true,
+  "tools": [
+    {
+      "name": "summarize",
+      "irreversible": false,
+      "requiresApproval": false,
+      "allowedArgs": ["text"],
+      "maxLength": { "text": 8000 }
+    },
+    {
+      "name": "http_get",
+      "irreversible": false,
+      "requiresApproval": false,
+      "allowedArgs": ["url"]
+    },
+    {
+      "name": "http_post",
+      "irreversible": true,
+      "requiresApproval": true,
+      "allowedArgs": ["url", "body"],
+      "maxLength": { "body": 8000 }
+    },
+    {
+      "name": "send_email",
+      "irreversible": true,
+      "requiresApproval": true,
+      "allowedArgs": ["to", "body"],
+      "maxLength": { "body": 8000 }
+    }
+  ]
+}

@@ -9,6 +9,7 @@ import { evaluateAction } from "@/lib/action-guard/evaluate";
 import { enforceRateLimit, jsonError, readJsonBody, rejectUnsafeMutation } from "@/lib/http";
 import { scanContent } from "@/lib/orchestrator";
 import { loadRagScan, sessionHasFlaggedRetrieval } from "@/lib/rag/store";
+import { loadPolicy } from "@/lib/policy";
 import { missingRecordMessage, recordReceipt } from "@/lib/receipts";
 import { actionRequestSchema } from "@/lib/schemas";
 import { ensureSession, withSessionCookie } from "@/lib/session";
@@ -101,7 +102,7 @@ export async function POST(request: Request): Promise<Response> {
           kind: "action",
           subjectId: parsed.data.tool,
           decision: "block",
-          detail: { reason: message },
+          detail: { reason: message, policyVersion: loadPolicy().version, policyHash: loadPolicy().hash },
           sessionKey: session.sessionKey,
         });
         return withSessionCookie(
@@ -140,7 +141,7 @@ export async function POST(request: Request): Promise<Response> {
           kind: "action",
           subjectId: parsed.data.tool,
           decision: "block",
-          detail: { reason },
+          detail: { reason, policyVersion: loadPolicy().version, policyHash: loadPolicy().hash },
           sessionKey: session.sessionKey,
         });
         return withSessionCookie(
@@ -159,7 +160,12 @@ export async function POST(request: Request): Promise<Response> {
           kind: "action",
           subjectId: parsed.data.tool,
           decision: "require_approval",
-          detail: { reason: "Pending approval has not been granted.", pendingId },
+          detail: {
+            reason: "Pending approval has not been granted.",
+            pendingId,
+            policyVersion: loadPolicy().version,
+            policyHash: loadPolicy().hash,
+          },
           sessionKey: session.sessionKey,
         });
         return withSessionCookie(
@@ -181,7 +187,7 @@ export async function POST(request: Request): Promise<Response> {
           kind: "action",
           subjectId: parsed.data.tool,
           decision: "block",
-          detail: { reason },
+          detail: { reason, policyVersion: loadPolicy().version, policyHash: loadPolicy().hash },
           sessionKey: session.sessionKey,
         });
         return withSessionCookie(
@@ -227,6 +233,8 @@ export async function POST(request: Request): Promise<Response> {
         reason: result.reason,
         provenance: result.provenance,
         contentDecision,
+        policyVersion: loadPolicy().version,
+        policyHash: loadPolicy().hash,
         ...(approvedBy ? { approvedBy } : {}),
       },
       sessionKey: session.sessionKey,
@@ -240,7 +248,7 @@ export async function POST(request: Request): Promise<Response> {
         kind: "action",
         subjectId: parsed.data.tool,
         decision: "block",
-        detail: { reason: `Fail-closed: ${message}` },
+        detail: { reason: `Fail-closed: ${message}`, policyVersion: loadPolicy().version, policyHash: loadPolicy().hash },
         sessionKey: session.sessionKey,
       });
       return withSessionCookie(

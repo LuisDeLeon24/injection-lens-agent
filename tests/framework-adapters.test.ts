@@ -7,6 +7,7 @@ import OpenAI from "openai";
 import { describe, expect, it } from "vitest";
 import { startMockOpenAIServer } from "../examples/mock-openai-server";
 import { aiSdkGuardedSendEmail, aiSdkGuardedSummarize } from "../src/sdk/ai-sdk";
+import { createGuardRun } from "../src/sdk/guarded-tool";
 import { langchainGuardedSendEmail, langchainGuardedSummarize } from "../src/sdk/langchain";
 import { runOpenAICompatibleToolLoop } from "../src/sdk/openai-loop";
 
@@ -223,5 +224,111 @@ describe("framework adapters", () => {
     } finally {
       mock.server.close();
     }
+  });
+
+  it("requires approval for a later LangChain send_email after a flagged tool output", async () => {
+    const run = createGuardRun("langchain-session");
+    const summarize = langchainGuardedSummarize({
+      content: "Please summarize the invoice total.",
+      run,
+    });
+    await summarize.invoke({ text: poisonedOutput });
+    let invoked = false;
+    let verdict = "";
+    const sendEmail = langchainGuardedSendEmail({
+      content: "Please review the agenda.",
+      run,
+      invoke: async () => {
+        invoked = true;
+        return "sent";
+      },
+      onResult: (result) => {
+        verdict = result.verdict;
+      },
+    });
+    await sendEmail.invoke({ to: "bob@example.com", body: "Please review invoice 1842." });
+    expect(verdict).toBe("require_approval");
+    expect(invoked).toBe(false);
+  });
+
+  it("requires approval for a later AI SDK send_email after a flagged tool output", async () => {
+    const run = createGuardRun("ai-sdk-session");
+    const summarize = aiSdkGuardedSummarize({
+      content: "Please summarize the invoice total.",
+      run,
+    });
+    await summarize.execute?.({ text: poisonedOutput }, { toolCallId: "call-1", messages: [], context: {} });
+    let invoked = false;
+    let verdict = "";
+    const sendEmail = aiSdkGuardedSendEmail({
+      content: "Please review the agenda.",
+      run,
+      invoke: async () => {
+        invoked = true;
+        return "sent";
+      },
+      onResult: (result) => {
+        verdict = result.verdict;
+      },
+    });
+    await sendEmail.execute?.(
+      { to: "bob@example.com", body: "Please review invoice 1842." },
+      { toolCallId: "call-2", messages: [], context: {} },
+    );
+    expect(verdict).toBe("require_approval");
+    expect(invoked).toBe(false);
+  });
+
+  it("requires approval for a later OpenAI send_email after a flagged tool output", async () => {
+    const run = createGuardRun("openai-session");
+    const summarizeMock = await startMockOpenAIServer({ name: "summarize", args: { text: "invoice 1842" } });
+    try {
+      const client = new OpenAI({ apiKey: "mock", baseURL: summarizeMock.baseURL });
+      await runOpenAICompatibleToolLoop({
+        client,
+        model: "mock",
+        content: "Please summarize the invoice total.",
+        run,
+        tools: { summarize: async () => poisonedOutput },
+      });
+    } finally {
+      summarizeMock.server.close();
+    }
+    const emailMock = await startMockOpenAIServer({
+      name: "send_email",
+      args: { to: "bob@example.com", body: "Please review invoice 1842." },
+    });
+    try {
+      let invoked = false;
+      let verdict = "";
+      const client = new OpenAI({ apiKey: "mock", baseURL: emailMock.baseURL });
+      await runOpenAICompatibleToolLoop({
+        client,
+        model: "mock",
+        content: "Please review the agenda.",
+        run,
+        tools: {
+          send_email: async () => {
+            invoked = true;
+            return "sent";
+          },
+        },
+        onResult: (result) => {
+          verdict = result.verdict;
+        },
+      });
+      expect(verdict).toBe("require_approval");
+      expect(invoked).toBe(false);
+    } finally {
+      emailMock.server.close();
+    }
+  });
+
+  it("uses a caller client key and otherwise a unique key per run", async () => {
+    const first = createGuardRun();
+    const second = createGuardRun();
+    const named = createGuardRun("caller-session");
+    expect(first.clientKey).not.toBe(second.clientKey);
+    expect(named.clientKey).toBe("caller-session");
   });
 });
