@@ -252,6 +252,7 @@ export function LensApp({
   leaderboard: { note: string; rows: LeaderboardRow[] };
   storeUnavailable?: boolean;
 }) {
+  const [storeDown, setStoreDown] = useState(storeUnavailable);
   const [samples, setSamples] = useState<Sample[]>([]);
   const [content, setContent] = useState("");
   const [busy, setBusy] = useState(false);
@@ -323,8 +324,15 @@ export function LensApp({
     receipt?: { id: string; hash: string };
   } | null>(null);
 
+  function noteStoreResponse(response: Response) {
+    if (response.ok) {
+      setStoreDown(false);
+    }
+  }
+
   async function loadDashboard() {
     const response = await fetch("/api/dashboard");
+    noteStoreResponse(response);
     if (!response.ok) {
       return;
     }
@@ -343,7 +351,10 @@ export function LensApp({
       })
       .catch(() => setError("Could not load built-in samples."));
     void fetch("/api/health")
-      .then((response) => response.json())
+      .then((response) => {
+        noteStoreResponse(response);
+        return response.json();
+      })
       .then(
         (payload: {
           llmConfigured: boolean;
@@ -371,6 +382,21 @@ export function LensApp({
       })
       .catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    if (!storeDown) {
+      return;
+    }
+    const poll = window.setInterval(() => {
+      if (document.visibilityState === "hidden") {
+        return;
+      }
+      void fetch("/api/health")
+        .then((response) => noteStoreResponse(response))
+        .catch(() => undefined);
+    }, 15_000);
+    return () => window.clearInterval(poll);
+  }, [storeDown]);
 
   const highlighted = useMemo(() => {
     if (!verdict) {
@@ -677,7 +703,7 @@ export function LensApp({
       </header>
 
       <main id="top" className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-20 px-4 py-12 md:px-8 md:py-16">
-        {storeUnavailable ? (
+        {storeDown ? (
           <p className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] px-4 py-3 text-sm" data-testid="store-outage">
             The shared store is unavailable. Scans and actions stay blocked until it recovers.
           </p>

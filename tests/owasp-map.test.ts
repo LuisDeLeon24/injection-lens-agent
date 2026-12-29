@@ -40,5 +40,8 @@ describe("OWASP LLM mapping", () => {
     expect(readme).toContain("migrations/009_rag_scans.sql");
     expect(readme).toContain("scripts/migrate.mjs");
     expect(readme).toMatch(/DATABASE_URL/);
+    expect(readme).toContain("DATABASE_URL_UNPOOLED");
+    const pkg = JSON.parse(readFileSync("package.json", "utf8")) as { engines?: { node?: string } };
+    expect(pkg.engines?.node).toMatch(/22/);
   });
 });

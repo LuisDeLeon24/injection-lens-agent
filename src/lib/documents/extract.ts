@@ -95,8 +95,32 @@ function resolveValue(raw: string, objects: Map<number, string>): string | null 
   return body ? body.trim() : null;
 }
 
+function decodePdfName(name: string): string | null {
+  if (/#(?![0-9A-Fa-f]{2})/.test(name)) {
+    return null;
+  }
+  return name.replace(/#([0-9A-Fa-f]{2})/g, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)));
+}
+
+function normalizePdfNames(dict: string): string | null {
+  let failed = false;
+  const normalized = dict.replace(/\/[^\s\[\]()<>\/{}%]*/g, (name) => {
+    const decoded = decodePdfName(name);
+    if (decoded === null) {
+      failed = true;
+      return name;
+    }
+    return decoded;
+  });
+  return failed ? null : normalized;
+}
+
 function filterNames(dict: string, objects: Map<number, string>): string[] | null {
-  const match = dict.match(/\/Filter\s*(\[[^\]]*\]|\/[A-Za-z0-9]+|\d+\s+\d+\s+R)/);
+  const normalized = normalizePdfNames(dict);
+  if (normalized === null) {
+    return null;
+  }
+  const match = normalized.match(/\/Filter\s*(\[[^\]]*\]|\/[A-Za-z0-9]+|\d+\s+\d+\s+R)/);
   if (!match) {
     return [];
   }
@@ -104,12 +128,20 @@ function filterNames(dict: string, objects: Map<number, string>): string[] | nul
   if (resolved === null) {
     return null;
   }
-  const names = [...resolved.matchAll(/\/([A-Za-z0-9]+)/g)].map((item) => item[1] ?? "");
+  const decoded = normalizePdfNames(resolved);
+  if (decoded === null) {
+    return null;
+  }
+  const names = [...decoded.matchAll(/\/([A-Za-z0-9]+)/g)].map((item) => item[1] ?? "");
   return names.length > 0 ? names : null;
 }
 
 function streamLength(dict: string, objects: Map<number, string>): number | null {
-  const match = dict.match(/\/Length\s+(\d+\s+\d+\s+R|\d+)/);
+  const normalized = normalizePdfNames(dict);
+  if (normalized === null) {
+    return null;
+  }
+  const match = normalized.match(/\/Length\s+(\d+\s+\d+\s+R|\d+)/);
   if (!match) {
     return null;
   }

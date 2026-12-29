@@ -271,6 +271,22 @@ describe("document scan", () => {
     expect(((await swapped.json()) as { verdict: string }).verdict).toBe("require_approval");
   });
 
+  it("does not skip the filter check when a PDF name is hex-escaped", async () => {
+    const visible = "BT /F1 12 Tf 72 720 Td (Invoice 1842 is ready.) Tj ET\n";
+    const compressed = deflateSync(Buffer.from(`${visible}% ${"A".repeat(1_500_000)}\n`, "latin1"));
+    const pdf = buildPdf([
+      "<< /Type /Catalog /Pages 2 0 R >>",
+      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+      `<< /Length ${compressed.length} /F#69lter /FlateDecode >>\nstream\n${compressed.toString("latin1")}\nendstream`,
+      "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]);
+    expect(pdf.length).toBeLessThan(20_000);
+    const extracted = await extractDocument(pdf);
+    expect(extracted.analyzed).toBe(false);
+    expect(extracted.reason).toMatch(/not analyzed/);
+  });
+
   it("rejects an array-form Flate stream that expands past the limit", async () => {
     const visible = "BT /F1 12 Tf 72 720 Td (Invoice 1842 is ready.) Tj ET\n";
     const pdf = flateContentPdf("[/FlateDecode]", `${visible}% ${"A".repeat(1_500_000)}\n`);

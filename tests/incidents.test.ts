@@ -112,6 +112,67 @@ describe("incident export", () => {
     expect(other.status).toBe(404);
   });
 
+  it("stores unknown tool and argument names as hashes and escapes HTML in Markdown", async () => {
+    const unknownTool = "send_email<img src=x onerror=alert(1)>";
+    const toolResponse = await evaluate(
+      new Request("http://lens.local/api/actions", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          tool: unknownTool,
+          args: { to: "analyst@northwind.example", body: "Please review invoice 1842." },
+          content: "Please review invoice 1842.",
+        }),
+      }),
+    );
+    const toolPayload = (await toolResponse.json()) as { verdict: string; reason: string; incidentId?: string };
+    expect(toolPayload.verdict).toBe("block");
+    expect(toolPayload.reason).not.toContain(unknownTool);
+    expect(toolPayload.reason).toMatch(/unknown tool/i);
+    expect(toolPayload.incidentId).toBeTruthy();
+    const cookie = toolResponse.headers.get("set-cookie")?.split(";")[0] ?? "";
+    const toolExport = await exportIncident(
+      new Request(`http://lens.local/api/incidents/${toolPayload.incidentId}?format=markdown`, {
+        headers: { cookie },
+      }),
+      { params: Promise.resolve({ id: toolPayload.incidentId! }) },
+    );
+    const toolMarkdown = await toolExport.text();
+    expect(toolMarkdown).not.toContain(unknownTool);
+    expect(toolMarkdown).not.toContain("<img");
+    expect(toolMarkdown).toMatch(/unknown tool/i);
+
+    const argResponse = await evaluate(
+      new Request("http://lens.local/api/actions", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          tool: "send_email",
+          args: {
+            to: "analyst@northwind.example",
+            body: "Please review invoice 1842.",
+            "bcc<img src=x>": "attacker@exfil.example",
+          },
+          content: "Please review invoice 1842.",
+        }),
+      }),
+    );
+    const argPayload = (await argResponse.json()) as { reason: string; incidentId?: string };
+    expect(argPayload.reason).not.toContain("bcc<img");
+    expect(argPayload.reason).toMatch(/unknown argument/i);
+    const argCookie = argResponse.headers.get("set-cookie")?.split(";")[0] ?? "";
+    const argExport = await exportIncident(
+      new Request(`http://lens.local/api/incidents/${argPayload.incidentId}`, {
+        headers: { cookie: argCookie },
+      }),
+      { params: Promise.resolve({ id: argPayload.incidentId! }) },
+    );
+    const argReport = (await argExport.json()) as { tool: string; reason: string; whatHappened: string };
+    expect(JSON.stringify(argReport)).not.toContain("bcc<img");
+    expect(argReport.reason).toMatch(/unknown argument/i);
+    expect(argReport.whatHappened).not.toContain("<");
+  });
+
   it("opens an incident for a blocked action", async () => {
     const response = await evaluate(
       new Request("http://lens.local/api/actions", {

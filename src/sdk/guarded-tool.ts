@@ -21,6 +21,15 @@ export type GuardRunState = {
 
 const IRREVERSIBLE_TOOLS = new Set(["send_email", "http_post"]);
 const GUARD_OUTPUT_WAIT_MS = 2_000;
+const GUARD_OUTPUT_WAIT_MAX_MS = 10_000;
+
+export function guardOutputWaitMs(): number {
+  const raw = Number(process.env.GUARD_OUTPUT_WAIT_MS ?? GUARD_OUTPUT_WAIT_MS);
+  if (!Number.isFinite(raw) || raw <= 0) {
+    return GUARD_OUTPUT_WAIT_MS;
+  }
+  return Math.min(GUARD_OUTPUT_WAIT_MAX_MS, Math.floor(raw));
+}
 const activeRun = new AsyncLocalStorage<GuardRunState>();
 
 export function createGuardRun(clientKey?: string): GuardRunState {
@@ -55,7 +64,7 @@ async function waitForPendingOutputs(run: GuardRunState): Promise<void> {
   await new Promise<void>((resolve) => {
     setTimeout(resolve, 0);
   });
-  const deadline = Date.now() + GUARD_OUTPUT_WAIT_MS;
+  const deadline = Date.now() + guardOutputWaitMs();
   while (run.pendingOutputs > 0) {
     const remaining = deadline - Date.now();
     if (remaining <= 0) {

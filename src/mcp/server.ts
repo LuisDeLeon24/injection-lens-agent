@@ -116,7 +116,8 @@ async function callTool(name: string, args: Record<string, unknown>): Promise<Re
     }
     return textResult({ error: `Unknown tool ${name}` }, true);
   } catch (error) {
-    console.error("mcp tool failed", error);
+    const code = typeof error === "object" && error !== null && "code" in error && typeof error.code === "string" ? error.code : "unknown";
+    console.error("mcp tool failed", code);
     return textResult({ decision: "block", error: "The request failed closed." }, true);
   }
 }
