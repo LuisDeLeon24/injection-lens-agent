@@ -32,10 +32,11 @@ export async function runOpenAICompatibleToolLoop(input: {
   }
   messages.push(assistant);
   let invoked = false;
-  for (const call of calls) {
-    if (call.type !== "function") {
-      continue;
-    }
+  const functionCalls = calls.filter((call) => call.type === "function");
+  const reversible = functionCalls.filter((call) => call.function.name !== "send_email" && call.function.name !== "http_post");
+  const irreversible = functionCalls.filter((call) => call.function.name === "send_email" || call.function.name === "http_post");
+  const results = new Map<string, GuardedFrameworkResult>();
+  for (const call of [...reversible, ...irreversible]) {
     const handler = input.tools[call.function.name];
     let args: Record<string, unknown> = {};
     try {
@@ -60,12 +61,16 @@ export async function runOpenAICompatibleToolLoop(input: {
         return handler(safeArgs);
       },
     });
+    results.set(call.id, result);
     input.onResult?.(result);
     invoked = invoked || result.invoked;
+  }
+  for (const call of functionCalls) {
+    const result = results.get(call.id);
     messages.push({
       role: "tool",
       tool_call_id: call.id,
-      content: result.output,
+      content: result?.output ?? "BLOCKED: tool result was missing.",
     });
   }
   const second = await input.client.chat.completions.create({

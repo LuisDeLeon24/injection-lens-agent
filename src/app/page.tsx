@@ -1,13 +1,24 @@
 import { LensApp } from "@/components/LensApp";
+import { probeStore } from "@/lib/persist";
 import measuredClassifier from "../../docs/measured/classifier-eval.json";
 import measuredCorpus from "../../docs/measured/public-corpus-eval.json";
 import measuredLeaderboard from "../../docs/measured/leaderboard.json";
 import measuredRedteam from "../../docs/measured/redteam-deterministic.json";
 
-export default function Home() {
+export const dynamic = "force-dynamic";
+
+export default async function Home() {
+  let storeUnavailable = false;
+  try {
+    storeUnavailable = (await probeStore()) === "unavailable";
+  } catch (error) {
+    console.error("page store probe failed", error);
+    storeUnavailable = true;
+  }
   const test = measuredCorpus.rulesOnly.test;
   return (
     <LensApp
+      storeUnavailable={storeUnavailable}
       measured={{
         generatedAt: measuredRedteam.generatedAt,
         variantCount: measuredRedteam.variantCount,

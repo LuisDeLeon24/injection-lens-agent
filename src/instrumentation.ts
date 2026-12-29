@@ -5,6 +5,10 @@ export async function register(): Promise<void> {
   if ((process.env.DATABASE_URL?.trim() ?? "") === "") {
     return;
   }
-  const { sql } = await import("./lib/db");
-  await sql("select 1 as ok");
+  try {
+    const { sql } = await import("./lib/db");
+    await sql("select 1 as ok");
+  } catch (error) {
+    console.error("store probe failed", error);
+  }
 }
