@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://injection-lens.local/spec/v1/policy.schema.json",
+  "title": "Injection Lens capability policy",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "defaultDeny", "tools"],
+  "properties": {
+    "version": { "const": "1.0.0" },
+    "defaultDeny": { "const": true },
+    "tools": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "irreversible"],
+        "properties": {
+          "name": { "enum": ["summarize", "http_get", "http_post", "send_email"] },
+          "irreversible": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}

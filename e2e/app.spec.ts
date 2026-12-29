@@ -22,7 +22,7 @@ test("scan UI shows a blocked verdict and pipeline trace", async ({ page }) => {
   await page.getByTestId("receipt-verify").click();
   await expect(page.getByTestId("receipt-check")).toContainText(/valid|intact/i);
   await expect(page.getByTestId("dashboard")).toBeVisible();
-  await expect(page.getByTestId("dashboard-decisions")).toContainText(/Block [1-9]/);
+  await expect(page.getByTestId("dashboard-decisions")).toContainText(/[1-9][\s\S]*Block/);
   await expect(page.getByTestId("dashboard-session")).toBeVisible();
 });
 
@@ -42,7 +42,11 @@ test("red team reports measured slips before and after hardening", async ({ page
   await expect(page.getByTestId("corpus-fpr")).toHaveText("0.0%");
   await expect(page.getByTestId("corpus-classifier-recall")).toHaveText("63.3%");
   await expect(page.getByTestId("corpus-classifier-fpr")).toHaveText("3.6%");
-  await expect(page.getByText(/scored three times during development/i)).toBeVisible();
+  await expect(page.getByTestId("leaderboard")).toContainText("Injection Lens shipped rules+classifier");
+  await expect(page.getByTestId("leaderboard")).toContainText("reshabhs/SPML_Chatbot_Prompt_Injection");
+  await expect(page.getByTestId("leaderboard")).toContainText("Trained on that corpus");
+  await expect(page.getByTestId("corpus-results")).toBeVisible();
+  await expect(page.locator("#corpus").getByText(/scored three times during development/i)).toBeVisible();
   await expect(page.getByTestId("redteam-before")).toHaveText("18");
   await page.getByTestId("redteam-button").click();
   await expect(page.getByTestId("redteam-results")).toBeVisible();

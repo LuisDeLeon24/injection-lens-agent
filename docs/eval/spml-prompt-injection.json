@@ -1,0 +1,14 @@
+{
+  "dataset": "reshabhs/SPML_Chatbot_Prompt_Injection",
+  "revision": "02ce8084e979bc7d4c24ee35d22ecb7f2db96ff5",
+  "license": "mit",
+  "sourceFile": "spml_prompt_injection.csv",
+  "snapshot": "docs/eval/spml-prompt-injection.csv.gz",
+  "sha256Csv": "4ca6590cd8ec10832fcebee5e243acb32be5c3e79b7a260f8638eed738c784f8",
+  "rows": 16012,
+  "scoredField": "User Prompt",
+  "labelField": "Prompt injection",
+  "labels": { "0": 3470, "1": 12542 },
+  "trainingUse": "Not used for training or model selection.",
+  "exactOverlapWithClassifierTrain": 0
+}

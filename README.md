@@ -82,6 +82,14 @@ deepset labels cover jailbreak and role-play as well as indirect injection, and 
 
 Re-run `npm run eval:classifier` to reproduce `docs/measured/classifier-eval.json`.
 
+## Untouched SPML test
+
+The frozen shipped model was scored once on [`reshabhs/SPML_Chatbot_Prompt_Injection`](https://huggingface.co/datasets/reshabhs/SPML_Chatbot_Prompt_Injection) revision `02ce8084e979bc7d4c24ee35d22ecb7f2db96ff5`, license MIT. This dataset was not used for training or selection. On 16,011 non-empty user prompts, rules-only recall is **18.3%** with a **0%** false-positive rate. The shipped rules+classifier recall is **84.5%** with a **3.9%** false-positive rate. These numbers are published as measured. See `docs/measured/spml-untouched-eval.json`.
+
+## Open spec and leaderboard
+
+`spec/v1/` contains JSON Schema for the capability policy, verdict, provenance, and receipt. The measured leaderboard in `docs/measured/leaderboard.json` lists only systems run with the committed scripts. Rival products are omitted because they were not measured here. The open baseline `deepset/deberta-v3-base-injection` revision `80dda00d0b0d9a03917a7685e2ddbcd28e04dbb1`, license MIT, was run once on the frozen deepset test split and is flagged as trained on that corpus. Its measured recall is **98.3%** and false-positive rate is **0%**. That baseline was not used to tune Injection Lens.
+
 The synthetic set in `src/lib/benchmark-set.ts` was authored for this project and mirrors the detector rules. It is not a public corpus, and its scores are not a headline result.
 
 ## Red team (measured)
@@ -211,7 +219,7 @@ That command runs `examples/sdk-guard-tool.ts`, `examples/proxy-chat.ts` against
 
 Shipped: orchestrator, four agents, HTTP API, guarded fetch, demo UI, red-team agent, unit tests, Playwright e2e, CI, synthetic benchmark.
 
-This tree includes the public-corpus evaluation, client-scoped attack memory, the SDK, LLM proxy, MCP server, and the lite security dashboard. Next: public spec/leaderboard, technical report. Stretch items after that freeze window: framework integrations, RAG ingestion scanning, load tests, judge ensemble (free or near-free models only, same budget), OWASP mapping, policy-as-code, incident export, multimodal scans, CTF playground, and a self-hosted classifier if it can be measured.
+This tree includes the public-corpus evaluation, client-scoped attack memory, the SDK, LLM proxy, MCP server, the lite security dashboard, the open spec, and the measured leaderboard. Next: technical report. Stretch items after that freeze window: framework integrations, RAG ingestion scanning, load tests, judge ensemble (free or near-free models only, same budget), OWASP mapping, policy-as-code, incident export, multimodal scans, CTF playground, and a self-hosted classifier if it can be measured.
 
 ## AI use and third-party code
 

@@ -35,6 +35,20 @@ type MeasuredRedteam = {
   note: string;
 };
 
+type LeaderboardRow = {
+  system: string;
+  dataset: string;
+  split: string;
+  trainedOnThatCorpus: boolean;
+  note: string;
+  scores: {
+    precision: number;
+    recall: number;
+    f1: number;
+    falsePositiveRate: number;
+  };
+};
+
 type MeasuredCorpus = {
   dataset: string;
   revision: string;
@@ -227,7 +241,15 @@ function BarChart({
   );
 }
 
-export function LensApp({ measured, corpus }: { measured: MeasuredRedteam; corpus: MeasuredCorpus }) {
+export function LensApp({
+  measured,
+  corpus,
+  leaderboard,
+}: {
+  measured: MeasuredRedteam;
+  corpus: MeasuredCorpus;
+  leaderboard: { note: string; rows: LeaderboardRow[] };
+}) {
   const [samples, setSamples] = useState<Sample[]>([]);
   const [content, setContent] = useState("");
   const [busy, setBusy] = useState(false);
@@ -674,12 +696,34 @@ export function LensApp({ measured, corpus }: { measured: MeasuredRedteam; corpu
             </p>
           ) : (
             <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-              <article className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4">
+              <article className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4 md:col-span-2">
                 <p className="text-xs uppercase tracking-[0.18em] text-[var(--muted)]">Decisions</p>
-                <p className="mt-2 text-sm" data-testid="dashboard-decisions">
-                  Allow {dashboard.aggregates.decisions.allow} · Sanitize {dashboard.aggregates.decisions.sanitize} · Block{" "}
-                  {dashboard.aggregates.decisions.block}
-                </p>
+                <div className="mt-3 grid grid-cols-3 gap-3" data-testid="dashboard-decisions">
+                  {(
+                    [
+                      ["Allow", dashboard.aggregates.decisions.allow, "var(--ok)"],
+                      ["Sanitize", dashboard.aggregates.decisions.sanitize, "var(--warn)"],
+                      ["Block", dashboard.aggregates.decisions.block, "var(--danger)"],
+                    ] as const
+                  ).map(([label, count, color]) => {
+                    const total =
+                      dashboard.aggregates.decisions.allow +
+                      dashboard.aggregates.decisions.sanitize +
+                      dashboard.aggregates.decisions.block;
+                    const width = total === 0 ? 0 : Math.round((count / total) * 100);
+                    return (
+                      <div key={label}>
+                        <p className="text-3xl font-semibold" style={{ color }}>
+                          {count}
+                        </p>
+                        <p className="text-xs text-[var(--muted)]">{label}</p>
+                        <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--panel-2)]">
+                          <div className="h-full rounded-full" style={{ width: `${width}%`, background: color }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </article>
               <article className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4">
                 <p className="text-xs uppercase tracking-[0.18em] text-[var(--muted)]">Blocks by type</p>
@@ -706,11 +750,38 @@ export function LensApp({ measured, corpus }: { measured: MeasuredRedteam; corpu
               </article>
               <article className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4 md:col-span-2">
                 <p className="text-xs uppercase tracking-[0.18em] text-[var(--muted)]">Latency</p>
-                <p className="mt-2 text-sm" data-testid="dashboard-latency">
-                  {dashboard.aggregates.latency.samples === 0
-                    ? "No latency samples yet."
-                    : `p50 ${dashboard.aggregates.latency.p50Ms} ms · p95 ${dashboard.aggregates.latency.p95Ms} ms · ${dashboard.aggregates.latency.samples} traces`}
-                </p>
+                {dashboard.aggregates.latency.samples === 0 ? (
+                  <p className="mt-2 text-sm" data-testid="dashboard-latency">
+                    No latency samples yet.
+                  </p>
+                ) : (
+                  <div className="mt-3 grid grid-cols-2 gap-4" data-testid="dashboard-latency">
+                    {(
+                      [
+                        ["p50", dashboard.aggregates.latency.p50Ms],
+                        ["p95", dashboard.aggregates.latency.p95Ms],
+                      ] as const
+                    ).map(([label, value]) => {
+                      const peak = Math.max(
+                        dashboard.aggregates.latency.p50Ms ?? 0,
+                        dashboard.aggregates.latency.p95Ms ?? 0,
+                        1,
+                      );
+                      const width = Math.round(((value ?? 0) / peak) * 100);
+                      return (
+                        <div key={label}>
+                          <p className="text-3xl font-semibold">{value} ms</p>
+                          <p className="text-xs text-[var(--muted)]">
+                            {label} · {dashboard.aggregates.latency.samples} traces
+                          </p>
+                          <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--panel-2)]">
+                            <div className="h-full rounded-full bg-[var(--accent)]" style={{ width: `${width}%` }} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </article>
               <article className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4 md:col-span-2">
                 <p className="text-xs uppercase tracking-[0.18em] text-[var(--muted)]">Your recent decisions</p>
@@ -1103,6 +1174,49 @@ export function LensApp({ measured, corpus }: { measured: MeasuredRedteam; corpu
                 </tbody>
               </table>
             </article>
+          </div>
+        </section>
+
+        <section id="leaderboard" className="scroll-mt-24" data-testid="leaderboard">
+          <p className="text-sm font-medium text-[var(--accent)]">Open benchmark</p>
+          <h2 className="mt-2 text-3xl font-semibold tracking-tight">Measured leaderboard</h2>
+          <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--muted)]">{leaderboard.note}</p>
+          <div className="mt-6 overflow-x-auto rounded-2xl border border-[var(--line)] bg-[var(--panel)]">
+            <table className="w-full min-w-[40rem] text-left text-sm">
+              <thead>
+                <tr className="border-b border-[var(--line)] text-[var(--muted)]">
+                  <th className="px-4 py-3 font-medium">System</th>
+                  <th className="px-4 py-3 font-medium">Dataset</th>
+                  <th className="px-4 py-3 font-medium">Recall</th>
+                  <th className="px-4 py-3 font-medium">Precision</th>
+                  <th className="px-4 py-3 font-medium">FPR</th>
+                </tr>
+              </thead>
+              <tbody>
+                {leaderboard.rows.map((row) => (
+                  <tr key={`${row.system}-${row.dataset}-${row.split}`} className="border-b border-[var(--line)] align-top">
+                    <td className="px-4 py-3">
+                      <p className="font-medium">{row.system}</p>
+                      <p className="mt-1 text-xs text-[var(--muted)]">{row.note}</p>
+                      {row.trainedOnThatCorpus ? (
+                        <p className="mt-1 text-xs text-[var(--warn)]">Trained on that corpus</p>
+                      ) : null}
+                      <p className="mt-1 text-xs text-[var(--muted)] md:hidden">
+                        Recall {pct(row.scores.recall)} · Precision {pct(row.scores.precision)} · FPR{" "}
+                        {pct(row.scores.falsePositiveRate)}
+                      </p>
+                    </td>
+                    <td className="px-4 py-3">
+                      {row.dataset}
+                      <span className="block text-xs text-[var(--muted)]">{row.split}</span>
+                    </td>
+                    <td className="px-4 py-3">{pct(row.scores.recall)}</td>
+                    <td className="px-4 py-3">{pct(row.scores.precision)}</td>
+                    <td className="px-4 py-3">{pct(row.scores.falsePositiveRate)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </section>
 

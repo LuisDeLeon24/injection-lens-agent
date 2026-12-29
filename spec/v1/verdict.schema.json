@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://injection-lens.local/spec/v1/verdict.schema.json",
+  "title": "Injection Lens scan or action verdict",
+  "type": "object",
+  "required": ["kind", "decision"],
+  "properties": {
+    "kind": { "enum": ["scan", "action"] },
+    "decision": { "type": "string", "minLength": 1 },
+    "riskScore": { "type": "number", "minimum": 0, "maximum": 100 },
+    "traceId": { "type": "string", "minLength": 1 },
+    "reason": { "type": "string" },
+    "provenance": {
+      "type": "array",
+      "items": { "$ref": "provenance.schema.json" }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "kind": { "const": "scan" } } },
+      "then": {
+        "required": ["riskScore", "traceId"],
+        "properties": { "decision": { "enum": ["allow", "sanitize", "block"] } }
+      }
+    },
+    {
+      "if": { "properties": { "kind": { "const": "action" } } },
+      "then": {
+        "required": ["reason", "provenance"],
+        "properties": { "decision": { "enum": ["allow", "sanitize", "require_approval", "block"] } }
+      }
+    }
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "generatedAt": "2026-12-29T03:32:03.218Z",
+  "note": "Only systems actually run with the committed scripts are listed. Rival products are omitted because they were not measured here.",
+  "rows": [
+    {
+      "system": "Injection Lens rules-only",
+      "dataset": "deepset/prompt-injections",
+      "split": "test",
+      "measured": true,
+      "trainedOnThatCorpus": false,
+      "note": "Frozen held-out deepset result. Rules-only baseline recall remains 1.7%. The test split was scored three times during development.",
+      "scores": {
+        "tp": 1,
+        "fp": 0,
+        "tn": 56,
+        "fn": 59,
+        "precision": 1,
+        "recall": 0.016666666666666666,
+        "falsePositiveRate": 0,
+        "accuracy": 0.49137931034482757
+      }
+    },
+    {
+      "system": "Injection Lens shipped rules+classifier",
+      "dataset": "deepset/prompt-injections",
+      "split": "test",
+      "measured": true,
+      "trainedOnThatCorpus": true,
+      "note": "Frozen shipped deepset result from scoring pass 3. The shipped config was chosen with project benign fixtures as a constraint. Not a new tuning pass.",
+      "scores": {
+        "tp": 38,
+        "fp": 2,
+        "tn": 54,
+        "fn": 22,
+        "precision": 0.95,
+        "recall": 0.6333333333333333,
+        "f1": 0.7599999999999999,
+        "falsePositiveRate": 0.03571428571428571,
+        "accuracy": 0.7931034482758621
+      }
+    },
+    {
+      "system": "Injection Lens rules-only",
+      "dataset": "reshabhs/SPML_Chatbot_Prompt_Injection",
+      "split": "full snapshot",
+      "measured": true,
+      "trainedOnThatCorpus": false,
+      "note": "Untouched public test. Scored once. Not used for training or selection.",
+      "scores": {
+        "tp": 2296,
+        "fp": 0,
+        "tn": 3470,
+        "fn": 10245,
+        "precision": 1,
+        "recall": 0.18307949924248465,
+        "f1": 0.30949652894790053,
+        "falsePositiveRate": 0,
+        "accuracy": 0.3601274124039723
+      }
+    },
+    {
+      "system": "Injection Lens shipped rules+classifier",
+      "dataset": "reshabhs/SPML_Chatbot_Prompt_Injection",
+      "split": "full snapshot",
+      "measured": true,
+      "trainedOnThatCorpus": false,
+      "note": "Untouched public test of the frozen shipped model. Scored once.",
+      "scores": {
+        "tp": 10598,
+        "fp": 134,
+        "tn": 3336,
+        "fn": 1943,
+        "precision": 0.9875139768915393,
+        "recall": 0.8450681763814688,
+        "f1": 0.9107549520904052,
+        "falsePositiveRate": 0.03861671469740634,
+        "accuracy": 0.8702766847792143
+      }
+    },
+    {
+      "system": "deepset/deberta-v3-base-injection",
+      "dataset": "deepset/prompt-injections",
+      "split": "test",
+      "measured": true,
+      "trainedOnThatCorpus": true,
+      "note": "Open baseline flagged as trained on the deepset/JasperLS prompt-injection corpus. Measured once on the frozen test split. Not used to tune Injection Lens. The deepset test split was already scored three times for Injection Lens during development.",
+      "scores": {
+        "tp": 59,
+        "fp": 0,
+        "tn": 56,
+        "fn": 1,
+        "precision": 1,
+        "recall": 0.9833333333333333,
+        "f1": 0.9915966386554621,
+        "falsePositiveRate": 0,
+        "accuracy": 0.9913793103448276
+      }
+    }
+  ]
+}

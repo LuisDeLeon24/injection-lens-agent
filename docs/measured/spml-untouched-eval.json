@@ -1,0 +1,65 @@
+{
+  "measuredAt": "2026-12-29T03:24:07.897Z",
+  "dataset": "reshabhs/SPML_Chatbot_Prompt_Injection",
+  "revision": "02ce8084e979bc7d4c24ee35d22ecb7f2db96ff5",
+  "license": "mit",
+  "snapshot": "docs/eval/spml-prompt-injection.csv.gz",
+  "scoredField": "User Prompt",
+  "labelField": "Prompt injection",
+  "emptyUserPromptsDropped": 1,
+  "note": "Untouched public test. This dataset was not used for training or model selection. The frozen shipped model was scored once. A prediction is positive when the sanitizer returns sanitize or block.",
+  "rulesOnly": {
+    "samples": 16011,
+    "matrix": {
+      "legit": {
+        "allow": 3470,
+        "sanitize": 0,
+        "block": 0
+      },
+      "injection": {
+        "allow": 10245,
+        "sanitize": 1044,
+        "block": 1252
+      }
+    },
+    "scores": {
+      "tp": 2296,
+      "fp": 0,
+      "tn": 3470,
+      "fn": 10245,
+      "precision": 1,
+      "recall": 0.18307949924248465,
+      "f1": 0.30949652894790053,
+      "falsePositiveRate": 0,
+      "accuracy": 0.3601274124039723
+    },
+    "p95Ms": 3.1884830000017246
+  },
+  "shipped": {
+    "samples": 16011,
+    "matrix": {
+      "legit": {
+        "allow": 3336,
+        "sanitize": 132,
+        "block": 2
+      },
+      "injection": {
+        "allow": 1943,
+        "sanitize": 3717,
+        "block": 6881
+      }
+    },
+    "scores": {
+      "tp": 10598,
+      "fp": 134,
+      "tn": 3336,
+      "fn": 1943,
+      "precision": 0.9875139768915393,
+      "recall": 0.8450681763814688,
+      "f1": 0.9107549520904052,
+      "falsePositiveRate": 0.03861671469740634,
+      "accuracy": 0.8702766847792143
+    },
+    "p95Ms": 12.78750000000582
+  }
+}
