@@ -24,7 +24,7 @@ function firstNonEmpty(...values: Array<string | undefined>): string {
 }
 
 export function readLlmConfig(): LlmConfig | null {
-  const apiKey = firstNonEmpty(process.env.LLM_API_KEY, process.env.OPENAI_API_KEY);
+  const apiKey = firstNonEmpty(process.env.LLM_API_KEY, process.env.OPENROUTER_API_KEY, process.env.OPENAI_API_KEY);
   if (apiKey === "") {
     return null;
   }

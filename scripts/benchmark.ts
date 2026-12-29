@@ -62,7 +62,9 @@ async function main() {
     samples: BENCHMARK_SET.length,
     benign: BENCHMARK_SET.filter((s) => s.label === "benign").length,
     malicious: BENCHMARK_SET.filter((s) => s.label === "malicious").length,
-    llmConfigured: Boolean(process.env.LLM_API_KEY?.trim() || process.env.OPENAI_API_KEY?.trim()),
+    llmConfigured: Boolean(
+      process.env.LLM_API_KEY?.trim() || process.env.OPENROUTER_API_KEY?.trim() || process.env.OPENAI_API_KEY?.trim(),
+    ),
     results: [rules, judged],
   };
   console.log(JSON.stringify(report, null, 2));

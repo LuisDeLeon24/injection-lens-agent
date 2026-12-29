@@ -70,7 +70,11 @@ export async function runJudge(
   }
 
   if (!readLlmConfig()) {
-    return fallback(detector, "llm-unavailable", "No LLM API key is configured. The pipeline used the deterministic detector only.");
+    return fallback(
+      detector,
+      "llm-unavailable",
+      "LLM judge unavailable - rules-only mode. The deterministic detector decided this scan.",
+    );
   }
 
   const cached = getCachedJudge(content);
@@ -110,6 +114,13 @@ export async function runJudge(
   } catch (error) {
     const message = error instanceof Error ? error.message : "unknown judge error";
     const reason = message.includes("budget") ? "llm-budget" : "llm-fallback";
+    if (/circuit open|not configured/i.test(message)) {
+      return fallback(
+        detector,
+        "llm-unavailable",
+        "LLM judge unavailable - rules-only mode. The deterministic detector decided this scan.",
+      );
+    }
     return fallback(detector, reason, `Judge failed (${message}). Fell back to the deterministic detector.`);
   }
 }

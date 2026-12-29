@@ -4,6 +4,7 @@ import { runJudge } from "./judge";
 import { readLlmConfig } from "./llm";
 import { MAX_INPUT_CHARS } from "./limits";
 import { sanitize } from "./sanitizer";
+import { appendReceipt } from "./receipts";
 import { saveTrace } from "./store";
 import type { JudgeResult, ScanRequest, ScanTrace, ScanVerdict, TraceStep } from "./types";
 
@@ -121,6 +122,13 @@ export async function scanContent(
   };
   await saveTrace(trace);
 
+  const receipt = appendReceipt({
+    kind: "scan",
+    subjectId: traceId,
+    decision: sanitizer.decision,
+    detail: { riskScore: trace.riskScore, source: trace.source },
+  });
+
   return {
     traceId,
     decision: sanitizer.decision,
@@ -131,5 +139,6 @@ export async function scanContent(
     detector,
     sanitizer,
     trace,
+    receipt,
   };
 }

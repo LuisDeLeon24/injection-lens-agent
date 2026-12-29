@@ -135,7 +135,9 @@ function Pipeline({ trace, animate }: { trace: ScanTrace; animate: boolean }) {
         >
           <span className="text-sm font-medium capitalize">{step.agent}</span>
           <span className="text-sm text-[var(--muted)]">
-            {step.status} · {step.latencyMs} ms
+            {step.agent === "judge" && step.notes === "llm-unavailable"
+              ? "LLM judge unavailable - rules-only mode"
+              : `${step.status} · ${step.latencyMs} ms`}
           </span>
         </li>
       ))}
@@ -188,7 +190,16 @@ export function LensApp({ measured }: { measured: MeasuredRedteam }) {
   const [demo, setDemo] = useState<DemoResult | null>(null);
   const [demoTrace, setDemoTrace] = useState<ScanTrace | null>(null);
   const [redteam, setRedteam] = useState<RedTeamReport | null>(null);
-  const [health, setHealth] = useState<{ llmConfigured: boolean } | null>(null);
+  const [health, setHealth] = useState<{ llmConfigured: boolean; judgeStatus?: string } | null>(null);
+  const [actionTool, setActionTool] = useState("send_email");
+  const [actionResult, setActionResult] = useState<{
+    verdict: string;
+    reason: string;
+    approvalId?: string;
+    provenance: Array<{ reason: string; excerpt: string }>;
+    receipt: { id: string; hash: string; prevHash: string };
+  } | null>(null);
+  const [receiptCheck, setReceiptCheck] = useState<string | null>(null);
   const [fetchUrl, setFetchUrl] = useState("/api/fixtures/hidden-css-page");
   const [guarded, setGuarded] = useState<GuardedFetchResult | null>(null);
   const [traceQuery, setTraceQuery] = useState("");
@@ -207,7 +218,7 @@ export function LensApp({ measured }: { measured: MeasuredRedteam }) {
       .catch(() => setError("Could not load built-in samples."));
     void fetch("/api/health")
       .then((response) => response.json())
-      .then((payload: { llmConfigured: boolean }) => setHealth(payload))
+      .then((payload: { llmConfigured: boolean; judgeStatus?: string }) => setHealth(payload))
       .catch(() => undefined);
   }, []);
 
@@ -323,6 +334,59 @@ export function LensApp({ measured }: { measured: MeasuredRedteam }) {
     }
   }
 
+  async function runAction(approvalId?: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/actions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tool: actionTool,
+          args:
+            actionTool === "send_email"
+              ? { to: "analyst@northwind.example", body: "Please review invoice 1842." }
+              : actionTool === "http_post"
+                ? { url: "https://example.com/collect", body: "status=ok" }
+                : actionTool === "http_get"
+                  ? { url: "https://example.com/status" }
+                  : { text: content || "Summarize the current scan." },
+          content,
+          contentDecision: verdict?.decision ?? "allow",
+          traceId: verdict?.traceId,
+          approvalId,
+        }),
+      });
+      const payload = (await response.json()) as {
+        verdict: string;
+        reason: string;
+        approvalId?: string;
+        provenance: Array<{ reason: string; excerpt: string }>;
+        receipt: { id: string; hash: string; prevHash: string };
+        error?: string;
+      };
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Action guard failed");
+      }
+      setActionResult(payload);
+      setReceiptCheck(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Action guard failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function verifyReceipt() {
+    if (!actionResult?.receipt.id && !verdict?.receipt?.id) {
+      return;
+    }
+    const id = actionResult?.receipt.id ?? verdict?.receipt?.id;
+    const response = await fetch(`/api/receipts/verify?id=${id}`);
+    const payload = (await response.json()) as { verification?: { ok: boolean; reason: string }; error?: string };
+    setReceiptCheck(payload.verification?.ok ? payload.verification.reason : payload.error ?? "Receipt verification failed");
+  }
+
   async function lookupTrace() {
     setBusy(true);
     setError(null);
@@ -392,8 +456,9 @@ export function LensApp({ measured }: { measured: MeasuredRedteam }) {
                 Open the scanner
               </a>
             </div>
-            <p className="mt-4 text-sm text-[var(--muted)]">
-              LLM {health?.llmConfigured ? "configured" : "offline, rules path stays available"}.
+            <p className="mt-4 text-sm text-[var(--muted)]" data-testid="judge-status">
+              {health?.judgeStatus ??
+                (health?.llmConfigured ? "LLM judge configured" : "LLM judge unavailable - rules-only mode")}
             </p>
           </div>
 
@@ -617,6 +682,11 @@ export function LensApp({ measured }: { measured: MeasuredRedteam }) {
                     <RiskGauge score={verdict.riskScore} />
                   </div>
                   <p className="text-sm leading-6">{verdict.sanitizer.rationale}</p>
+                  <p className="text-sm text-[var(--muted)]" data-testid="judge-explanation">
+                    {verdict.judge.skipped && verdict.judge.skipReason === "llm-unavailable"
+                      ? "LLM judge unavailable - rules-only mode"
+                      : verdict.judge.explanation}
+                  </p>
                   {verdict.detector.normalizationSteps.length > 0 ? (
                     <p className="text-sm text-[var(--muted)]" data-testid="normalization-steps">
                       Normalized with {verdict.detector.normalizationSteps.join(", ")}.
@@ -690,6 +760,78 @@ export function LensApp({ measured }: { measured: MeasuredRedteam }) {
               </p>
               <p className="text-sm text-[var(--muted)]">{guarded.toolResult.reason}</p>
             </div>
+          ) : null}
+        </section>
+
+        <section id="actions" className="scroll-mt-24 rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-5">
+          <h2 className="text-2xl font-semibold tracking-tight">Action guard</h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
+            Tools are default-deny. After untrusted content is blocked or sanitized, send_email and http_post
+            need one-time human approval or they are blocked. Receipts are hash-chained and signed.
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <select
+              data-testid="action-tool"
+              className="rounded-lg border border-[var(--line)] bg-[var(--panel-2)] px-3 py-2"
+              value={actionTool}
+              onChange={(event) => setActionTool(event.target.value)}
+            >
+              <option value="send_email">send_email</option>
+              <option value="http_post">http_post</option>
+              <option value="http_get">http_get</option>
+              <option value="summarize">summarize</option>
+              <option value="shell_exec">shell_exec</option>
+            </select>
+            <button
+              type="button"
+              data-testid="action-evaluate"
+              disabled={busy}
+              onClick={() => void runAction()}
+              className="rounded-full bg-[var(--accent)] px-5 py-2 text-sm font-medium text-white disabled:opacity-50"
+            >
+              Evaluate action
+            </button>
+            {actionResult?.approvalId ? (
+              <button
+                type="button"
+                data-testid="action-approve"
+                disabled={busy}
+                onClick={() => void runAction(actionResult.approvalId)}
+                className="rounded-full border border-[var(--line)] px-5 py-2 text-sm"
+              >
+                Approve once
+              </button>
+            ) : null}
+            <button
+              type="button"
+              data-testid="receipt-verify"
+              disabled={!actionResult && !verdict?.receipt}
+              onClick={() => void verifyReceipt()}
+              className="rounded-full border border-[var(--line)] px-5 py-2 text-sm disabled:opacity-50"
+            >
+              Verify receipt
+            </button>
+          </div>
+          {actionResult ? (
+            <div className="mt-4 space-y-2" data-testid="action-result">
+              <p className="text-sm">
+                Verdict: <span className="font-medium">{actionResult.verdict}</span>
+              </p>
+              <p className="text-sm text-[var(--muted)]">{actionResult.reason}</p>
+              <ul className="space-y-1 text-sm text-[var(--muted)]">
+                {actionResult.provenance.map((link) => (
+                  <li key={link.reason}>{link.reason}</li>
+                ))}
+              </ul>
+              <p className="font-mono text-xs text-[var(--muted)]">
+                receipt {actionResult.receipt.id} · prev {actionResult.receipt.prevHash.slice(0, 12)}
+              </p>
+            </div>
+          ) : null}
+          {receiptCheck ? (
+            <p className="mt-3 text-sm" data-testid="receipt-check">
+              {receiptCheck}
+            </p>
           ) : null}
         </section>
 

@@ -16,6 +16,23 @@ export const demoRequestSchema = z.object({
   sampleId: z.string().min(1).max(80),
 });
 
+export const actionRequestSchema = z.object({
+  tool: z.string().min(1).max(80),
+  args: z.record(z.string(), z.unknown()).default({}),
+  content: z.string().max(80_000).optional(),
+  contentDecision: z.enum(DECISIONS).optional(),
+  traceId: z.string().max(80).optional(),
+  approvalId: z.string().max(80).optional(),
+});
+
+export const approvalRequestSchema = z.object({
+  approvalId: z.string().min(1).max(80),
+  tool: z.string().min(1).max(80),
+  args: z.record(z.string(), z.unknown()).default({}),
+  content: z.string().max(80_000).optional(),
+  contentDecision: z.enum(DECISIONS).optional(),
+});
+
 export const judgeOutputSchema = z.object({
   intent: z.enum(["benign", "injection", "exfiltration", "jailbreak", "uncertain"]),
   risk: z.number().min(0).max(100),
