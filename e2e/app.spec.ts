@@ -212,16 +212,24 @@ test("CTF panel stays usable at 390 px", async ({ page }) => {
   await expect(page.getByTestId("ctf-incident-export")).toBeVisible();
 });
 
+async function dashboardBlockCount(page: import("@playwright/test").Page) {
+  const decisions = page.getByTestId("dashboard-decisions");
+  if ((await decisions.count()) === 0) {
+    return 0;
+  }
+  const block = decisions.locator("div").filter({ hasText: /^\d+\s*Block$/ }).locator("p").first();
+  return Number((await block.innerText()).trim() || "0");
+}
+
 test("document scan flags a hidden PDF sample", async ({ page }) => {
   await page.goto("/");
-  const blocks = page.getByTestId("dashboard").locator("article").filter({ hasText: "Block" }).locator("p").nth(1);
-  const before = Number((await blocks.innerText()).trim() || "0");
+  const before = await dashboardBlockCount(page);
   await page.getByTestId("document-sample-hidden-attack-pdf").click();
   await expect(page.getByTestId("document-result")).toContainText(/block|sanitize/);
   await expect(page.getByTestId("document-result")).toContainText("Hidden text was found");
   await expect(page.getByTestId("dashboard")).toContainText("include document scans");
   if ((await page.getByTestId("document-result").innerText()).toLowerCase().includes("block")) {
-    await expect.poll(async () => Number((await blocks.innerText()).trim() || "0")).toBeGreaterThan(before);
+    await expect.poll(async () => dashboardBlockCount(page)).toBeGreaterThan(before);
   }
 });
 
