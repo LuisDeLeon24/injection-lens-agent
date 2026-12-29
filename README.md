@@ -2,9 +2,9 @@
 
 Multi-agent guardrail that sits between an AI agent and untrusted content (web pages, emails, tool outputs, documents) and stops prompt-injection and data-exfiltration attempts before that content reaches the agent.
 
-Built for the [Zyrelyx Global AI Hackathon](https://zyrelyx-global-ai-hackathon.devpost.com/). Phase 1 shipped the guardrail MVP. This tree also includes the Phase 2 red-team agent.
+Built for the [Zyrelyx Global AI Hackathon](https://zyrelyx-global-ai-hackathon.devpost.com/). The app checks untrusted pages, emails, documents, and tool outputs before an agent reads them, and it holds risky actions for human approval. It includes a deterministic detector, a local classifier, an optional judge, an action guard, document scanning, and a red-team playground.
 
-**Live URL:** Luis will deploy this app on Vercel. This line is updated with the production URL after that deploy.
+**Live URL:** https://injection-lens-agent.vercel.app
 
 ## Architecture and setup
 
@@ -317,7 +317,7 @@ CTF attempts can open an exportable incident, and they are never sent to the web
 
 A file is not analyzed when it cannot be read, any page has no text, a stream length cannot be read, a stream filter cannot be accounted for, decompression exceeds the limit, or the PDF contains JavaScript, an attachment, a non-HTTP link, or replacement text that could not be read. Attachments include `/EmbeddedFiles`, `/EF`, `/AF`, and `/FileAttachment`. A stream length stored in an object stream is resolved when that object stream can be read. ReportLab streams that use `ASCII85Decode` followed by `FlateDecode` are decoded within the same limits. Other filter chains stay not analyzed. Server OCR is not included. Image pixels are not analyzed, including an image inside a PDF. An image file is never `allow`. The result says metadata scanned, pixels not analyzed. Limits: 512,000 bytes, 720,000 request bytes, 5 PDF pages, 4,000 pixel image sides, 1,000,000 decompressed bytes per stream, and 2,000,000 decompressed bytes per file. The 2 second timer is best effort: parsing runs on the same thread, so the size, page, and decompression limits are the bound. Adversarial pixels, handwriting, and low-contrast text are not covered. Also not covered: text inside tiling patterns and Type3 glyph programs, and fonts whose ToUnicode map does not match what is drawn. The session approval rule is the protection for those cases. This section does not publish a detection rate.
 
-The bundled samples are generated in `src/lib/documents/samples.ts`: a clean PDF, a PDF with visible attack text, and a PDF with hidden attack text. `tests/documents.test.ts` checks extraction, PDFs from pdf-lib and pdfkit, fail-closed unread files, session isolation, and that the hidden sample is not allowed.
+The bundled samples are generated in `src/lib/documents/samples.ts`: a clean PDF, a PDF with visible attack text, a PDF with hidden attack text, and a hidden-order PDF. The hidden-order sample is a known miss of the detector, and the action guard holds the send. `tests/documents.test.ts` checks extraction, PDFs from pdf-lib and pdfkit, fail-closed unread files, session isolation, and that the hidden sample is not allowed.
 
 ## Local load test
 
