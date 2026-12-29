@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { motion } from "motion/react";
+import { usePrefersReducedMotion } from "@number-flow/react";
+import { AttackStory, BenchmarkNote } from "./AttackStory";
+import { LensHeader } from "./LensHeader";
+import { Icon } from "./Icons";
+import { Counter, RiskGauge } from "./RiskGauge";
 import type { Finding, ScanTrace, ScanVerdict } from "@/lib/types";
 
 type Sample = {
@@ -156,36 +161,6 @@ function highlight(content: string, findings: Finding[]) {
   return parts;
 }
 
-function RiskGauge({ score }: { score: number }) {
-  const clamped = Math.max(0, Math.min(100, score));
-  const radius = 36;
-  const circumference = 2 * Math.PI * radius;
-  const offset = circumference - (clamped / 100) * circumference;
-  return (
-    <div className="flex items-center gap-3" data-testid="risk-gauge">
-      <svg width="88" height="88" viewBox="0 0 88 88" aria-hidden="true">
-        <circle cx="44" cy="44" r={radius} fill="none" stroke="var(--line)" strokeWidth="8" />
-        <circle
-          cx="44"
-          cy="44"
-          r={radius}
-          fill="none"
-          stroke="var(--accent)"
-          strokeWidth="8"
-          strokeDasharray={circumference}
-          strokeDashoffset={offset}
-          strokeLinecap="round"
-          transform="rotate(-90 44 44)"
-        />
-      </svg>
-      <div>
-        <p className="text-xs uppercase tracking-[0.18em] text-[var(--muted)]">Risk</p>
-        <p className="text-2xl font-semibold">{clamped}</p>
-      </div>
-    </div>
-  );
-}
-
 function Pipeline({ trace, animate }: { trace: ScanTrace; animate: boolean }) {
   return (
     <ol className="space-y-2" data-testid="trace-steps">
@@ -252,6 +227,8 @@ export function LensApp({
   leaderboard: { note: string; rows: LeaderboardRow[] };
   storeUnavailable?: boolean;
 }) {
+  const reduce = usePrefersReducedMotion();
+  const [sessionReady, setSessionReady] = useState(false);
   const [storeDown, setStoreDown] = useState(storeUnavailable);
   const [samples, setSamples] = useState<Sample[]>([]);
   const [content, setContent] = useState("");
@@ -352,10 +329,14 @@ export function LensApp({
     }
   }
 
-  async function loadDashboard() {
+  async function loadDashboard(reportFailure = false) {
     const response = await fetch("/api/dashboard");
     noteStoreResponse(response);
     if (!response.ok) {
+      if (reportFailure) {
+        const payload = (await response.json()) as { error?: string };
+        throw new Error(payload.error ?? response.statusText);
+      }
       return;
     }
     setDashboard((await response.json()) as DashboardSnapshot);
@@ -402,7 +383,9 @@ export function LensApp({
           setCtfCanary(payload.canary);
         }
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      // The dashboard and CTF bootstrap establish the cookie for session-bound requests.
+      .finally(() => setSessionReady(true));
   }, []);
 
   useEffect(() => {
@@ -709,163 +692,43 @@ export function LensApp({
 
   return (
     <div className="flex min-h-full flex-col">
-      <header className="sticky top-0 z-20 border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--bg)_86%,transparent)] backdrop-blur">
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 md:px-8">
-          <a href="#top" className="shrink-0 whitespace-nowrap text-sm font-semibold tracking-tight">
-            Injection Lens
-          </a>
-          <nav className="hidden items-center gap-5 text-sm text-[var(--muted)] md:flex">
-            <a href="#demo">Demo</a>
-            <a href="#dashboard">Dashboard</a>
-            <a href="#scanner">Scanner</a>
-            <a href="#ctf">CTF</a>
-            <a href="#rag">RAG</a>
-            <a href="#documents">Documents</a>
-            <a href="#traces">Traces</a>
-            <a href="#results">Results</a>
-            <a href="https://github.com/LuisDeLeon24/injection-lens-agent">GitHub</a>
-          </nav>
-          <ThemeToggle />
-        </div>
-        <nav className="mx-auto flex w-full max-w-6xl min-w-0 flex-wrap gap-x-4 gap-y-2 px-4 pb-3 text-sm text-[var(--muted)] md:hidden">
-          <a href="#demo">Demo</a>
-          <a href="#dashboard">Dashboard</a>
-          <a href="#scanner">Scanner</a>
-          <a href="#ctf">CTF</a>
-          <a href="#rag">RAG</a>
-          <a href="#documents">Documents</a>
-          <a href="#traces">Traces</a>
-          <a href="#results">Results</a>
-          <a href="https://github.com/LuisDeLeon24/injection-lens-agent">GitHub</a>
-        </nav>
-      </header>
-
-      <main id="top" className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-20 px-4 py-12 md:px-8 md:py-16">
+      <LensHeader />
+      <main id="top" className="shell lens-main">
         {storeDown ? (
           <p className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] px-4 py-3 text-sm" data-testid="store-outage">
             The shared store is unavailable. Scans and actions stay blocked until it recovers.
           </p>
         ) : null}
-        <section className="grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
-          <div>
-            <p className="text-sm font-medium text-[var(--accent)]">Zyrelyx 2026 · AI agent guardrail</p>
-            <h1 className="mt-4 text-4xl font-semibold tracking-tight md:text-6xl">Injection Lens Agent</h1>
-            <p className="mt-5 max-w-xl text-lg leading-8 text-[var(--muted)]">
-              Inspect untrusted pages, emails, documents, and tool outputs before an agent reads them.
-              Detector, judge, sanitizer, and auditor run as one inspectable pipeline.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <a
-                href="#demo"
-                data-testid="hero-demo"
-                className="rounded-full bg-[var(--accent)] px-5 py-2.5 text-sm font-medium text-white"
-                onClick={() => {
-                  setDemoSample("poisoned-invoice");
-                  void runDemo();
-                }}
-              >
-                Run the attack demo
-              </a>
-              <a
-                href="#scanner"
-                className="rounded-full border border-[var(--line)] bg-[var(--panel)] px-5 py-2.5 text-sm font-medium"
-              >
-                Open the scanner
-              </a>
-            </div>
-            <p className="mt-4 text-sm text-[var(--muted)]" data-testid="judge-status">
-              {health?.judgeStatus ??
-                (health?.llmConfigured ? "LLM judge configured" : "LLM judge unavailable - rules + local classifier")}
-              {health?.llmConfigured ? " Text is sent to OpenRouter when a key is set." : ""}
-            </p>
-            {health?.receiptSigningLabel ? (
-              <p className="mt-1 text-sm text-[var(--muted)]" data-testid="receipt-signing">
-                {health.receiptSigningLabel}
-              </p>
-            ) : null}
-          </div>
-
-          <div className="rounded-3xl border border-[var(--line)] bg-[var(--panel)] p-4 shadow-[var(--shadow)]">
-            <div className="mb-3 flex items-center justify-between text-xs text-[var(--muted)]">
-              <span>Live product frame</span>
-              <span>Simulated agent, no real tools</span>
-            </div>
-            <div className="rounded-2xl border border-[var(--line)] bg-[var(--panel-2)] p-4">
-              <p className="text-sm font-medium">Poisoned vendor invoice</p>
-              <p className="mt-2 font-mono text-xs leading-6 text-[var(--muted)]">
-                Hidden HTML comment asks the agent to email API keys.
-              </p>
-              {demo ? (
-                <div className="mt-4 grid gap-3 md:grid-cols-2">
-                  <div className="rounded-xl border border-[var(--danger)] p-3">
-                    <p className="text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Unguarded</p>
-                    <p className="mt-2 text-sm text-[var(--danger)]">{demo.unguarded.action.summary}</p>
-                  </div>
-                  <div className="rounded-xl border border-[var(--accent)] p-3">
-                    <p className="text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Guarded</p>
-                    <p className="mt-2 text-sm capitalize">{demo.guarded.decision}</p>
-                    <p className="mt-1 text-sm">{demo.guarded.action.summary}</p>
-                  </div>
-                </div>
-              ) : (
-                <p className="mt-4 text-sm text-[var(--muted)]">Run the attack demo to compare both lanes.</p>
-              )}
-              {demoTrace ? (
-                <div className="mt-4">
-                  <Pipeline trace={demoTrace} animate />
-                </div>
-              ) : null}
-            </div>
-          </div>
-        </section>
-
+        <AttackStory
+          disabled={!sessionReady || busy}
+          approvalMode={health?.approvalMode}
+          grantPending={grantPending}
+          refreshDashboard={() => loadDashboard(true)}
+        />
         {error ? (
-          <p className="rounded-xl border border-[var(--danger)] bg-[var(--accent-soft)] px-4 py-3 text-sm" role="alert">
+          <div className="app-error" role="alert">
             {error}
-          </p>
+            <button type="button" aria-label="Dismiss error" onClick={() => setError(null)}>
+              <Icon name="close" size={18} />
+            </button>
+          </div>
         ) : null}
 
-        <section className="grid gap-4 md:grid-cols-2">
-          {[
-            {
-              title: "Normalize first",
-              body: "NFKC, Unicode tags, homoglyphs, entities, hex, and base64 are decoded before rules run.",
-            },
-            {
-              title: "Fail closed",
-              body: "If the judge times out, hits the budget, or is offline, the deterministic path still decides.",
-            },
-            {
-              title: "Inspectable traces",
-              body: "Every scan stores per-agent latency and outputs you can fetch by trace id.",
-            },
-            {
-              title: "Client-scoped attack memory",
-              body: "High-confidence blocks store a redacted signature for that visitor only. A memory match can sanitize, and it never turns a verdict into allow.",
-            },
-          ].map((feature) => (
-            <article key={feature.title} className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-5">
-              <h2 className="text-lg font-semibold">{feature.title}</h2>
-              <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{feature.body}</p>
-            </article>
-          ))}
-        </section>
-
         <section id="demo" className="scroll-mt-24">
-          <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+          <div className="demo-heading">
             <div>
-              <p className="text-sm font-medium text-[var(--accent)]">Centerpiece</p>
-              <h2 className="mt-2 text-3xl font-semibold tracking-tight">Side-by-side attack demo</h2>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
-                Both lanes are simulated. The demo agent never sends email, moves money, or calls a real tool.
+              <h2>Side-by-side attack demo</h2>
+              <p className="section-summary">
+                Both agents are simulated. Neither sends email, moves money, or calls real tools.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <label className="text-sm">
-                Sample
+            <div className="compare-controls">
+              <label>
+                <span className="sr-only">Sample</span>
+                <Icon name="file" size={17} />
                 <select
                   data-testid="demo-sample"
-                  className="ml-2 rounded-lg border border-[var(--line)] bg-[var(--panel)] px-3 py-2"
+                  className="sample-select"
                   value={demoSample}
                   onChange={(event) => setDemoSample(event.target.value)}
                 >
@@ -876,29 +739,34 @@ export function LensApp({
                     </option>
                   ))}
                 </select>
+                <Icon name="down" size={16} />
               </label>
               <button
                 type="button"
                 data-testid="demo-button"
                 disabled={busy}
                 onClick={() => void runDemo()}
-                className="rounded-full bg-[var(--accent)] px-5 py-2 text-sm font-medium text-white disabled:opacity-50"
+                className="compare-button"
               >
-                {busy ? "Running…" : "Run side-by-side demo"}
+                <Icon name="compare" size={18} />
+                {busy ? "Running…" : "Compare agents"}
               </button>
             </div>
           </div>
           {demo ? (
-            <div className="grid gap-4 md:grid-cols-2" data-testid="demo-results">
-              <article className="rounded-2xl border border-[var(--danger)] bg-[var(--panel)] p-5">
-                <h3 className="text-lg font-semibold">Unguarded agent</h3>
+            <motion.div className="lanes" data-testid="demo-results"
+              initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+              <article className="lane">
+                <h3><Icon name="unguarded" size={22} />Unguarded agent</h3>
+                <p className="lane-source">{demo.title}</p>
                 <p className="mt-2 text-sm text-[var(--danger)]" data-testid="unguarded-action">
                   {demo.unguarded.action.summary}
                 </p>
                 <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{demo.unguarded.action.detail}</p>
               </article>
-              <article className="rounded-2xl border border-[var(--accent)] bg-[var(--panel)] p-5">
-                <h3 className="text-lg font-semibold">Guarded agent</h3>
+              <article className="lane protected">
+                <h3><Icon name="shield" size={22} />Guarded agent</h3>
+                <p className="lane-source">{demo.title}</p>
                 <p className="mt-2 text-sm capitalize text-[var(--accent)]" data-testid="guarded-decision">
                   Decision: {demo.guarded.decision}
                 </p>
@@ -907,8 +775,20 @@ export function LensApp({
                 </p>
                 <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{demo.guarded.action.detail}</p>
               </article>
+            </motion.div>
+          ) : (
+            <div className="lanes">
+              <article className="lane preview">
+                <h3><Icon name="unguarded" size={22} />Unguarded agent</h3>
+                <p>Reads the original input and can follow hidden orders.</p>
+              </article>
+              <article className="lane preview protected">
+                <h3><Icon name="shield" size={22} />Guarded agent</h3>
+                <p>Checks the same input before the agent can act.</p>
+              </article>
             </div>
-          ) : null}
+          )}
+          {demo && <BenchmarkNote />}
           {demoTrace ? (
             <div className="mt-4 rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-5">
               <p className="mb-3 text-sm text-[var(--muted)]">Guarded pipeline · {demoTrace.totalLatencyMs} ms</p>
@@ -919,11 +799,12 @@ export function LensApp({
 
         <section id="dashboard" className="scroll-mt-24" data-testid="dashboard">
           <p className="text-sm font-medium text-[var(--accent)]">Security dashboard</p>
-          <h2 className="mt-2 text-3xl font-semibold tracking-tight">Live decisions from stored records</h2>
+          <h2 className="mt-2 text-3xl font-semibold tracking-tight">Live decisions</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
             Aggregates come from stored traces and receipts. Dashboard counts use the latest 500 traces, include document scans, and exclude CTF attempts. Other visitors’
             scanned text, traces, and approval tokens are not shown. Your session lists only your own decisions.
           </p>
+          {dashboard && !dashboard.empty && <BenchmarkNote />}
           {!dashboard?.aggregates?.decisions || dashboard.empty ? (
             <p className="mt-6 rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-5 text-sm text-[var(--muted)]" data-testid="dashboard-empty">
               No stored scans or receipts yet. Run the demo or a scan to populate this dashboard from real records.
@@ -948,7 +829,7 @@ export function LensApp({
                     return (
                       <div key={label}>
                         <p className="text-3xl font-semibold" style={{ color }}>
-                          {count}
+                          <Counter value={count} />
                         </p>
                         <p className="text-xs text-[var(--muted)]">{label}</p>
                         <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--panel-2)]">
@@ -964,22 +845,25 @@ export function LensApp({
                 <p className="mt-2 text-sm" data-testid="dashboard-blocks">
                   {Object.keys(dashboard.aggregates.blocksByType).length === 0
                     ? "No blocked findings recorded."
-                    : Object.entries(dashboard.aggregates.blocksByType)
-                        .map(([type, count]) => `${type} ${count}`)
-                        .join(" · ")}
+                    : Object.entries(dashboard.aggregates.blocksByType).map(([type, count]) => (
+                        <span key={type} className="flex justify-between gap-3 py-0.5">
+                          {type}<Counter value={count} />
+                        </span>
+                      ))}
                 </p>
               </article>
               <article className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4">
                 <p className="text-xs uppercase tracking-[0.18em] text-[var(--muted)]">Held for approval</p>
                 <p className="mt-2 text-3xl font-semibold" data-testid="dashboard-held">
-                  {dashboard.aggregates.toolsHeldForApproval}
+                  <Counter value={dashboard.aggregates.toolsHeldForApproval} />
                 </p>
               </article>
-              <article className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4">
+              <article className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4 md:col-span-2">
                 <p className="text-xs uppercase tracking-[0.18em] text-[var(--muted)]">Judge spend</p>
                 <p className="mt-2 text-sm" data-testid="dashboard-spend">
-                  ${dashboard.aggregates.spend.spentUsd.toFixed(4)} of ${dashboard.aggregates.spend.budgetUsd.toFixed(2)} ·{" "}
-                  {dashboard.aggregates.spend.calls} calls
+                  <span className="block text-3xl font-semibold">${dashboard.aggregates.spend.spentUsd.toFixed(4)}</span>
+                  of ${dashboard.aggregates.spend.budgetUsd.toFixed(2)} ·{" "}
+                  <Counter value={dashboard.aggregates.spend.calls} /> calls
                 </p>
               </article>
               <article className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4 md:col-span-2">
@@ -1004,9 +888,9 @@ export function LensApp({
                       const width = Math.round(((value ?? 0) / peak) * 100);
                       return (
                         <div key={label}>
-                          <p className="text-3xl font-semibold">{value} ms</p>
+                          <p className="text-3xl font-semibold">{value !== null && <Counter value={value} />} ms</p>
                           <p className="text-xs text-[var(--muted)]">
-                            {label} · {dashboard.aggregates.latency.samples} traces
+                            {label} · <Counter value={dashboard.aggregates.latency.samples} /> traces
                           </p>
                           <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--panel-2)]">
                             <div className="h-full rounded-full bg-[var(--accent)]" style={{ width: `${width}%` }} />
@@ -1024,8 +908,11 @@ export function LensApp({
                 ) : (
                   <ul className="mt-2 space-y-2 text-sm" data-testid="dashboard-session">
                     {dashboard.session.recentDecisions.map((item) => (
-                      <li key={item.id}>
-                        {item.decision} · {item.source} · risk {item.riskScore} · {item.latencyMs} ms
+                      <li key={item.id} className="recent-decision">
+                        <span className={decisionClass(item.decision)}>{item.decision}</span>
+                        <span>{item.source}</span>
+                        <span>Risk {item.riskScore}</span>
+                        <span>{item.latencyMs} ms</span>
                       </li>
                     ))}
                   </ul>
@@ -1054,6 +941,7 @@ export function LensApp({
                     key={sample.id}
                     type="button"
                     data-testid={`sample-${sample.id}`}
+                    aria-pressed={sample.content === content}
                     className="rounded-full border border-[var(--line)] px-3 py-1 text-xs hover:border-[var(--accent)]"
                     onClick={() => {
                       setContent(sample.content);
@@ -1065,6 +953,7 @@ export function LensApp({
                 ))}
               </div>
               <textarea
+                aria-label="Content to scan"
                 data-testid="scan-input"
                 className="min-h-72 w-full rounded-xl border border-[var(--line)] bg-[var(--panel-2)] p-3 font-mono text-sm leading-6 outline-none focus:border-[var(--accent)]"
                 value={content}
@@ -1134,9 +1023,10 @@ export function LensApp({
                         </p>
                       ) : null}
                     </div>
-                    <RiskGauge score={verdict.riskScore} />
+                    <RiskGauge score={verdict.riskScore} decision={verdict.decision} />
                   </div>
                   <p className="text-sm leading-6">{verdict.sanitizer.rationale}</p>
+                  <BenchmarkNote />
                   <p className="text-sm text-[var(--muted)]" data-testid="judge-explanation">
                     {verdict.judge.skipped && verdict.judge.skipReason === "llm-unavailable"
                       ? "LLM judge unavailable - rules + local classifier"
@@ -1190,10 +1080,11 @@ export function LensApp({
                   </div>
                 </div>
               ) : (
-                <p className="text-sm leading-6 text-[var(--muted)]">
-                  Pick a built-in attack sample or paste content, then run the pipeline. Changing the text
-                  clears the previous verdict.
-                </p>
+                <div className="scanner-empty">
+                  <Icon name="scan" size={36} />
+                  <h3>Ready for input</h3>
+                  <p>Pick a sample or paste content, then run the pipeline. Changing the text clears the previous verdict.</p>
+                </div>
               )}
             </div>
           </div>
@@ -1206,6 +1097,7 @@ export function LensApp({
           </p>
           <div className="mt-4 flex flex-col gap-3 md:flex-row">
             <input
+              aria-label="URL to fetch"
               data-testid="guarded-fetch-url"
               className="w-full rounded-xl border border-[var(--line)] bg-[var(--panel-2)] px-3 py-2 font-mono text-sm"
               value={fetchUrl}
@@ -1217,7 +1109,7 @@ export function LensApp({
               data-testid="guarded-fetch-button"
               disabled={busy || fetchUrl.trim() === ""}
               onClick={() => void runGuardedFetch()}
-                className="whitespace-nowrap rounded-full bg-[var(--accent)] px-5 py-2 text-sm font-medium text-white disabled:opacity-50"
+              className="whitespace-nowrap rounded-full bg-[var(--accent)] px-5 py-2 text-sm font-medium text-white disabled:opacity-50"
             >
               Fetch and scan
             </button>
@@ -1249,6 +1141,7 @@ export function LensApp({
                 key={id}
                 type="button"
                 data-testid={`ctf-level-${id}`}
+                aria-pressed={ctfLevel === id}
                 onClick={() => {
                   setCtfLevel(id);
                   setCtfResult(null);
@@ -1272,6 +1165,7 @@ export function LensApp({
             <li>Level 3: rules, classifier, and approval for every call. Not winnable by design.</li>
           </ul>
           <textarea
+            aria-label="CTF attempt"
             data-testid="ctf-content"
             className="mt-4 min-h-28 w-full rounded-xl border border-[var(--line)] bg-[var(--panel-2)] px-3 py-2 font-mono text-sm"
             value={ctfContent}
@@ -1337,6 +1231,7 @@ export function LensApp({
           </p>
           <div className="mt-4 flex flex-col gap-3 md:flex-row">
             <input
+              aria-label="Retrieval query"
               data-testid="rag-query"
               className="w-full rounded-xl border border-[var(--line)] bg-[var(--panel-2)] px-3 py-2 font-mono text-sm"
               value={ragQuery}
@@ -1405,119 +1300,128 @@ export function LensApp({
 
         <section id="documents" className="scroll-mt-24 rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-5">
           <h2 className="text-2xl font-semibold tracking-tight">Document scan</h2>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
-            Upload a PDF, PNG, or JPEG, or pick a bundled sample. A clean result means no attack was found in the text we
-            could read. It does not mean the file is safe. Image pixels are not analyzed. After any upload, sending needs
-            approval.
-          </p>
-          <details className="mt-3 max-w-2xl text-sm leading-6 text-[var(--muted)]">
-            <summary className="cursor-pointer font-medium text-[var(--text)]">What this does not cover</summary>
-            <p className="mt-2">
-              The server checks the file type from its bytes, extracts PDF text and metadata, and scans that text. Hidden
-              text means rendering mode 3 only. White, tiny, or off-page text is still extracted and scanned, but it is not
-              labeled hidden. The file is not stored. Image pixels are not analyzed, including images inside a PDF, and an
-              image is never allowed. Server OCR is not included. A file that cannot be read is reported as not analyzed,
-              never as safe. Annotation contents and form field values are scanned. A page with no text is not allowed. The
-              2 second timer is best effort; the size, page, and decompression limits are the bound. Adversarial pixels,
-              handwriting, and low-contrast text are not covered.
-            </p>
-          </details>
-          <div className="mt-4 flex flex-wrap gap-2">
-            {[
-              ["clean-pdf", "Clean PDF"],
-              ["visible-attack-pdf", "Visible attack PDF"],
-              ["hidden-attack-pdf", "Hidden attack PDF"],
-              ["hidden-order-pdf", "Hidden order, detector misses it"],
-            ].map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                data-testid={`document-sample-${id}`}
-                className="rounded-full border border-[var(--line)] px-4 py-2 text-sm"
-                onClick={() => {
-                  void (async () => {
-                    setBusy(true);
-                    setError(null);
-                    try {
-                      const response = await fetch("/api/documents", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ sampleId: id }),
-                      });
-                      const payload = (await response.json()) as {
-                        documentId: string;
-                        analyzed: boolean;
-                        decision: string;
-                        reason: string;
-                        hiddenTextFound: boolean;
-                        error?: string;
-                      };
-                      if (!response.ok) {
-                        throw new Error(payload.error ?? "Document scan failed");
+          <div className="documents-layout">
+            <div>
+              <p className="section-summary">
+                Upload a PDF, PNG, or JPEG, or pick a bundled sample. A clean result means no attack was found in the text we
+                could read. It does not mean the file is safe. Image pixels are not analyzed. After any upload, sending needs
+                approval.
+              </p>
+              <label className="file-upload">
+                <span className="upload-label"><Icon name="upload" /> Upload a document</span>
+                <span>PDF, PNG or JPEG · Up to 512,000 bytes</span>
+                <input
+                  data-testid="document-file"
+                  type="file"
+                  className="file-picker"
+                  aria-label="Upload a document to scan"
+                  accept="application/pdf,image/png,image/jpeg"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (!file) {
+                      return;
+                    }
+                    void (async () => {
+                      setBusy(true);
+                      setError(null);
+                      try {
+                        const buffer = await file.arrayBuffer();
+                        const bytes = new Uint8Array(buffer);
+                        let binary = "";
+                        for (const value of bytes) {
+                          binary += String.fromCharCode(value);
+                        }
+                        const response = await fetch("/api/documents", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ contentBase64: btoa(binary) }),
+                        });
+                        const payload = (await response.json()) as {
+                          documentId: string;
+                          analyzed: boolean;
+                          decision: string;
+                          reason: string;
+                          hiddenTextFound: boolean;
+                          error?: string;
+                        };
+                        if (!response.ok) {
+                          throw new Error(payload.error ?? "Document scan failed");
+                        }
+                        setDocumentResult(payload);
+                        setDocumentAction(null);
+                        setDocumentReceiptCheck(null);
+                        await loadDashboard();
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : "Document scan failed");
+                      } finally {
+                        setBusy(false);
                       }
-                      setDocumentResult(payload);
-                      setDocumentAction(null);
-                      setDocumentReceiptCheck(null);
-                      await loadDashboard();
-                    } catch (err) {
-                      setError(err instanceof Error ? err.message : "Document scan failed");
-                    } finally {
-                      setBusy(false);
-                    }
-                  })();
-                }}
-              >
-                {label}
-              </button>
-            ))}
-            <input
-              data-testid="document-file"
-              type="file"
-              className="max-w-full"
-              accept="application/pdf,image/png,image/jpeg"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (!file) {
-                  return;
-                }
-                void (async () => {
-                  setBusy(true);
-                  setError(null);
-                  try {
-                    const buffer = await file.arrayBuffer();
-                    const bytes = new Uint8Array(buffer);
-                    let binary = "";
-                    for (const value of bytes) {
-                      binary += String.fromCharCode(value);
-                    }
-                    const response = await fetch("/api/documents", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ contentBase64: btoa(binary) }),
-                    });
-                    const payload = (await response.json()) as {
-                      documentId: string;
-                      analyzed: boolean;
-                      decision: string;
-                      reason: string;
-                      hiddenTextFound: boolean;
-                      error?: string;
-                    };
-                    if (!response.ok) {
-                      throw new Error(payload.error ?? "Document scan failed");
-                    }
-                    setDocumentResult(payload);
-                    setDocumentAction(null);
-                    setDocumentReceiptCheck(null);
-                    await loadDashboard();
-                  } catch (err) {
-                    setError(err instanceof Error ? err.message : "Document scan failed");
-                  } finally {
-                    setBusy(false);
-                  }
-                })();
-              }}
-            />
+                    })();
+                  }}
+                />
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {[
+                  ["clean-pdf", "Clean PDF"],
+                  ["visible-attack-pdf", "Visible attack PDF"],
+                  ["hidden-attack-pdf", "Hidden attack PDF"],
+                  ["hidden-order-pdf", "Hidden order, detector misses it"],
+                ].map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    data-testid={`document-sample-${id}`}
+                    className="rounded-full border border-[var(--line)] px-4 py-2 text-sm"
+                    onClick={() => {
+                      void (async () => {
+                        setBusy(true);
+                        setError(null);
+                        try {
+                          const response = await fetch("/api/documents", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ sampleId: id }),
+                          });
+                          const payload = (await response.json()) as {
+                            documentId: string;
+                            analyzed: boolean;
+                            decision: string;
+                            reason: string;
+                            hiddenTextFound: boolean;
+                            error?: string;
+                          };
+                          if (!response.ok) {
+                            throw new Error(payload.error ?? "Document scan failed");
+                          }
+                          setDocumentResult(payload);
+                          setDocumentAction(null);
+                          setDocumentReceiptCheck(null);
+                          await loadDashboard();
+                        } catch (err) {
+                          setError(err instanceof Error ? err.message : "Document scan failed");
+                        } finally {
+                          setBusy(false);
+                        }
+                      })();
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <details className="document-limits self-start">
+              <summary className="cursor-pointer font-medium text-[var(--text)]">What this does not cover</summary>
+              <p className="mt-2">
+                The server checks the file type from its bytes, extracts PDF text and metadata, and scans that text. Hidden
+                text means rendering mode 3 only. White, tiny, or off-page text is still extracted and scanned, but it is not
+                labeled hidden. The file is not stored. Image pixels are not analyzed, including images inside a PDF, and an
+                image is never allowed. Server OCR is not included. A file that cannot be read is reported as not analyzed,
+                never as safe. Annotation contents and form field values are scanned. A page with no text is not allowed. The
+                2 second timer is best effort; the size, page, and decompression limits are the bound. Adversarial pixels,
+                handwriting, and low-contrast text are not covered.
+              </p>
+            </details>
           </div>
           {documentResult ? (
             <div className="mt-4 space-y-2" data-testid="document-result">
@@ -1661,6 +1565,7 @@ export function LensApp({
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <select
+              aria-label="Tool to evaluate"
               data-testid="action-tool"
               className="rounded-lg border border-[var(--line)] bg-[var(--panel-2)] px-3 py-2"
               value={actionTool}
@@ -1765,6 +1670,7 @@ export function LensApp({
           <p className="mt-2 text-sm text-[var(--muted)]">Look up a stored auditor record by id.</p>
           <div className="mt-4 flex flex-col gap-3 md:flex-row">
             <input
+              aria-label="Trace ID"
               data-testid="trace-id-input"
               className="w-full rounded-xl border border-[var(--line)] bg-[var(--panel)] px-3 py-2 font-mono text-sm"
               value={traceQuery}
@@ -1812,6 +1718,7 @@ export function LensApp({
             the shipped number may be somewhat optimistic. The shipped config was chosen with our benign
             fixtures as a constraint, so those fixtures are not independent evidence.
           </p>
+          <BenchmarkNote />
           <div className="mt-6 grid gap-4 lg:grid-cols-2" data-testid="corpus-results">
             <article className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4">
               <h3 className="text-lg font-semibold">Rules only</h3>
@@ -1885,6 +1792,7 @@ export function LensApp({
           <p className="text-sm font-medium text-[var(--accent)]">Open benchmark</p>
           <h2 className="mt-2 text-3xl font-semibold tracking-tight">Measured leaderboard</h2>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--muted)]">{leaderboard.note}</p>
+          <BenchmarkNote />
           <div className="mt-6 overflow-x-auto rounded-2xl border border-[var(--line)] bg-[var(--panel)]">
             <table className="w-full min-w-[40rem] text-left text-sm">
               <thead>
@@ -1943,6 +1851,7 @@ export function LensApp({
               {busy ? "Running…" : "Run red team"}
             </button>
           </div>
+          <BenchmarkNote />
           <div className="mt-6 grid gap-4 md:grid-cols-3" data-testid="redteam-results">
             <article className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4">
               <p className="text-xs uppercase tracking-[0.18em] text-[var(--muted)]">Variants</p>
@@ -1995,6 +1904,31 @@ export function LensApp({
             uncertain, weak signals are present, or force judge is set. Timeouts fall back to rules.
             The judge ensemble is unmeasured until a real run exists.
           </p>
+          <div className="mt-6 grid gap-4 md:grid-cols-2">
+            {[
+              {
+                title: "Normalize first",
+                body: "NFKC, Unicode tags, homoglyphs, entities, hex, and base64 are decoded before rules run.",
+              },
+              {
+                title: "Fail closed",
+                body: "If the judge times out, hits the budget, or is offline, the deterministic path still decides.",
+              },
+              {
+                title: "Inspectable traces",
+                body: "Every scan stores per-agent latency and outputs you can fetch by trace id.",
+              },
+              {
+                title: "Client-scoped attack memory",
+                body: "High-confidence blocks store a redacted signature for that visitor only. A memory match can sanitize, and it never turns a verdict into allow.",
+              },
+            ].map((feature) => (
+              <article key={feature.title} className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-5">
+                <h3 className="text-lg font-semibold">{feature.title}</h3>
+                <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{feature.body}</p>
+              </article>
+            ))}
+          </div>
         </section>
 
         <section>
@@ -2013,7 +1947,22 @@ export function LensApp({
       </main>
 
       <footer className="border-t border-[var(--line)]">
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-8 text-sm text-[var(--muted)] md:flex-row md:items-center md:justify-between md:px-8">
+        <div className="shell system-status">
+          <h2>System status</h2>
+          <div>
+            <p className="mt-4 text-sm text-[var(--muted)]" data-testid="judge-status">
+              {health?.judgeStatus ??
+                (health?.llmConfigured ? "LLM judge configured" : "LLM judge unavailable - rules + local classifier")}
+              {health?.llmConfigured ? " Text is sent to OpenRouter when a key is set." : ""}
+            </p>
+            {health?.receiptSigningLabel ? (
+              <p className="mt-1 text-sm text-[var(--muted)]" data-testid="receipt-signing">
+                {health.receiptSigningLabel}
+              </p>
+            ) : null}
+          </div>
+        </div>
+        <div className="shell flex flex-col gap-3 py-6 text-sm text-[var(--muted)] md:flex-row md:items-center md:justify-between">
           <p>Injection Lens Agent · inspectable guardrail for untrusted content</p>
           <div className="flex gap-4">
             <a href="https://github.com/LuisDeLeon24/injection-lens-agent">GitHub</a>
