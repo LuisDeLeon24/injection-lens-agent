@@ -22,15 +22,28 @@ export function readSessionId(request: Request): string | null {
   return null;
 }
 
+function cookieSecure(request: Request): boolean {
+  const forwarded = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
+  if (forwarded === "https") {
+    return true;
+  }
+  try {
+    return new URL(request.url).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 export function ensureSession(request: Request): { sessionId: string; sessionKey: string; setCookie: string | null } {
   const existing = readSessionId(request);
   const sessionId = existing ?? randomUUID();
+  const secure = cookieSecure(request) ? "; Secure" : "";
   return {
     sessionId,
     sessionKey: hashSession(sessionId),
     setCookie: existing
       ? null
-      : `${SESSION_COOKIE}=${encodeURIComponent(sessionId)}; Path=/; HttpOnly; SameSite=Lax`,
+      : `${SESSION_COOKIE}=${encodeURIComponent(sessionId)}; Path=/; HttpOnly; SameSite=Lax${secure}`,
   };
 }
 

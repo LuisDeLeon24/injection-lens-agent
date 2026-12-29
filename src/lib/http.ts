@@ -16,6 +16,24 @@ export function enforceRateLimit(request: Request): Response | null {
   );
 }
 
+export function rejectUnsafeMutation(request: Request): Response | null {
+  const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
+  if (!contentType.startsWith("application/json")) {
+    return jsonError("Content-Type must be application/json", 415);
+  }
+  const origin = request.headers.get("origin");
+  if (origin) {
+    const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+    const proto =
+      request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || new URL(request.url).protocol.replace(":", "");
+    const expected = host ? `${proto}://${host}` : new URL(request.url).origin;
+    if (origin !== expected) {
+      return jsonError("Origin is not allowed", 403);
+    }
+  }
+  return null;
+}
+
 export async function readJsonBody(request: Request): Promise<{ ok: true; body: unknown } | { ok: false; response: Response }> {
   const declared = Number(request.headers.get("content-length") ?? "0");
   if (Number.isFinite(declared) && declared > MAX_REQUEST_BYTES) {

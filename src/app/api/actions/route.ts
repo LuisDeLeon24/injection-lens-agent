@@ -6,7 +6,7 @@ import {
   type ApprovalBinding,
 } from "@/lib/action-guard/approvals";
 import { evaluateAction } from "@/lib/action-guard/evaluate";
-import { enforceRateLimit, jsonError, readJsonBody } from "@/lib/http";
+import { enforceRateLimit, jsonError, readJsonBody, rejectUnsafeMutation } from "@/lib/http";
 import { scanContent } from "@/lib/orchestrator";
 import { missingRecordMessage, recordReceipt } from "@/lib/receipts";
 import { actionRequestSchema } from "@/lib/schemas";
@@ -27,6 +27,10 @@ export async function POST(request: Request): Promise<Response> {
   const limited = enforceRateLimit(request);
   if (limited) {
     return limited;
+  }
+  const unsafe = rejectUnsafeMutation(request);
+  if (unsafe) {
+    return unsafe;
   }
   const parsedBody = await readJsonBody(request);
   if (!parsedBody.ok) {
