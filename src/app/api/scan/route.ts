@@ -1,0 +1,37 @@
+import { scanContent } from "@/lib/orchestrator";
+import { scanRequestSchema } from "@/lib/schemas";
+import { enforceRateLimit, jsonError } from "@/lib/http";
+import { MAX_INPUT_CHARS } from "@/lib/limits";
+
+export async function POST(request: Request): Promise<Response> {
+  const limited = enforceRateLimit(request);
+  if (limited) {
+    return limited;
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonError("Request body must be JSON", 400);
+  }
+
+  const parsed = scanRequestSchema.safeParse(body);
+  if (!parsed.success) {
+    return jsonError("Invalid scan request", 400, { issues: parsed.error.issues });
+  }
+  if (parsed.data.content.length === 0) {
+    return jsonError("content is required", 400);
+  }
+  if (parsed.data.content.length > MAX_INPUT_CHARS) {
+    return jsonError(`content exceeds ${MAX_INPUT_CHARS} characters`, 413);
+  }
+
+  try {
+    const verdict = await scanContent(parsed.data);
+    return Response.json(verdict);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Scan failed";
+    return jsonError(message, 500);
+  }
+}
