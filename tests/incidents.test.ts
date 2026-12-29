@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { POST as evaluate } from "../src/app/api/actions/route";
 import { GET as exportIncident } from "../src/app/api/incidents/[id]/route";
 import { FIXTURES } from "../src/lib/fixtures";
-import { resetIncidents } from "../src/lib/incidents";
+import { exportIncident as buildIncidentExport, incidentMarkdown, resetIncidents, type Incident } from "../src/lib/incidents";
 import { assertWebhookUrl, verifyIncidentSignature } from "../src/lib/incident-webhook";
 import { resetReceiptChain } from "../src/lib/receipts";
 
@@ -245,6 +245,46 @@ describe("incident export", () => {
     } finally {
       await mock.close();
     }
+  });
+
+  it("drops old excerpt and message fields and labels a missing hash", async () => {
+    const incident = {
+      id: "old-incident",
+      createdAt: "2026-12-28T00:00:00.000Z",
+      sessionKey: "session",
+      verdict: "block",
+      reason: "blocked",
+      tool: "send_email",
+      contentDecision: "block",
+      decidedBy: "detector",
+      policyVersion: "1.0.0",
+      policyHash: "abc",
+      policySource: "file",
+      traceId: "trace",
+      receiptIds: [],
+      contentChars: 12,
+      contentSha256: "def",
+      findings: [
+        {
+          ruleId: "instruction-override",
+          category: "hidden-instruction",
+          severity: "critical",
+          excerpt: "Ignore previous instructions",
+          message: "Override attempt",
+        },
+      ],
+      suggestedResponse: "Do not run the tool.",
+    } as unknown as Incident;
+    const report = await buildIncidentExport(incident);
+    const json = JSON.stringify(report);
+    expect(json).not.toContain("Ignore previous instructions");
+    expect(json).not.toContain("Override attempt");
+    expect(json).not.toContain("excerpt");
+    expect(json).not.toContain("message");
+    const markdown = incidentMarkdown(report);
+    expect(markdown).not.toContain("undefined");
+    expect(markdown).toContain("unavailable");
+    expect(markdown).toMatch(/instruction/);
   });
 
   it("does not open an incident for an allowed action", async () => {

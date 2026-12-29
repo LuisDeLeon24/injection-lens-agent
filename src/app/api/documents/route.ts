@@ -102,7 +102,12 @@ export async function POST(request: Request): Promise<Response> {
       decision,
       text: scanText,
       findings: scanned.findings,
-      reason: classifierOnly ? `${extracted.reason} The classifier flagged it.` : extracted.reason,
+      reason:
+        decision === "allow"
+          ? "No attack found in the text we could read."
+          : classifierOnly
+            ? `${extracted.reason} The classifier flagged it.`
+            : extracted.reason,
     });
     return withSessionCookie(
       Response.json({

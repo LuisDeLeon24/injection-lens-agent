@@ -28,6 +28,7 @@ export type ActionRequest = {
   approvalBinding?: ApprovalBinding;
   issuePending?: boolean;
   retrievedFlagged?: boolean;
+  documentInSession?: boolean;
 };
 
 export type ActionResult = {
@@ -192,15 +193,25 @@ export function evaluateAction(request: ActionRequest): ActionResult {
 
     if (
       approvalRequired(request.tool, configured) &&
-      (request.contentDecision === "sanitize" || request.findings.length > 0 || request.retrievedFlagged === true)
+      (request.contentDecision === "sanitize" ||
+        request.findings.length > 0 ||
+        request.retrievedFlagged === true ||
+        request.documentInSession === true)
     ) {
+      const documentOnly =
+        request.documentInSession === true &&
+        request.retrievedFlagged !== true &&
+        request.contentDecision === "allow" &&
+        request.findings.length === 0;
       const retrievedOnly =
         request.retrievedFlagged === true && request.contentDecision === "allow" && request.findings.length === 0;
       return {
         verdict: "require_approval",
-        reason: retrievedOnly
-          ? "A retrieved chunk was flagged, so this irreversible action needs one-time human approval."
-          : "Untrusted content was seen, so this irreversible action needs one-time human approval.",
+        reason: documentOnly
+          ? "An uploaded document is in this session, so sending needs approval."
+          : retrievedOnly
+            ? "A retrieved chunk was flagged, so this irreversible action needs one-time human approval."
+            : "Untrusted content was seen, so this irreversible action needs one-time human approval.",
         pendingId:
           request.issuePending === false
             ? undefined

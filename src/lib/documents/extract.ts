@@ -450,7 +450,11 @@ function readPdfValue(source: string, start: number, objects: Map<number, string
   return { text: resolved.text, end: index + indirect[0].length };
 }
 
-function markedText(content: string, key: "ActualText" | "Alt", objects: Map<number, string>): { values: string[]; unread: boolean } {
+function markedText(
+  content: string,
+  key: "ActualText" | "Alt" | "E" | "Lang",
+  objects: Map<number, string>,
+): { values: string[]; unread: boolean } {
   const values: string[] = [];
   const pattern = new RegExp(`/${key}\\b`, "g");
   let match = pattern.exec(content);
@@ -560,13 +564,15 @@ async function extractPdf(bytes: Buffer): Promise<ExtractedDocument> {
       return fail("pdf", "The PDF contains JavaScript. The file was not analyzed.");
     }
     const attachments = await extractAttachments(pdf);
-    if (attachments.length > 0 || /\/EmbeddedFiles\b/.test(searchable)) {
+    if (attachments.length > 0 || /\/EmbeddedFiles\b|\/FileAttachment\b|\/AF\b|\/EF\b/.test(searchable)) {
       return fail("pdf", "The PDF contains an attachment. The file was not analyzed.");
     }
     const objects = objectBodies(source);
     const marked = markedText(searchable, "ActualText", objects);
     const alternate = markedText(searchable, "Alt", objects);
-    if (marked.unread || alternate.unread) {
+    const expansion = markedText(searchable, "E", objects);
+    const language = markedText(searchable, "Lang", objects);
+    if (marked.unread || alternate.unread || expansion.unread || language.unread) {
       return fail("pdf", "PDF replacement text could not be read. The file was not analyzed.");
     }
     const operatorText: string[] = [];
@@ -672,7 +678,7 @@ async function extractPdf(bytes: Buffer): Promise<ExtractedDocument> {
     if (!walk(outline)) {
       return fail("pdf", "A PDF bookmark link could not be read. The file was not analyzed.");
     }
-    extraText.push(...marked.values, ...alternate.values, ...operatorText);
+    extraText.push(...marked.values, ...alternate.values, ...expansion.values, ...language.values, ...operatorText);
     const fields = await extractFormFields(pdf);
     for (const field of fields) {
       if (typeof field.value === "string" && field.value.trim() !== "") {

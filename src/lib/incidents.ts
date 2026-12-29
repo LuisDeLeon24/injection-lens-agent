@@ -200,7 +200,15 @@ export async function exportIncident(incident: Incident): Promise<IncidentExport
     traceId: incident.traceId,
     contentChars: incident.contentChars,
     contentSha256: incident.contentSha256,
-    findings: incident.findings,
+    findings: incident.findings.map((finding) => {
+      const legacy = finding as IncidentFinding & { excerpt?: string; message?: string };
+      return {
+        ruleId: legacy.ruleId || "unknown",
+        category: legacy.category || "unknown",
+        severity: legacy.severity || "unknown",
+        hash: legacy.hash || "unavailable",
+      };
+    }),
     receipts,
     suggestedResponse: incident.suggestedResponse,
   };
@@ -221,7 +229,7 @@ export function incidentMarkdown(report: IncidentExport): string {
       : report.findings
           .map(
             (finding) =>
-              `- ${escapeMarkdown(finding.ruleId)} (${escapeMarkdown(finding.category)}, ${escapeMarkdown(finding.severity)}): ${finding.hash}`,
+              `- ${escapeMarkdown(finding.ruleId || "unknown")} (${escapeMarkdown(finding.category || "unknown")}, ${escapeMarkdown(finding.severity || "unknown")}): ${finding.hash || "unavailable"}`,
           )
           .join("\n");
   const receipts = report.receipts
