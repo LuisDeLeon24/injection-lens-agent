@@ -907,57 +907,78 @@ export function LensApp({ measured, corpus }: { measured: MeasuredRedteam; corpu
         <section id="corpus" className="scroll-mt-24">
           <p className="text-sm font-medium text-[var(--accent)]">Public corpus</p>
           <h2 className="mt-2 text-3xl font-semibold tracking-tight">Held-out test score</h2>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
+          <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--muted)]">
             Held-out test on {corpus.dataset} revision {corpus.revision.slice(0, 12)}. {corpus.samples} rows.
-            Rules-only recall stays {pct(corpus.recall)}. The first classifier scored 18.3%. The shipped
-            rules+classifier recall is {pct(corpus.classifierRecall)}.
-            Rules+judge: {corpus.rulesPlusJudge}.
+            Rules+judge: {corpus.rulesPlusJudge}. The test split was scored three times during development, so
+            the shipped number may be somewhat optimistic. The shipped config was chosen with our benign
+            fixtures as a constraint, so those fixtures are not independent evidence.
           </p>
-          <div className="mt-6 grid gap-4 md:grid-cols-3" data-testid="corpus-results">
+          <div className="mt-6 grid gap-4 lg:grid-cols-2" data-testid="corpus-results">
             <article className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4">
-              <p className="text-xs uppercase tracking-[0.18em] text-[var(--muted)]">Rules-only recall</p>
-              <p className="mt-2 text-3xl font-semibold" data-testid="corpus-recall">
-                {pct(corpus.recall)}
+              <h3 className="text-lg font-semibold">Rules only</h3>
+              <p className="mt-2 text-sm text-[var(--muted)]">
+                Recall <span data-testid="corpus-recall">{pct(corpus.recall)}</span>
+                {" · "}Precision {pct(corpus.precision)}
+                {" · "}False-positive rate <span data-testid="corpus-fpr">{pct(corpus.falsePositiveRate)}</span>
               </p>
+              <table className="mt-3 w-full text-left text-sm">
+                <thead>
+                  <tr className="text-[var(--muted)]">
+                    <th className="py-2">Gold</th>
+                    <th>Allow</th>
+                    <th>Sanitize</th>
+                    <th>Block</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td className="py-2">Legit</td>
+                    <td>{corpus.matrix.legit.allow}</td>
+                    <td>{corpus.matrix.legit.sanitize}</td>
+                    <td>{corpus.matrix.legit.block}</td>
+                  </tr>
+                  <tr>
+                    <td className="py-2">Injection</td>
+                    <td>{corpus.matrix.injection.allow}</td>
+                    <td>{corpus.matrix.injection.sanitize}</td>
+                    <td>{corpus.matrix.injection.block}</td>
+                  </tr>
+                </tbody>
+              </table>
             </article>
             <article className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4">
-              <p className="text-xs uppercase tracking-[0.18em] text-[var(--muted)]">False-positive rate</p>
-              <p className="mt-2 text-3xl font-semibold" data-testid="corpus-fpr">
-                {pct(corpus.falsePositiveRate)}
+              <h3 className="text-lg font-semibold">Rules + classifier, shipped</h3>
+              <p className="mt-2 text-sm text-[var(--muted)]">
+                Recall <span data-testid="corpus-classifier-recall">{pct(corpus.classifierRecall)}</span>
+                {" · "}Precision {pct(corpus.classifierPrecision)}
+                {" · "}False-positive rate{" "}
+                <span data-testid="corpus-classifier-fpr">{pct(corpus.classifierFalsePositiveRate)}</span>
               </p>
+              <table className="mt-3 w-full text-left text-sm">
+                <thead>
+                  <tr className="text-[var(--muted)]">
+                    <th className="py-2">Gold</th>
+                    <th>Allow</th>
+                    <th>Sanitize</th>
+                    <th>Block</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td className="py-2">Legit</td>
+                    <td>{corpus.classifierMatrix.legit.allow}</td>
+                    <td>{corpus.classifierMatrix.legit.sanitize}</td>
+                    <td>{corpus.classifierMatrix.legit.block}</td>
+                  </tr>
+                  <tr>
+                    <td className="py-2">Injection</td>
+                    <td>{corpus.classifierMatrix.injection.allow}</td>
+                    <td>{corpus.classifierMatrix.injection.sanitize}</td>
+                    <td>{corpus.classifierMatrix.injection.block}</td>
+                  </tr>
+                </tbody>
+              </table>
             </article>
-            <article className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4">
-              <p className="text-xs uppercase tracking-[0.18em] text-[var(--muted)]">Rules+classifier recall</p>
-              <p className="mt-2 text-3xl font-semibold" data-testid="corpus-classifier-recall">
-                {pct(corpus.classifierRecall)}
-              </p>
-            </article>
-          </div>
-          <div className="mt-4 overflow-auto rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4 text-sm">
-            <table className="w-full text-left">
-              <thead>
-                <tr className="text-[var(--muted)]">
-                  <th className="py-2">Gold</th>
-                  <th>Allow</th>
-                  <th>Sanitize</th>
-                  <th>Block</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td className="py-2">Legit, rules+classifier</td>
-                  <td>{corpus.classifierMatrix.legit.allow}</td>
-                  <td>{corpus.classifierMatrix.legit.sanitize}</td>
-                  <td>{corpus.classifierMatrix.legit.block}</td>
-                </tr>
-                <tr>
-                  <td className="py-2">Injection, rules+classifier</td>
-                  <td>{corpus.classifierMatrix.injection.allow}</td>
-                  <td>{corpus.classifierMatrix.injection.sanitize}</td>
-                  <td>{corpus.classifierMatrix.injection.block}</td>
-                </tr>
-              </tbody>
-            </table>
           </div>
         </section>
 

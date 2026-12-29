@@ -21,3 +21,5 @@ Classifier training also uses:
 Project fixtures and benchmark samples are held out of training.
 
 `docs/measured/classifier-dedupe.json` records how many extra training rows were removed as exact or near duplicates of the deepset test split.
+
+The deepset test split is frozen for regression checks of the shipped model. It is not used for further tuning.

@@ -35,8 +35,10 @@ test("side-by-side demo shows the unguarded attack and the guarded block", async
 test("red team reports measured slips before and after hardening", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("corpus-recall")).toHaveText("1.7%");
-  await expect(page.getByTestId("corpus-classifier-recall")).toHaveText("63.3%");
   await expect(page.getByTestId("corpus-fpr")).toHaveText("0.0%");
+  await expect(page.getByTestId("corpus-classifier-recall")).toHaveText("63.3%");
+  await expect(page.getByTestId("corpus-classifier-fpr")).toHaveText("3.6%");
+  await expect(page.getByText(/scored three times during development/i)).toBeVisible();
   await expect(page.getByTestId("redteam-before")).toHaveText("18");
   await page.getByTestId("redteam-button").click();
   await expect(page.getByTestId("redteam-results")).toBeVisible();
