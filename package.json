@@ -29,6 +29,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@number-flow/react": "^0.6.2",
+    "motion": "^15.0.3",
     "next": "16.5.3",
     "pg": "^8.23.1",
     "react": "19.3.1",

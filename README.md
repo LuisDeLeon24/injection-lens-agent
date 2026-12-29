@@ -367,6 +367,8 @@ This tree includes the public-corpus evaluation, client-scoped attack memory, th
 
 ## AI use and third-party code
 
+The interface uses [Motion](https://github.com/motiondivision/motion) (`motion`, MIT) for transitions and the live demo sequence, and [NumberFlow](https://github.com/barvian/number-flow) (`@number-flow/react`, MIT) for the risk score and dashboard counters. Their dependencies include `framer-motion`, `motion-dom`, `motion-utils`, `number-flow`, and `esm-env` (all MIT). The gauge, illustrations, and icons are original to this project. The existing Geist and Geist Mono typefaces (SIL Open Font License 1.1) load from the installed Next.js package.
+
 This project was built with AI coding assistance. Application code is original to this repository except for open-source packages declared in `package.json` (Next.js, React, Zod, `pg`, Playwright, Vitest). Third-party data and models used here are `deepset/prompt-injections`, `jackhhao/jailbreak-classification`, `reshabhs/SPML_Chatbot_Prompt_Injection`, the measured baseline `deepset/deberta-v3-base-injection`, and the BIPIA EmailQA test split from `microsoft/BIPIA`. License notes are in `docs/eval/README.md`. Attack samples in `src/lib/fixtures.ts` and `src/lib/benchmark-set.ts` were written for this project.
 
 ## License

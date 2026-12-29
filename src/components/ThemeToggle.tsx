@@ -1,5 +1,7 @@
 "use client";
 
+import { Icon } from "./Icons";
+
 export function ThemeToggle() {
   function toggle() {
     const next = document.documentElement.classList.contains("dark") ? "light" : "dark";
@@ -12,11 +14,11 @@ export function ThemeToggle() {
       type="button"
       data-testid="theme-toggle"
       onClick={toggle}
-      className="rounded-full border border-[var(--line)] bg-[var(--panel)] px-3 py-1.5 text-sm text-[var(--text)]"
+      className="icon-button"
       aria-label="Toggle color theme"
     >
-      <span className="theme-label-light">Dark</span>
-      <span className="theme-label-dark">Light</span>
+      <span className="theme-label-light"><Icon name="moon" /></span>
+      <span className="theme-label-dark"><Icon name="sun" /></span>
     </button>
   );
 }
