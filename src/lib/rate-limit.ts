@@ -1,4 +1,4 @@
-import { RATE_LIMIT_MAX, RATE_LIMIT_WINDOW_MS } from "./limits";
+import { MAX_RATE_BUCKETS, RATE_LIMIT_MAX, RATE_LIMIT_WINDOW_MS } from "./limits";
 
 type Bucket = { count: number; resetAt: number };
 
@@ -19,6 +19,13 @@ export function clientKey(request: Request): string {
 
 export function checkRateLimit(key: string): { ok: true } | { ok: false; retryAfterSec: number } {
   const now = Date.now();
+  if (store().size > MAX_RATE_BUCKETS) {
+    for (const [bucketKey, bucket] of store()) {
+      if (bucket.resetAt <= now) {
+        store().delete(bucketKey);
+      }
+    }
+  }
   const current = store().get(key);
   if (!current || current.resetAt <= now) {
     store().set(key, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });

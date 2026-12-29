@@ -1,0 +1,32 @@
+import { describe, expect, it } from "vitest";
+import { shouldRunJudge } from "../src/lib/judge";
+import { estimateCostUsd } from "../src/lib/pricing";
+import { budgetUsd, canSpend, recordSpend, spentUsd } from "../src/lib/spend";
+import type { DetectorResult } from "../src/lib/types";
+
+function detector(confidence: DetectorResult["confidence"]): DetectorResult {
+  return { findings: [], riskScore: 0, confidence, normalizedPreview: "" };
+}
+
+describe("budget and routing", () => {
+  it("calls the judge only when the detector is uncertain", () => {
+    expect(shouldRunJudge(detector("benign"))).toBe(false);
+    expect(shouldRunJudge(detector("malicious"))).toBe(false);
+    expect(shouldRunJudge(detector("uncertain"))).toBe(true);
+  });
+
+  it("treats the free default model as zero cost", () => {
+    expect(estimateCostUsd("google/gemma-4-26b-a4b-it:free", 1000, 180)).toBe(0);
+  });
+
+  it("prices the cheap paid fallback from the saved OpenRouter list", () => {
+    expect(estimateCostUsd("meta-llama/llama-3.1-8b-instruct", 1_000_000, 1_000_000)).toBeCloseTo(0.06);
+  });
+
+  it("defaults the budget to 1.50 USD", () => {
+    expect(budgetUsd()).toBe(1.5);
+    expect(canSpend(0)).toBe(true);
+    expect(spentUsd()).toBeGreaterThanOrEqual(0);
+    recordSpend("google/gemma-4-26b-a4b-it:free", 10, 10);
+  });
+});

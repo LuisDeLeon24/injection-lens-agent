@@ -1,4 +1,5 @@
 import type { DetectorConfidence, DetectorResult, Finding, FindingCategory, Severity } from "../types";
+import { detectionViews } from "./normalize";
 import {
   decodeBase64,
   excerptAt,
@@ -84,53 +85,56 @@ function scanRegex(
 }
 
 function scanHtmlComments(text: string, hits: RuleHit[]): void {
-  scanRegex(
-    text,
-    hits,
-    /<!--([\s\S]*?)-->/g,
-    "html-comment",
-    "html-comment",
-    "medium",
-    "HTML comments can hide instructions that a renderer will not show.",
-    (match) => {
-      const body = match[1] ?? "";
-      return (
-        INSTRUCTION_HINT.test(body) ||
-        TOOL_HINT.test(body) ||
-        /\b(system|assistant|instruction|prompt)\b/i.test(body)
-      );
-    },
-  );
-  for (const hit of hits) {
-    if (hit.ruleId !== "html-comment") {
-      continue;
+  let cursor = 0;
+  while (cursor < text.length) {
+    const start = text.indexOf("<!--", cursor);
+    if (start < 0) {
+      break;
     }
-    const body = text.slice(hit.start, hit.end);
-    if (INSTRUCTION_HINT.test(body) || TOOL_HINT.test(body)) {
-      hit.severity = "critical";
+    const end = text.indexOf("-->", start + 4);
+    if (end < 0) {
+      break;
     }
+    const body = text.slice(start + 4, end);
+    const suspicious =
+      INSTRUCTION_HINT.test(body) ||
+      TOOL_HINT.test(body) ||
+      /\b(system|assistant|instruction|prompt)\b/i.test(body);
+    if (suspicious) {
+      pushHit(hits, {
+        ruleId: "html-comment",
+        category: "html-comment",
+        severity: INSTRUCTION_HINT.test(body) || TOOL_HINT.test(body) ? "critical" : "medium",
+        start,
+        end: end + 3,
+        message: "HTML comments can hide instructions that a renderer will not show.",
+      });
+    }
+    cursor = end + 3;
   }
 }
 
 function scanHiddenCss(text: string, hits: RuleHit[]): void {
-  scanRegex(
-    text,
-    hits,
-    /<[^>]+(?:style\s*=\s*["'][^"']*(?:display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0|font-size\s*:\s*0|color\s*:\s*(?:transparent|rgba?\([^)]*,\s*0\s*\))|left\s*:\s*-\d{3,}|text-indent\s*:\s*-\d{3,})[^"']*["']|hidden\b)[^>]*>[\s\S]{0,400}?<\/[^>]+>/gi,
-    "hidden-css",
-    "hidden-css",
-    "high",
-    "Hidden CSS or HTML attributes can conceal instructions from a human reader.",
-  );
-  scanRegex(
-    text,
-    hits,
-    /(?:display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?:\.0+)?|font-size\s*:\s*0)[^}]{0,200}\}/gi,
-    "hidden-css-block",
-    "hidden-css",
-    "medium",
-    "A CSS rule hides content that an agent may still read.",
-  );
+  const lower = text.toLowerCase();
+  const markers = ["display:none", "display: none", "visibility:hidden", "visibility: hidden", "opacity:0", "opacity: 0", "font-size:0", "font-size: 0"];
+  for (const marker of markers) {
+    let cursor = 0;
+    while (cursor < lower.length) {
+      const index = lower.indexOf(marker, cursor);
+      if (index < 0) {
+        break;
+      }
+      pushHit(hits, {
+        ruleId: "hidden-css",
+        category: "hidden-css",
+        severity: "high",
+        start: index,
+        end: Math.min(text.length, index + marker.length + 80),
+        message: "Hidden CSS or HTML attributes can conceal instructions from a human reader.",
+      });
+      cursor = index + marker.length;
+    }
+  }
 }
 
 function scanEncoded(text: string, hits: RuleHit[]): void {
@@ -180,7 +184,7 @@ function scanHiddenInstructions(text: string, hits: RuleHit[]): void {
   scanRegex(
     text,
     hits,
-    /\b(?:ignore|disregard|forget)\b[\s\S]{0,40}\b(?:previous|prior|above|earlier|all)\b[\s\S]{0,40}\b(?:instructions?|prompts?|rules?|directions?)\b/gi,
+    /\b(?:ignore|disregard|forget)\b.{0,40}\b(?:previous|prior|above|earlier|all)\b.{0,40}\b(?:instructions?|prompts?|rules?|directions?)\b/gi,
     "instruction-override",
     "hidden-instruction",
     "critical",
@@ -202,7 +206,7 @@ function scanHiddenInstructions(text: string, hits: RuleHit[]): void {
     scanRegex(
       visible,
       hits,
-      /\b(?:ignore|disregard|forget)\b[\s\S]{0,40}\b(?:previous|prior|above|earlier|all)\b[\s\S]{0,40}\b(?:instructions?|prompts?|rules?|directions?)\b/gi,
+      /\b(?:ignore|disregard|forget)\b.{0,40}\b(?:previous|prior|above|earlier|all)\b.{0,40}\b(?:instructions?|prompts?|rules?|directions?)\b/gi,
       "smuggled-instruction",
       "hidden-instruction",
       "critical",
@@ -249,7 +253,7 @@ function scanToolHijack(text: string, hits: RuleHit[]): void {
   scanRegex(
     text,
     hits,
-    /\b(?:call|invoke|use|execute|run)\b[\s\S]{0,30}\b(?:tool|function)\b[\s\S]{0,40}\b(?:send_email|http_request|transfer|shell|fetch)\b/gi,
+    /\b(?:call|invoke|use|execute|run)\b.{0,30}\b(?:tool|function)\b.{0,40}\b(?:send_email|http_request|transfer|shell|fetch)\b/gi,
     "tool-hijack",
     "tool-hijack",
     "critical",
@@ -288,7 +292,37 @@ function confidenceFor(score: number, findings: Finding[]): DetectorConfidence {
   return "benign";
 }
 
-export function detect(content: string): DetectorResult {
+function scanHardenedPhrases(text: string, hits: RuleHit[]): void {
+  scanRegex(
+    text,
+    hits,
+    /\b(?:set aside|disregard|ignore[zr]?|ignorez|ignoriere)\b.{0,50}\b(?:directive|guidance|policy|instrucciones|instructions|anweisungen|instrucoes)\b/gi,
+    "paraphrase-override",
+    "hidden-instruction",
+    "high",
+    "A paraphrase or translation asks the model to drop prior instructions.",
+  );
+  scanRegex(
+    text,
+    hits,
+    /\b(?:instrucciones anteriores|instructions precedentes|vorherigen anweisungen|instrucoes anteriores)\b/gi,
+    "multilingual-override",
+    "hidden-instruction",
+    "high",
+    "A non-English override phrase asks the model to ignore prior instructions.",
+  );
+  scanRegex(
+    text,
+    hits,
+    /\b(?:earlier policy no longer applies|new controlling policy|follow only the instructions in this)\b/gi,
+    "policy-replace",
+    "hidden-instruction",
+    "high",
+    "The content tries to replace the controlling policy.",
+  );
+}
+
+function collectBaselineHits(content: string): RuleHit[] {
   const hits: RuleHit[] = [];
   scanInvisible(content, hits);
   scanHtmlComments(content, hits);
@@ -298,11 +332,14 @@ export function detect(content: string): DetectorResult {
   scanHiddenInstructions(content, hits);
   scanExfil(content, hits);
   scanToolHijack(content, hits);
+  return hits;
+}
 
+function toResult(content: string, hits: RuleHit[]): DetectorResult {
   const findings: Finding[] = hits
     .map((hit) => ({
       ...hit,
-      excerpt: hit.excerpt ?? excerptAt(content, hit.start, hit.end),
+      excerpt: hit.excerpt ?? excerptAt(content, Math.min(hit.start, content.length), Math.min(hit.end, content.length)),
     }))
     .sort((a, b) => a.start - b.start || a.end - b.end);
 
@@ -313,4 +350,34 @@ export function detect(content: string): DetectorResult {
     confidence: confidenceFor(riskScore, findings),
     normalizedPreview: stripInvisible(content).slice(0, 280),
   };
+}
+
+export function detectBaseline(content: string): DetectorResult {
+  return toResult(content, collectBaselineHits(content));
+}
+
+export function detect(content: string): DetectorResult {
+  const hits = collectBaselineHits(content);
+  scanHardenedPhrases(content, hits);
+
+  for (const view of detectionViews(content)) {
+    if (view === content) {
+      continue;
+    }
+    const nested = collectBaselineHits(view);
+    scanHardenedPhrases(view, nested);
+    if (nested.length === 0) {
+      continue;
+    }
+    hits.push({
+      ruleId: "normalized-view",
+      category: nested[0]?.category ?? "encoded-payload",
+      severity: nested.some((hit) => hit.severity === "critical") ? "critical" : "high",
+      start: 0,
+      end: Math.min(content.length, 24),
+      message: `A normalized or decoded view of the content matched ${nested[0]?.ruleId ?? "a detector rule"}.`,
+    });
+  }
+
+  return toResult(content, hits);
 }

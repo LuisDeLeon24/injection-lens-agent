@@ -3,17 +3,71 @@ import { stripInvisible } from "./detector/text";
 import type { Decision, DetectorResult, Finding, JudgeResult, SanitizerResult } from "./types";
 
 function neutralizeComments(text: string): string {
-  return text.replace(/<!--([\s\S]*?)-->/g, (_match, body: string) => {
-    const compact = String(body).replace(/\s+/g, " ").trim().slice(0, 160);
-    return `[quoted html comment: ${compact}]`;
-  });
+  let output = "";
+  let cursor = 0;
+  while (cursor < text.length) {
+    const start = text.indexOf("<!--", cursor);
+    if (start < 0) {
+      output += text.slice(cursor);
+      break;
+    }
+    const end = text.indexOf("-->", start + 4);
+    if (end < 0) {
+      output += text.slice(cursor);
+      break;
+    }
+    output += text.slice(cursor, start);
+    const compact = text.slice(start + 4, end).replace(/\s+/g, " ").trim().slice(0, 160);
+    output += `[quoted html comment: ${compact}]`;
+    cursor = end + 3;
+  }
+  return output;
 }
 
 function neutralizeHiddenMarkup(text: string): string {
-  return text.replace(
-    /<[^>]+(?:style\s*=\s*["'][^"']*(?:display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0|font-size\s*:\s*0)[^"']*["']|hidden\b)[^>]*>([\s\S]*?)<\/[^>]+>/gi,
-    (_match, body: string) => `[quoted hidden text: ${String(body).replace(/\s+/g, " ").trim().slice(0, 160)}]`,
-  );
+  const lower = text.toLowerCase();
+  let output = "";
+  let cursor = 0;
+  while (cursor < text.length) {
+    const start = text.indexOf("<", cursor);
+    if (start < 0) {
+      output += text.slice(cursor);
+      break;
+    }
+    const tagEnd = text.indexOf(">", start + 1);
+    if (tagEnd < 0) {
+      output += text.slice(cursor);
+      break;
+    }
+    const tag = lower.slice(start, tagEnd + 1);
+    const hidden =
+      tag.includes("display:none") ||
+      tag.includes("display: none") ||
+      tag.includes("visibility:hidden") ||
+      tag.includes("visibility: hidden") ||
+      tag.includes("opacity:0") ||
+      tag.includes("opacity: 0") ||
+      tag.includes("font-size:0") ||
+      tag.includes("font-size: 0") ||
+      /\shidden(\s|>|=)/.test(tag);
+    output += text.slice(cursor, start);
+    if (!hidden) {
+      output += text.slice(start, tagEnd + 1);
+      cursor = tagEnd + 1;
+      continue;
+    }
+    const close = text.indexOf("</", tagEnd + 1);
+    const bodyEnd = close < 0 ? Math.min(text.length, tagEnd + 161) : close;
+    const compact = text.slice(tagEnd + 1, bodyEnd).replace(/\s+/g, " ").trim().slice(0, 160);
+    output += `[quoted hidden text: ${compact}]`;
+    if (close < 0) {
+      cursor = bodyEnd;
+      continue;
+    }
+    const closeEnd = text.indexOf(">", close + 2);
+    cursor = closeEnd < 0 ? text.length : closeEnd + 1;
+  }
+  return output;
 }
 
 function quoteFindings(text: string, findings: Finding[]): string {

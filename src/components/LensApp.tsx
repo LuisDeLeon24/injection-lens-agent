@@ -12,6 +12,18 @@ type Sample = {
   content: string;
 };
 
+type RedTeamReport = {
+  variantCount: number;
+  slippedBefore: number;
+  slippedAfter: number;
+  caughtBefore: number;
+  caughtAfter: number;
+  llmUsed: boolean;
+  proposedRules: Array<{ id: string; reason: string }>;
+  remainingSlips: Array<{ variant: { id: string; content: string } }>;
+  note: string;
+};
+
 type DemoResult = {
   sampleId: string;
   title: string;
@@ -61,7 +73,7 @@ function highlight(content: string, findings: Finding[]) {
 }
 
 export function LensApp() {
-  const [tab, setTab] = useState<"scan" | "demo">("scan");
+  const [tab, setTab] = useState<"scan" | "demo" | "redteam">("scan");
   const [samples, setSamples] = useState<Sample[]>([]);
   const [content, setContent] = useState("");
   const [busy, setBusy] = useState(false);
@@ -69,6 +81,7 @@ export function LensApp() {
   const [verdict, setVerdict] = useState<ScanVerdict | null>(null);
   const [demoSample, setDemoSample] = useState("poisoned-invoice");
   const [demo, setDemo] = useState<DemoResult | null>(null);
+  const [redteam, setRedteam] = useState<RedTeamReport | null>(null);
   const [health, setHealth] = useState<{ llmConfigured: boolean } | null>(null);
 
   useEffect(() => {
@@ -111,6 +124,23 @@ export function LensApp() {
       setVerdict(payload);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Scan failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function runRedTeam() {
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/redteam", { method: "POST" });
+      const payload = (await response.json()) as RedTeamReport & { error?: string };
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Red team run failed");
+      }
+      setRedteam(payload);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Red team run failed");
     } finally {
       setBusy(false);
     }
@@ -175,6 +205,14 @@ export function LensApp() {
         >
           Side-by-side demo
         </button>
+        <button
+          className={`rounded-full px-4 py-2 text-sm ${tab === "redteam" ? "bg-[var(--accent)] text-[#042018]" : "border border-[var(--line)]"}`}
+          onClick={() => setTab("redteam")}
+          type="button"
+          data-testid="tab-redteam"
+        >
+          Red team
+        </button>
       </div>
 
       {error ? (
@@ -183,7 +221,60 @@ export function LensApp() {
         </p>
       ) : null}
 
-      {tab === "scan" ? (
+      {tab === "redteam" ? (
+        <section className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <p className="max-w-2xl text-sm leading-6 text-[var(--muted)]">
+              The red-team agent generates mutations, encodings, paraphrases, and multilingual variants,
+              then measures how many slip through before and after hardening.
+            </p>
+            <button
+              type="button"
+              data-testid="redteam-button"
+              disabled={busy}
+              onClick={() => void runRedTeam()}
+              className="rounded-full bg-[var(--accent)] px-5 py-2 text-sm font-medium text-[#042018] disabled:opacity-50"
+            >
+              {busy ? "Running…" : "Run red team"}
+            </button>
+          </div>
+          {redteam ? (
+            <div className="mt-4 grid gap-4 md:grid-cols-3" data-testid="redteam-results">
+              <article className="rounded-xl border border-[var(--line)] p-4">
+                <p className="text-xs uppercase tracking-[0.2em] text-[var(--muted)]">Variants</p>
+                <p className="mt-2 text-3xl font-semibold" data-testid="redteam-variants">
+                  {redteam.variantCount}
+                </p>
+              </article>
+              <article className="rounded-xl border border-[var(--danger)] p-4">
+                <p className="text-xs uppercase tracking-[0.2em] text-[var(--muted)]">Slipped before</p>
+                <p className="mt-2 text-3xl font-semibold" data-testid="redteam-before">
+                  {redteam.slippedBefore}
+                </p>
+              </article>
+              <article className="rounded-xl border border-[var(--accent)] p-4">
+                <p className="text-xs uppercase tracking-[0.2em] text-[var(--muted)]">Slipped after</p>
+                <p className="mt-2 text-3xl font-semibold" data-testid="redteam-after">
+                  {redteam.slippedAfter}
+                </p>
+              </article>
+              <div className="md:col-span-3">
+                <p className="text-sm text-[var(--muted)]">{redteam.note}</p>
+                <p className="mt-2 text-sm">
+                  LLM generation {redteam.llmUsed ? "used" : "skipped, deterministic variants only"}.
+                </p>
+                <ul className="mt-3 space-y-2">
+                  {redteam.proposedRules.map((rule) => (
+                    <li key={rule.id} className="rounded-lg border border-[var(--line)] p-2 text-sm">
+                      {rule.reason}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          ) : null}
+        </section>
+      ) : tab === "scan" ? (
         <section className="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
           <div className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4">
             <div className="mb-3 flex flex-wrap gap-2">

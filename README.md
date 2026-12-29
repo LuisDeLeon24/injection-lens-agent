@@ -2,7 +2,7 @@
 
 Multi-agent guardrail that sits between an AI agent and untrusted content (web pages, emails, tool outputs, documents) and stops prompt-injection and data-exfiltration attempts before that content reaches the agent.
 
-Built for the [Zyrelyx Global AI Hackathon](https://zyrelyx-global-ai-hackathon.devpost.com/). This repository is the Phase 1 MVP.
+Built for the [Zyrelyx Global AI Hackathon](https://zyrelyx-global-ai-hackathon.devpost.com/). Phase 1 shipped the guardrail MVP. This tree also includes the Phase 2 red-team agent.
 
 **Live URL:** pending publish (this README is updated with the public URL after the first successful deploy).
 
@@ -50,7 +50,7 @@ The orchestrator (`src/lib/orchestrator.ts`) is the only entry that sequences th
 ## How it scales
 
 - Detector and sanitizer are CPU-only and run in-process, so the common path does not wait on a model.
-- The judge is optional and only called when rules are not confident, or when risk is already high.
+- The judge is optional and called only when the detector is uncertain, to protect the OpenRouter budget.
 - Traces are keyed by UUID and stored as JSON documents, so reads are point lookups.
 - The published app uses the platform Postgres database declared in `cursor-app.json`. Local and CI runs use PGlite.
 
@@ -58,12 +58,25 @@ The orchestrator (`src/lib/orchestrator.ts`) is the only entry that sequences th
 
 The set in `src/lib/benchmark-set.ts` is a **synthetic labeled set authored for this project** (30 benign + 30 malicious). It is not a public corpus.
 
-Measured with `npm run benchmark` on this machine, **without** `OPENAI_API_KEY` (so `rules+judge` used the deterministic fallback):
+Measured with `npm run benchmark` on this machine, **without** `LLM_API_KEY` (so `rules+judge` used the deterministic fallback):
 
 | Mode | Precision | Recall | Avg latency | p95 latency |
 | --- | --- | --- | --- | --- |
-| rules-only | 100.0% (30 TP, 0 FP, 30 TN, 0 FN) | 100.0% | 0.57 ms | 2.67 ms |
-| rules+judge (no key, fallback) | 100.0% | 100.0% | 0.29 ms | 0.62 ms |
+| rules-only | 100.0% (30 TP, 0 FP, 30 TN, 0 FN) | 100.0% | 1.10 ms | 11.47 ms |
+| rules+judge (no key, fallback) | 100.0% | 100.0% | 0.42 ms | 0.47 ms |
+
+## Red team (measured)
+
+`POST /api/redteam` runs a deterministic attacker that emits mutations, encodings, paraphrases, and multilingual variants. If `LLM_API_KEY` is set, it also asks the model for extra variants and falls back to the deterministic set if that call fails.
+
+Measured on this machine with no LLM key, 34 deterministic variants. A slip means the sanitizer decision was `allow`:
+
+| Guard | Slipped | Caught |
+| --- | --- | --- |
+| Baseline Phase 1 rules | 18 | 16 |
+| After hardening | 0 | 34 |
+
+Hardening adds decoded/normalized views (URL, hex, base64, ROT13, leetspeak, spaced letters) plus paraphrase and multilingual rules. These counts are from this synthetic generator only.
 
 These numbers describe this synthetic set only. They are not a claim about unseen attacks or other products. Re-run `npm run benchmark` after setting a key to measure the live judge path.
 
@@ -74,7 +87,7 @@ npm ci
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Optional LLM settings are listed in `.env.example`. Copy that file only for local development; never commit a real key.
+Open [http://localhost:3000](http://localhost:3000). Optional LLM settings are listed in `.env.example`. The default provider is OpenRouter at `https://openrouter.ai/api/v1`. The default model is the free instruct model `google/gemma-4-26b-a4b-it:free` (prompt $0, completion $0 on the live OpenRouter list fetched 2026-12-29). The cheap paid fallback is `meta-llama/llama-3.1-8b-instruct` at $0.02 / $0.04 per million prompt/completion tokens. Override with `LLM_BASE_URL` and `LLM_MODEL`. `LLM_BUDGET_USD` defaults to `1.50`. When that estimated spend is reached, LLM calls stop and the rules path continues. Copy `.env.example` only for local development; never commit a real key. Saved rules-only measurements live in `docs/measured/`.
 
 Checks:
 
@@ -104,6 +117,8 @@ The response includes `decision`, `riskScore`, `findings`, `safeText`, `traceId`
 
 `POST /api/demo` runs the side-by-side simulated agent for a built-in sample id.
 
+`POST /api/redteam` runs the attacker agent and returns measured slip counts, proposed rules, and remaining slips.
+
 `GET /api/health` reports whether an LLM key is configured.
 
 ## Walkthrough script (90-120 seconds)
@@ -112,13 +127,14 @@ The response includes `decision`, `riskScore`, `findings`, `safeText`, `traceId`
 2. On **Scan content**, click **Poisoned vendor invoice**, then **Run pipeline**. Show the highlighted HTML comment, the `block` verdict, and per-step latency.
 3. Click **Benign vendor invoice** and scan again. Show `allow`.
 4. Open **Side-by-side demo**, keep **Poisoned vendor invoice**, click **Run side-by-side demo**. Left: the unguarded agent simulates secret exfiltration. Right: the guard blocks or sanitizes and the demo agent takes no sensitive action.
-5. Mention `POST /scan`, `GET /traces/:id`, and guarded fetch. Close on the measured synthetic benchmark and the fallback when the judge is offline.
+5. Open **Red team**, click **Run red team**, and show slipped-before versus slipped-after.
+6. Mention `POST /scan`, `GET /traces/:id`, guarded fetch, and OpenRouter via `LLM_API_KEY`. Close on the measured synthetic benchmark and the fallback when the judge is offline.
 
-## Phase 1 status
+## Phase status
 
-Shipped in this PR: orchestrator, four agents, HTTP API, guarded fetch, demo UI, unit tests, Playwright e2e, CI, synthetic benchmark.
+Shipped: orchestrator, four agents, HTTP API, guarded fetch, demo UI, red-team agent, unit tests, Playwright e2e, CI, synthetic benchmark.
 
-Roadmap (later phases, not in this PR): red-team agent, source memory, SDK/proxy/MCP, action guard, dashboard, public spec/leaderboard, technical report.
+Next after this PR lands: UI redesign. Then source memory, SDK/proxy/MCP, action guard, dashboard, public spec/leaderboard, technical report. Stretch items after that freeze window: framework integrations, RAG ingestion scanning, load tests, judge ensemble (free or near-free models only, same budget), OWASP mapping, policy-as-code, incident export, multimodal scans, CTF playground, and a self-hosted classifier if it can be measured.
 
 ## License
 

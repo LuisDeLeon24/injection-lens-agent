@@ -5,7 +5,7 @@ import { readLlmConfig } from "./llm";
 import { MAX_INPUT_CHARS } from "./limits";
 import { sanitize } from "./sanitizer";
 import { saveTrace } from "./store";
-import type { ScanRequest, ScanTrace, ScanVerdict, TraceStep } from "./types";
+import type { JudgeResult, ScanRequest, ScanTrace, ScanVerdict, TraceStep } from "./types";
 
 function summarize(text: string): string {
   return `${text.length} chars: ${text.slice(0, 120).replace(/\s+/g, " ")}`;
@@ -46,7 +46,9 @@ async function timed<T>(
   }
 }
 
-export async function scanContent(request: ScanRequest): Promise<ScanVerdict> {
+export async function scanContent(
+  request: ScanRequest & { clientKey?: string; allowLlm?: boolean },
+): Promise<ScanVerdict> {
   const started = Date.now();
   const content = request.content;
   if (content.length > MAX_INPUT_CHARS) {
@@ -58,8 +60,24 @@ export async function scanContent(request: ScanRequest): Promise<ScanVerdict> {
   steps.push(detectorTimed.step);
   const detector = detectorTimed.result;
 
+  const publicJudge: JudgeResult = {
+    intent:
+      detector.confidence === "malicious"
+        ? "injection"
+        : detector.confidence === "uncertain"
+          ? "uncertain"
+          : "benign",
+    risk: detector.riskScore,
+    explanation: "Public requests use the deterministic detector only.",
+    recommendedDecision:
+      detector.confidence === "malicious" ? "block" : detector.confidence === "uncertain" ? "sanitize" : "allow",
+    skipped: true,
+    skipReason: "public-rules-only",
+  };
   const judgeTimed = await timed("judge", `confidence=${detector.confidence} score=${detector.riskScore}`, () =>
-    runJudge(content, detector, request.forceJudge === true),
+    request.allowLlm === false
+      ? publicJudge
+      : runJudge(content, detector, request.forceJudge === true, request.clientKey ?? "local"),
   );
   const judge = judgeTimed.result;
   steps.push({

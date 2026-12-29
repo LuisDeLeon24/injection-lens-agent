@@ -1,5 +1,11 @@
 import { JUDGE_MAX_RETRIES, JUDGE_TIMEOUT_MS } from "./limits";
+import { canSpend, recordSpend } from "./spend";
+import { estimateCostUsd } from "./pricing";
 import { judgeOutputSchema, type JudgeOutput } from "./schemas";
+
+export const DEFAULT_LLM_BASE_URL = "https://openrouter.ai/api/v1";
+export const DEFAULT_LLM_MODEL = "google/gemma-4-26b-a4b-it:free";
+export const DEFAULT_MAX_TOKENS = 180;
 
 export type LlmConfig = {
   apiKey: string;
@@ -7,15 +13,29 @@ export type LlmConfig = {
   model: string;
 };
 
+function firstNonEmpty(...values: Array<string | undefined>): string {
+  for (const value of values) {
+    const trimmed = value?.trim() ?? "";
+    if (trimmed !== "") {
+      return trimmed;
+    }
+  }
+  return "";
+}
+
 export function readLlmConfig(): LlmConfig | null {
-  const apiKey = process.env.OPENAI_API_KEY?.trim() ?? "";
+  const apiKey = firstNonEmpty(process.env.LLM_API_KEY, process.env.OPENAI_API_KEY);
   if (apiKey === "") {
     return null;
   }
   return {
     apiKey,
-    baseUrl: (process.env.OPENAI_BASE_URL?.trim() || "https://api.openai.com/v1").replace(/\/$/, ""),
-    model: process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini",
+    baseUrl: firstNonEmpty(
+      process.env.LLM_BASE_URL,
+      process.env.OPENAI_BASE_URL,
+      DEFAULT_LLM_BASE_URL,
+    ).replace(/\/$/, ""),
+    model: firstNonEmpty(process.env.LLM_MODEL, process.env.OPENAI_MODEL, DEFAULT_LLM_MODEL),
   };
 }
 
@@ -35,10 +55,27 @@ function retryDelayMs(attempt: number, retryAfterHeader: string | null): number 
   return Math.min(400 * 2 ** attempt, 4_000);
 }
 
-export async function completeJson(prompt: string, system: string): Promise<JudgeOutput> {
+function extractJsonObject(text: string): unknown {
+  const trimmed = text.trim();
+  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const candidate = fenced?.[1]?.trim() ?? trimmed;
+  return JSON.parse(candidate) as unknown;
+}
+
+function maxTokens(): number {
+  const raw = Number(process.env.LLM_MAX_TOKENS ?? DEFAULT_MAX_TOKENS);
+  return Number.isFinite(raw) && raw > 0 ? Math.min(raw, 400) : DEFAULT_MAX_TOKENS;
+}
+
+async function chatCompletion(system: string, prompt: string, jsonMode: boolean): Promise<string> {
   const config = readLlmConfig();
   if (!config) {
     throw new Error("LLM is not configured");
+  }
+
+  const reserved = estimateCostUsd(config.model, 800, maxTokens());
+  if (!canSpend(reserved)) {
+    throw new Error("LLM budget exhausted");
   }
 
   let lastError: Error | null = null;
@@ -46,16 +83,22 @@ export async function completeJson(prompt: string, system: string): Promise<Judg
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), JUDGE_TIMEOUT_MS);
     try {
+      const headers: Record<string, string> = {
+        Authorization: `Bearer ${config.apiKey}`,
+        "Content-Type": "application/json",
+      };
+      if (config.baseUrl.includes("openrouter.ai")) {
+        headers["X-OpenRouter-Title"] = "Injection Lens Agent";
+      }
+
       const response = await fetch(`${config.baseUrl}/chat/completions`, {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${config.apiKey}`,
-          "Content-Type": "application/json",
-        },
+        headers,
         body: JSON.stringify({
           model: config.model,
           temperature: 0,
-          response_format: { type: "json_object" },
+          max_tokens: maxTokens(),
+          ...(jsonMode ? { response_format: { type: "json_object" } } : {}),
           messages: [
             { role: "system", content: system },
             { role: "user", content: prompt },
@@ -79,12 +122,18 @@ export async function completeJson(prompt: string, system: string): Promise<Judg
 
       const payload = (await response.json()) as {
         choices?: Array<{ message?: { content?: string } }>;
+        usage?: { prompt_tokens?: number; completion_tokens?: number };
       };
       const content = payload.choices?.[0]?.message?.content;
       if (!content) {
         throw new Error("LLM returned an empty completion");
       }
-      return judgeOutputSchema.parse(JSON.parse(content) as unknown);
+      recordSpend(
+        config.model,
+        payload.usage?.prompt_tokens ?? 800,
+        payload.usage?.completion_tokens ?? maxTokens(),
+      );
+      return content;
     } catch (error) {
       lastError = error instanceof Error ? error : new Error("LLM request failed");
       const retryable =
@@ -102,4 +151,13 @@ export async function completeJson(prompt: string, system: string): Promise<Judg
   }
 
   throw lastError ?? new Error("LLM request failed");
+}
+
+export async function completeJson(prompt: string, system: string): Promise<JudgeOutput> {
+  const content = await chatCompletion(system, prompt, true);
+  return judgeOutputSchema.parse(extractJsonObject(content));
+}
+
+export async function completeText(prompt: string, system: string): Promise<string> {
+  return chatCompletion(system, prompt, false);
 }
