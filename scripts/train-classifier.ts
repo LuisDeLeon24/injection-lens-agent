@@ -142,7 +142,7 @@ async function main() {
     ...fitted,
     sanitizeThreshold: best.threshold,
     blockThreshold: Math.min(0.92, best.threshold + 0.2),
-    trainedOn: "deepset train + deduped jackhhao train + project benign rows; 5-fold CV; deepset test excluded",
+    trainedOn: "deepset train + deduped jackhhao train; project fixtures held out; 5-fold CV; deepset test excluded",
   };
   writeFileSync("src/lib/classifier/weights.json", `${JSON.stringify(model)}\n`);
   writeFileSync(

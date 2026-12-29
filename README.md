@@ -163,7 +163,7 @@ The response includes `decision`, `riskScore`, `findings`, `safeText`, `traceId`
 3. In the scanner, click **Poisoned vendor invoice**, then **Run pipeline**. Show the highlighted HTML comment, the verdict, the risk gauge, and the clean copy. Click **Benign vendor invoice** and scan again to show `allow`.
 4. Scan **Spanish instruction override** and **Fullwidth encoded override** to show multilingual rules and normalization steps.
 5. Use **Guarded fetch** on the built-in hidden CSS fixture URL, then look up the trace id in the trace viewer.
-6. Show the public-corpus test score: 116 rows, recall 1.7%, false-positive rate 0%. Then show the saved red-team chart: 34 synthetic variants, 18 slipped before hardening, 0 after. These are separate measurements.
+6. Show the public-corpus test scores side by side: rules-only recall 1.7% and false-positive rate 0%; shipped rules+classifier recall 63.3% and false-positive rate 3.6%. Say the test split was scored three times during development. Then show the saved red-team chart: 34 synthetic variants, 18 slipped before hardening, 0 after. These are separate measurements.
 7. Mention `POST /scan`, `GET /traces/:id`, guarded fetch, and OpenRouter via `LLM_API_KEY`. Close on the fallback when the judge is offline.
 
 ## Phase status
