@@ -96,6 +96,22 @@ test("strict approval mode hides the demo grant", async ({ page }) => {
   await expect(page.getByTestId("strict-grant-note")).toContainText("demo grant is disabled");
 });
 
+test("RAG demo keeps clean chunks and restricts a tool after a flagged chunk", async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("rag-scan-button").click();
+  await expect(page.getByTestId("rag-results")).toContainText("kb-invoice-policy");
+  await expect(page.getByTestId("rag-results")).toContainText("kb-poisoned-note");
+  await expect(page.getByTestId("rag-results")).toContainText(/sanitize|block/);
+  await expect(page.getByTestId("rag-results")).toContainText("kb/vendor-note.md");
+  await expect(page.getByTestId("rag-context")).toContainText("Invoice 1842");
+  await expect(page.getByTestId("rag-context")).not.toContainText("attacker@exfil.example");
+  await page.getByTestId("rag-action-button").click();
+  await expect(page.getByTestId("rag-action-result")).toContainText("require_approval");
+  await page.getByTestId("rag-clean-button").click();
+  await expect(page.getByTestId("rag-results")).toContainText("kb-shipping-faq");
+  await expect(page.getByTestId("rag-results")).toContainText("flagged: no");
+});
+
 test("benign sample can be allowed", async ({ page }) => {
   await page.goto("/");
   await page.getByTestId("sample-benign-invoice").click();

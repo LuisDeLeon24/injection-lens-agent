@@ -8,6 +8,7 @@ import {
 import { evaluateAction } from "@/lib/action-guard/evaluate";
 import { enforceRateLimit, jsonError, readJsonBody, rejectUnsafeMutation } from "@/lib/http";
 import { scanContent } from "@/lib/orchestrator";
+import { loadRagScan } from "@/lib/rag/store";
 import { missingRecordMessage, recordReceipt } from "@/lib/receipts";
 import { actionRequestSchema } from "@/lib/schemas";
 import { ensureSession, withSessionCookie } from "@/lib/session";
@@ -44,10 +45,22 @@ export async function POST(request: Request): Promise<Response> {
   const session = ensureSession(request);
 
   try {
-    const content = parsed.data.content ?? "";
+    let content = parsed.data.content ?? "";
     let contentDecision: Decision = "block";
     let findings: Finding[] = [];
     let traceId = parsed.data.traceId ?? "";
+    let retrievedFlagged = false;
+
+    if (parsed.data.ragId) {
+      const ragScan = loadRagScan(parsed.data.ragId, session.sessionKey);
+      if (!ragScan) {
+        return withSessionCookie(jsonError("RAG scan not found for this session", 404), session.setCookie);
+      }
+      retrievedFlagged = ragScan.result.retrievedFlagged;
+      if (content === "") {
+        content = ragScan.result.context;
+      }
+    }
 
     if (parsed.data.traceId) {
       const trace = await getTrace(parsed.data.traceId);
@@ -69,8 +82,13 @@ export async function POST(request: Request): Promise<Response> {
       if (!parsed.data.traceId) {
         traceId = scanned.traceId;
       }
+    } else if (parsed.data.ragId) {
+      contentDecision = retrievedFlagged ? "allow" : "block";
     } else if (!parsed.data.traceId) {
-      return withSessionCookie(jsonError("Action guard requires content or a traceId from this session", 400), session.setCookie);
+      return withSessionCookie(
+        jsonError("Action guard requires content, a traceId, or a ragId from this session", 400),
+        session.setCookie,
+      );
     }
 
     if (parsed.data.tool === "http_get" || parsed.data.tool === "http_post") {
@@ -104,7 +122,11 @@ export async function POST(request: Request): Promise<Response> {
       sessionKey: session.sessionKey,
       tool: parsed.data.tool,
       argsHash: hashCanonical(parsed.data.args),
-      contentHash: contentOnly ? hashCanonical(content) : hashCanonical({ content, traceId }),
+      contentHash: parsed.data.ragId
+        ? hashCanonical({ content, traceId: contentOnly ? "" : traceId, ragId: parsed.data.ragId, retrievedFlagged })
+        : contentOnly
+          ? hashCanonical(content)
+          : hashCanonical({ content, traceId }),
       traceId: contentOnly ? "" : traceId,
     };
 
@@ -184,6 +206,7 @@ export async function POST(request: Request): Promise<Response> {
       content,
       approvalBinding: binding,
       issuePending: !pendingId,
+      retrievedFlagged,
     });
 
     if (result.pendingId) {
