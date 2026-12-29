@@ -63,7 +63,7 @@ function main() {
       split: "full snapshot",
       measured: true,
       trainedOnThatCorpus: false,
-      note: "Untouched public test. Scored once. Not used for training or selection.",
+      note: "Not used for training or tuning. Later regression reruns kept the 0% false-positive rate. Rules-only recall was 2296 of 12541 attacks on the first run and 2295 of 12541 on both later reruns.",
       scores: spml.rulesOnly.scores,
     },
     {
@@ -72,7 +72,7 @@ function main() {
       split: "full snapshot",
       measured: true,
       trainedOnThatCorpus: false,
-      note: "Untouched public test of the frozen shipped model. Scored once.",
+      note: "Not used for training or tuning. Later regression reruns gave the same rates.",
       scores: spml.shipped.scores,
     },
   ];

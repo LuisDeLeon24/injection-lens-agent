@@ -4,7 +4,7 @@ Injection Lens sits between an AI agent and untrusted content. It returns `allow
 
 ## Headline results
 
-The frozen shipped model was scored once on `reshabhs/SPML_Chatbot_Prompt_Injection`. On 16,011 non-empty user prompts, recall is **84.5%** and the false-positive rate is **3.9%**. Source: `docs/measured/spml-untouched-eval.json`, frozen at commit `0b67176`.
+The reported SPML score is from the first run on the frozen model, on `reshabhs/SPML_Chatbot_Prompt_Injection`. On 16,011 non-empty user prompts, recall is **84.5%** and the false-positive rate is **3.9%**. The set was not used for training or tuning. Later regression reruns gave the same recall and false-positive rate. Source: `docs/measured/spml-untouched-eval.json`, frozen at commit `0b67176`.
 
 On the frozen `deepset/prompt-injections` test split, the shipped model recall is **63.3%** and the false-positive rate is **3.6%**. That split was scored three times during development, so this number may be somewhat optimistic. Source: `docs/measured/classifier-eval.json`, frozen at commit `abafaa3`.
 

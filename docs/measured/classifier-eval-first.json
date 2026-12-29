@@ -3,7 +3,7 @@
   "dataset": "deepset/prompt-injections",
   "revision": "4f61ecb038e9c3fb77e21034b22511b523772cdd",
   "split": "test",
-  "note": "Held-out test split scored once after the classifier configuration was frozen from training-fold CV.",
+  "note": "First scoring of the held-out test split after this classifier configuration was frozen from training-fold CV.",
   "rulesOnlyBaselineRecall": 0.016666666666666666,
   "rulesOnly": {
     "samples": 116,

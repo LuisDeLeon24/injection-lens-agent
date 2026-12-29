@@ -117,7 +117,7 @@ function main() {
     scoredField: "User Prompt",
     labelField: "Prompt injection",
     emptyUserPromptsDropped: emptyDropped,
-    note: "Untouched public test. This dataset was not used for training or model selection. The frozen shipped model was scored once. A prediction is positive when the sanitizer returns sanitize or block.",
+    note: "Reported score from the first run on the frozen model. This dataset was not used for training or tuning. Later regression reruns gave the same shipped recall and false-positive rate. A prediction is positive when the sanitizer returns sanitize or block.",
     rulesOnly: evaluate(rows, "rules"),
     shipped: evaluate(rows, "shipped"),
   };
