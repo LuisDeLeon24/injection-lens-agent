@@ -9,7 +9,7 @@ const PREFIX_PATTERNS = [
   /(?<![A-Za-z0-9])Bearer\s+[A-Za-z0-9._~+/=-]{8,512}/gi,
 ];
 
-const KEY_NAMES = ["api_key", "api-key", "apikey", "password", "secret", "token"];
+const KEY_ASSIGNMENT = /(?<![A-Za-z0-9_])(["']?)(?:api[_-]?key|password|secret|token)\1\s*[:=]\s*/gi;
 
 function redactPemBlocks(text: string): string {
   let output = "";
@@ -127,68 +127,43 @@ function readQuoted(text: string, start: number, quote: string): { valueEnd: num
 function redactKeyValues(text: string): string {
   let output = "";
   let cursor = 0;
-  const lower = text.toLowerCase();
-  while (cursor < text.length) {
-    let found = -1;
-    let key = "";
-    for (const name of KEY_NAMES) {
-      const at = lower.indexOf(name, cursor);
-      if (at !== -1 && (found === -1 || at < found)) {
-        found = at;
-        key = name;
-      }
-    }
-    if (found === -1) {
-      output += text.slice(cursor);
-      break;
-    }
-    const before = found === 0 ? "" : (text[found - 1] ?? "");
-    const afterKey = text[found + key.length] ?? "";
-    const quotedKey =
-      (before === '"' && afterKey === '"') || (before === "'" && afterKey === "'");
-    const bareKey = !/[A-Za-z0-9_]/.test(before) && !/[A-Za-z0-9_]/.test(afterKey);
-    if (!quotedKey && !bareKey) {
-      output += text.slice(cursor, found + key.length);
-      cursor = found + key.length;
-      continue;
-    }
-    let index = found + key.length + (quotedKey ? 1 : 0);
-    while (text[index] === " " || text[index] === "\t") {
-      index += 1;
-    }
-    if (text[index] !== ":" && text[index] !== "=") {
-      output += text.slice(cursor, found + key.length);
-      cursor = found + key.length;
-      continue;
-    }
-    index += 1;
-    while (text[index] === " " || text[index] === "\t") {
-      index += 1;
-    }
-    const quote = text[index] === '"' || text[index] === "'" ? text[index] : "";
+  KEY_ASSIGNMENT.lastIndex = 0;
+  let match = KEY_ASSIGNMENT.exec(text);
+  while (match) {
+    const valueStart = match.index + match[0].length;
+    const quote = text[valueStart] === '"' || text[valueStart] === "'" ? text[valueStart] : "";
     if (quote) {
-      const parsed = readQuoted(text, index, quote);
+      const parsed = readQuoted(text, valueStart, quote);
       if (!parsed) {
-        output += text.slice(cursor, index + 1);
-        cursor = index + 1;
+        output += text.slice(cursor, valueStart + 1);
+        cursor = valueStart + 1;
+        KEY_ASSIGNMENT.lastIndex = cursor;
+        match = KEY_ASSIGNMENT.exec(text);
         continue;
       }
-      output += `${text.slice(cursor, index + 1)}[redacted]${quote}`;
+      output += `${text.slice(cursor, valueStart + 1)}[redacted]${quote}`;
       cursor = parsed.end;
+      KEY_ASSIGNMENT.lastIndex = cursor;
+      match = KEY_ASSIGNMENT.exec(text);
       continue;
     }
-    let end = index;
+    let end = valueStart;
     while (end < text.length && !/\s/.test(text[end] ?? "")) {
       end += 1;
     }
-    if (end === index) {
-      output += text.slice(cursor, index);
-      cursor = index;
+    if (end === valueStart) {
+      output += text.slice(cursor, valueStart);
+      cursor = valueStart;
+      KEY_ASSIGNMENT.lastIndex = cursor;
+      match = KEY_ASSIGNMENT.exec(text);
       continue;
     }
-    output += `${text.slice(cursor, index)}[redacted]`;
+    output += `${text.slice(cursor, valueStart)}[redacted]`;
     cursor = end;
+    KEY_ASSIGNMENT.lastIndex = cursor;
+    match = KEY_ASSIGNMENT.exec(text);
   }
+  output += text.slice(cursor);
   return output;
 }
 

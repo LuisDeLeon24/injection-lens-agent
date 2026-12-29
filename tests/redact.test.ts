@@ -43,6 +43,8 @@ describe("secret redaction", () => {
       "eyJ".repeat(Math.ceil(80_000 / 3)).slice(0, 80_000),
       "a.".repeat(40_000),
       "a-".repeat(40_000),
+      'password="'.repeat(8_000),
+      "'password': '".repeat(Math.ceil(80_000 / 13)).slice(0, 80_000),
     ];
     for (const input of inputs) {
       const started = Date.now();

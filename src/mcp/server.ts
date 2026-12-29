@@ -1,6 +1,5 @@
 import { createInterface } from "node:readline";
-import { hashCanonical, issueApproval, persistIssuedApproval } from "../lib/action-guard/approvals";
-import { grantPendingApproval, guardToolCall, type GuardedToolResult } from "../lib/guard";
+import { grantPendingApproval, guardToolCall } from "../lib/guard";
 import { scanContent } from "../lib/orchestrator";
 
 const PROTOCOL_VERSION = "2025-11-25";
@@ -80,38 +79,6 @@ function hasSessionArgument(args: Record<string, unknown>): boolean {
   return SESSION_ARG_KEYS.some((key) => key in nested);
 }
 
-async function requireMcpApproval(
-  guarded: GuardedToolResult,
-  tool: string,
-  args: Record<string, unknown>,
-  content: string,
-): Promise<GuardedToolResult> {
-  if (tool !== "send_email" && tool !== "http_post") {
-    return guarded;
-  }
-  if (guarded.action.verdict === "block" || guarded.action.verdict === "require_approval") {
-    return guarded;
-  }
-  const pendingId = issueApproval({
-    sessionKey: "mcp",
-    tool,
-    argsHash: hashCanonical(args),
-    contentHash: hashCanonical(content),
-    traceId: guarded.scan.traceId,
-  });
-  await persistIssuedApproval(pendingId);
-  return {
-    ...guarded,
-    invoked: false,
-    action: {
-      verdict: "require_approval",
-      reason: "MCP cannot know what its client has read, so send_email and http_post need human approval.",
-      pendingId,
-      provenance: guarded.action.provenance,
-    },
-  };
-}
-
 async function callTool(name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
   try {
     if (name === "scan") {
@@ -149,9 +116,9 @@ async function callTool(name: string, args: Record<string, unknown>): Promise<Re
         clientKey: "mcp",
         pendingId,
         allowLlm: false,
+        alwaysRequireApproval: tool === "send_email" || tool === "http_post",
       });
-      const decided = pendingId ? guarded : await requireMcpApproval(guarded, tool, toolArgs, content);
-      return textResult(decided, decided.action.verdict === "block");
+      return textResult(guarded, guarded.action.verdict === "block");
     }
     if (name === "approve") {
       const pendingId = typeof args.pendingId === "string" ? args.pendingId : "";

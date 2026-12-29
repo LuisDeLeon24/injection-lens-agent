@@ -29,6 +29,7 @@ export type ActionRequest = {
   issuePending?: boolean;
   retrievedFlagged?: boolean;
   documentInSession?: boolean;
+  alwaysRequireApproval?: boolean;
 };
 
 export type ActionResult = {
@@ -193,7 +194,8 @@ export function evaluateAction(request: ActionRequest): ActionResult {
 
     if (
       approvalRequired(request.tool, configured) &&
-      (request.contentDecision === "sanitize" ||
+      (request.alwaysRequireApproval === true ||
+        request.contentDecision === "sanitize" ||
         request.findings.length > 0 ||
         request.retrievedFlagged === true ||
         request.documentInSession === true)
@@ -205,13 +207,21 @@ export function evaluateAction(request: ActionRequest): ActionResult {
         request.findings.length === 0;
       const retrievedOnly =
         request.retrievedFlagged === true && request.contentDecision === "allow" && request.findings.length === 0;
+      const mcpOnly =
+        request.alwaysRequireApproval === true &&
+        request.documentInSession !== true &&
+        request.retrievedFlagged !== true &&
+        request.contentDecision === "allow" &&
+        request.findings.length === 0;
       return {
         verdict: "require_approval",
-        reason: documentOnly
-          ? "An uploaded document is in this session, so sending needs approval."
-          : retrievedOnly
-            ? "A retrieved chunk was flagged, so this irreversible action needs one-time human approval."
-            : "Untrusted content was seen, so this irreversible action needs one-time human approval.",
+        reason: mcpOnly
+          ? "MCP cannot know what its client has read, so send_email and http_post need human approval."
+          : documentOnly
+            ? "An uploaded document is in this session, so sending needs approval."
+            : retrievedOnly
+              ? "A retrieved chunk was flagged, so this irreversible action needs one-time human approval."
+              : "Untrusted content was seen, so this irreversible action needs one-time human approval.",
         pendingId:
           request.issuePending === false
             ? undefined

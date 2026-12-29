@@ -22,6 +22,7 @@ export type GuardedToolRequest = {
   pendingId?: string;
   allowLlm?: boolean;
   priorOutputFlagged?: boolean;
+  alwaysRequireApproval?: boolean;
   invoke?: (args: Record<string, unknown>, safeText: string) => Promise<unknown> | unknown;
 };
 
@@ -90,11 +91,26 @@ export async function guardToolCall(request: GuardedToolRequest): Promise<Guarde
       issuePending: !request.pendingId,
       retrievedFlagged: request.priorOutputFlagged === true || sessionFlags.retrievedFlagged,
       documentInSession: sessionFlags.documentInSession,
+      alwaysRequireApproval: request.alwaysRequireApproval === true,
     });
     if (action.pendingId) {
       await persistIssuedApproval(action.pendingId);
     }
     if (request.pendingId) {
+      if (action.verdict === "block") {
+        return {
+          scan: {
+            traceId: scan.traceId,
+            decision: scan.decision,
+            riskScore: scan.riskScore,
+            findings: scan.findings,
+            safeText: scan.safeText,
+            memoryHit: scan.memoryHit,
+          },
+          action,
+          invoked: false,
+        };
+      }
       const pending = await loadStoredApproval(request.pendingId);
       if (!pending?.granted) {
         return {
