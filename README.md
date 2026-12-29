@@ -258,7 +258,7 @@ MCP server over stdio:
 npm run mcp
 ```
 
-It exposes `scan`, `guard`, and `approve`. `approve` grants a pending id only when the caller presents `APPROVER_TOKEN`.
+It exposes `scan`, `guard`, and `approve`. `approve` grants a pending id only when the caller presents `APPROVER_TOKEN`. The MCP server cannot know what its client has read, including a document uploaded on the web, so `send_email` and `http_post` through MCP always require human approval at minimum. A stricter decision such as `block` stays in place. The guard tool does not accept a session id, because the model could choose it.
 
 Runnable examples, with no API key:
 

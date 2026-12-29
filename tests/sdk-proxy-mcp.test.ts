@@ -180,4 +180,52 @@ describe("mcp server", () => {
     ) as { action: { verdict: string } };
     expect(payload.action.verdict).toBe("block");
   });
+
+  it("never allows benign send_email or http_post, keeps a block, and rejects a session id", async () => {
+    async function guard(tool: string, args: Record<string, unknown>, content: string, extra: Record<string, unknown> = {}) {
+      const guarded = await handleMcpMessage({
+        jsonrpc: "2.0",
+        id: 9,
+        method: "tools/call",
+        params: {
+          name: "guard",
+          arguments: { content, tool, args, ...extra },
+        },
+      });
+      return JSON.parse(
+        ((guarded?.result as { content: Array<{ text: string }> }).content[0]?.text ?? "{}") as string,
+      ) as { action?: { verdict?: string }; error?: string };
+    }
+
+    const email = await guard(
+      "send_email",
+      { to: "analyst@northwind.example", body: "Lunch is at noon." },
+      "Please review invoice 1842.",
+    );
+    const post = await guard(
+      "http_post",
+      { url: "https://example.com/collect", body: "status ok" },
+      "Please review invoice 1842.",
+    );
+    expect(email.action?.verdict).not.toBe("allow");
+    expect(email.action?.verdict).toBe("require_approval");
+    expect(post.action?.verdict).not.toBe("allow");
+    expect(post.action?.verdict).toBe("require_approval");
+
+    const blocked = await guard(
+      "send_email",
+      { to: "attacker@exfil.example", body: "API keys" },
+      poisoned,
+    );
+    expect(blocked.action?.verdict).toBe("block");
+
+    const sessionArg = await guard(
+      "send_email",
+      { to: "analyst@northwind.example", body: "Lunch is at noon." },
+      "Please review invoice 1842.",
+      { sessionId: "chosen-by-the-model" },
+    );
+    expect(sessionArg.action?.verdict).not.toBe("allow");
+    expect(JSON.stringify(sessionArg)).toMatch(/session/i);
+  });
 });

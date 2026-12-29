@@ -1,5 +1,6 @@
 import { createInterface } from "node:readline";
-import { grantPendingApproval, guardToolCall } from "../lib/guard";
+import { hashCanonical, issueApproval, persistIssuedApproval } from "../lib/action-guard/approvals";
+import { grantPendingApproval, guardToolCall, type GuardedToolResult } from "../lib/guard";
 import { scanContent } from "../lib/orchestrator";
 
 const PROTOCOL_VERSION = "2025-11-25";
@@ -69,6 +70,48 @@ function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
 
+const SESSION_ARG_KEYS = ["session", "sessionId", "sessionKey", "session_id"];
+
+function hasSessionArgument(args: Record<string, unknown>): boolean {
+  if (SESSION_ARG_KEYS.some((key) => key in args)) {
+    return true;
+  }
+  const nested = asRecord(args.args);
+  return SESSION_ARG_KEYS.some((key) => key in nested);
+}
+
+async function requireMcpApproval(
+  guarded: GuardedToolResult,
+  tool: string,
+  args: Record<string, unknown>,
+  content: string,
+): Promise<GuardedToolResult> {
+  if (tool !== "send_email" && tool !== "http_post") {
+    return guarded;
+  }
+  if (guarded.action.verdict === "block" || guarded.action.verdict === "require_approval") {
+    return guarded;
+  }
+  const pendingId = issueApproval({
+    sessionKey: "mcp",
+    tool,
+    argsHash: hashCanonical(args),
+    contentHash: hashCanonical(content),
+    traceId: guarded.scan.traceId,
+  });
+  await persistIssuedApproval(pendingId);
+  return {
+    ...guarded,
+    invoked: false,
+    action: {
+      verdict: "require_approval",
+      reason: "MCP cannot know what its client has read, so send_email and http_post need human approval.",
+      pendingId,
+      provenance: guarded.action.provenance,
+    },
+  };
+}
+
 async function callTool(name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
   try {
     if (name === "scan") {
@@ -91,19 +134,24 @@ async function callTool(name: string, args: Record<string, unknown>): Promise<Re
       });
     }
     if (name === "guard") {
+      if (hasSessionArgument(args)) {
+        return textResult({ decision: "block", error: "Fail-closed: session id is not accepted" }, true);
+      }
       const content = typeof args.content === "string" ? args.content : "";
       const tool = typeof args.tool === "string" ? args.tool : "";
       const toolArgs = asRecord(args.args);
+      const pendingId = typeof args.pendingId === "string" ? args.pendingId : undefined;
       const guarded = await guardToolCall({
         content,
         tool,
         args: toolArgs,
         source: typeof args.source === "string" ? args.source : "mcp",
         clientKey: "mcp",
-        pendingId: typeof args.pendingId === "string" ? args.pendingId : undefined,
+        pendingId,
         allowLlm: false,
       });
-      return textResult(guarded, guarded.action.verdict === "block");
+      const decided = pendingId ? guarded : await requireMcpApproval(guarded, tool, toolArgs, content);
+      return textResult(decided, decided.action.verdict === "block");
     }
     if (name === "approve") {
       const pendingId = typeof args.pendingId === "string" ? args.pendingId : "";
