@@ -1,7 +1,7 @@
 import { approvalMode, approvalModeWarning } from "@/lib/approval-mode";
 import { approverEnabled } from "@/lib/approver";
 import { readLlmConfig } from "@/lib/llm";
-import { persistenceMode } from "@/lib/persist";
+import { persistenceMode, probeStore } from "@/lib/persist";
 import { loadPolicy } from "@/lib/policy";
 import { proxyEnabled } from "@/lib/proxy";
 import { receiptSigningMode } from "@/lib/receipts";
@@ -20,8 +20,10 @@ export async function GET(): Promise<Response> {
   } catch {
     signingMode = "missing";
   }
+  const store = await probeStore();
   return Response.json({
-    ok: true,
+    ok: store !== "unavailable",
+    store,
     service: "injection-lens-agent",
     llmConfigured: llm !== null,
     judgeMode: llm !== null ? "llm" : "rules+classifier",
@@ -40,7 +42,7 @@ export async function GET(): Promise<Response> {
     receiptSigningMode: signingMode,
     receiptSigningLabel: signingLabel,
     publicDemoReady:
-      persistenceMode() !== "memory" &&
+      store === "ok" &&
       ((process.env.RECEIPT_SIGNING_KEY?.trim() ?? "") !== "" || (process.env.VERCEL?.trim() ?? "") === ""),
   });
 }

@@ -64,7 +64,12 @@ export async function buildDashboard(sessionKey: string): Promise<DashboardSnaps
     }
   }
 
-  const held = receipts.filter((receipt) => receipt.kind === "action" && receipt.decision === "require_approval");
+  const held = receipts.filter(
+    (receipt) =>
+      receipt.kind === "action" &&
+      receipt.decision === "require_approval" &&
+      receipt.detail.source !== "ctf",
+  );
   const spend = spendSnapshot();
   const ownTraces = traces.filter((trace) => trace.sessionKey === sessionKey).slice(0, 12);
   const ownHeld = held

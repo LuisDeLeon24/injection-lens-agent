@@ -119,6 +119,7 @@ export function loadPolicy(filePath = policyFilePath()): LoadedPolicy {
     const raw = readFileSync(filePath, "utf8");
     const validated = validatePolicy(JSON.parse(raw) as unknown);
     if (!validated.ok) {
+      console.warn("Capability policy is invalid; using the built-in default-deny policy.");
       loaded = defaultLoaded(validated.errors);
     } else {
       loaded = {
@@ -131,6 +132,7 @@ export function loadPolicy(filePath = policyFilePath()): LoadedPolicy {
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : "policy could not be read";
+    console.warn("Capability policy could not be read; using the built-in default-deny policy.");
     loaded = defaultLoaded([message]);
   }
   if (filePath === policyFilePath()) {

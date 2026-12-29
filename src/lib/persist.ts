@@ -35,6 +35,24 @@ export function persistenceMode(): "postgres" | "redis" | "memory" {
   return "memory";
 }
 
+export async function probeStore(): Promise<"memory" | "ok" | "unavailable"> {
+  const mode = persistenceMode();
+  if (mode === "memory") {
+    return "memory";
+  }
+  try {
+    if (mode === "postgres") {
+      await sql("select 1");
+      return "ok";
+    }
+    const pong = await redisCommand(["PING"]);
+    return pong === "PONG" || pong === "pong" ? "ok" : "unavailable";
+  } catch (error) {
+    console.error("store probe failed", error);
+    return "unavailable";
+  }
+}
+
 async function redisCommand(command: unknown[]): Promise<unknown> {
   const config = redisConfig();
   if (!config) {

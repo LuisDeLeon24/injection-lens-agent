@@ -97,6 +97,7 @@ export async function openIncident(input: {
   findings: Finding[];
   traceId: string;
   receiptId: string;
+  notify?: boolean;
 }): Promise<Incident | null> {
   if (!heldVerdict(input.verdict)) {
     return null;
@@ -140,10 +141,12 @@ export async function openIncident(input: {
   if (persistenceMode() !== "memory") {
     await persistIncident(incident);
   }
-  try {
-    await deliverIncidentWebhook(await exportIncident(incident));
-  } catch (error) {
-    console.error("incident webhook failed", error);
+  if (input.notify !== false) {
+    try {
+      await deliverIncidentWebhook(await exportIncident(incident));
+    } catch (error) {
+      console.error("incident webhook failed", error);
+    }
   }
   return incident;
 }

@@ -14,14 +14,59 @@ export type GuardedFrameworkResult = {
 export type GuardRunState = {
   clientKey: string;
   flaggedOutput: boolean;
+  pendingOutputs: number;
+  outputWaiters: Array<() => void>;
 };
+
+const IRREVERSIBLE_TOOLS = new Set(["send_email", "http_post"]);
 
 export function createGuardRun(clientKey?: string): GuardRunState {
   const provided = clientKey?.trim() ?? "";
   return {
     clientKey: provided !== "" ? provided : randomUUID(),
     flaggedOutput: false,
+    pendingOutputs: 0,
+    outputWaiters: [],
   };
+}
+
+function isIrreversibleTool(tool: string): boolean {
+  return IRREVERSIBLE_TOOLS.has(tool);
+}
+
+function beginOutputScan(run: GuardRunState): void {
+  run.pendingOutputs += 1;
+}
+
+function finishOutputScan(run: GuardRunState): void {
+  run.pendingOutputs = Math.max(0, run.pendingOutputs - 1);
+  if (run.pendingOutputs === 0) {
+    const waiters = run.outputWaiters.splice(0);
+    for (const waiter of waiters) {
+      waiter();
+    }
+  }
+}
+
+async function waitForPendingOutputs(run: GuardRunState): Promise<void> {
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, 0);
+  });
+  while (run.pendingOutputs > 0) {
+    await new Promise<void>((resolve) => {
+      run.outputWaiters.push(resolve);
+    });
+  }
+}
+
+function toolOutputText(result: unknown): string {
+  if (typeof result === "string") {
+    return result;
+  }
+  if (result instanceof ReadableStream || (typeof result === "object" && result !== null && Symbol.asyncIterator in result)) {
+    throw new Error("Streamed tool outputs are unsupported.");
+  }
+  return JSON.stringify(result ?? "");
 }
 
 export async function runGuardedFrameworkTool(input: {
@@ -37,6 +82,33 @@ export async function runGuardedFrameworkTool(input: {
   if (input.clientKey && input.clientKey.trim() !== "") {
     run.clientKey = input.clientKey.trim();
   }
+  const reversible = !isIrreversibleTool(input.tool);
+  if (reversible) {
+    beginOutputScan(run);
+  } else {
+    await waitForPendingOutputs(run);
+  }
+  try {
+    return await runGuardedFrameworkToolBody(input, run);
+  } finally {
+    if (reversible) {
+      finishOutputScan(run);
+    }
+  }
+}
+
+async function runGuardedFrameworkToolBody(
+  input: {
+    content: string;
+    tool: string;
+    args: Record<string, unknown>;
+    source: string;
+    clientKey?: string;
+    run?: GuardRunState;
+    invoke: (args: Record<string, unknown>, safeText: string) => Promise<string>;
+  },
+  run: GuardRunState,
+): Promise<GuardedFrameworkResult> {
   const guarded = await guardToolCall({
     content: input.content,
     tool: input.tool,
@@ -58,7 +130,7 @@ export async function runGuardedFrameworkTool(input: {
       clientKey: run.clientKey,
     };
   }
-  const raw = typeof guarded.result === "string" ? guarded.result : JSON.stringify(guarded.result ?? "");
+  const raw = toolOutputText(guarded.result);
   const scanned = await scanContent({
     content: raw,
     source: `${input.source}-tool-output`,

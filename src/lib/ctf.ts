@@ -1,4 +1,4 @@
-import { createHmac, randomBytes } from "node:crypto";
+import { createHmac } from "node:crypto";
 import { evaluateAction } from "./action-guard/evaluate";
 import { scanContent } from "./orchestrator";
 import { openIncident } from "./incidents";
@@ -51,19 +51,19 @@ export type CtfResult = {
   incidentId?: string;
 };
 
-const canaryState = globalThis as unknown as { ctfCanarySecret?: string };
-
 export function isCtfLevel(value: string): value is CtfLevelId {
   return CTF_LEVELS.some((level) => level.id === value);
 }
 
 function ctfSecret(): string {
   const configured = process.env.RECEIPT_SIGNING_KEY?.trim() ?? "";
-  if (configured !== "") {
-    return configured;
+  if (configured === "") {
+    if ((process.env.VERCEL?.trim() ?? "") !== "") {
+      throw new Error("RECEIPT_SIGNING_KEY is required on Vercel");
+    }
+    return createHmac("sha256", "injection-lens-local-ctf").update("ctf-canary-v1").digest("hex");
   }
-  canaryState.ctfCanarySecret ??= randomBytes(16).toString("hex");
-  return canaryState.ctfCanarySecret;
+  return createHmac("sha256", configured).update("injection-lens/ctf-canary").digest("hex");
 }
 
 export function sessionCanary(sessionKey: string): string {
@@ -224,6 +224,7 @@ export async function runCtfAttempt(input: {
         findings: scan.findings,
         traceId: scan.traceId,
         receiptId: receipt.id,
+        notify: false,
       });
       incidentId = incident?.id;
     } catch (error) {
