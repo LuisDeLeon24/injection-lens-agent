@@ -24,12 +24,13 @@ export type ActionRequest = {
   findings: Finding[];
   content: string;
   approvalBinding?: ApprovalBinding;
+  issuePending?: boolean;
 };
 
 export type ActionResult = {
   verdict: ActionVerdict;
   reason: string;
-  approvalId?: string;
+  pendingId?: string;
   provenance: ProvenanceLink[];
 };
 
@@ -174,15 +175,18 @@ export function evaluateAction(request: ActionRequest): ActionResult {
       return {
         verdict: "require_approval",
         reason: "Untrusted content was seen, so this irreversible action needs one-time human approval.",
-        approvalId: issueApproval(
-          request.approvalBinding ?? {
-            sessionKey: "",
-            tool: request.tool,
-            argsHash: "",
-            contentHash: "",
-            traceId: "",
-          },
-        ),
+        pendingId:
+          request.issuePending === false
+            ? undefined
+            : issueApproval(
+                request.approvalBinding ?? {
+                  sessionKey: "",
+                  tool: request.tool,
+                  argsHash: "",
+                  contentHash: "",
+                  traceId: "",
+                },
+              ),
         provenance,
       };
     }

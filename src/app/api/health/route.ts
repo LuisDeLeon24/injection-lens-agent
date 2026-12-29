@@ -1,3 +1,4 @@
+import { approverEnabled } from "@/lib/approver";
 import { readLlmConfig } from "@/lib/llm";
 import { persistenceMode } from "@/lib/persist";
 import { proxyEnabled } from "@/lib/proxy";
@@ -27,6 +28,7 @@ export async function GET(): Promise<Response> {
     baseUrl: llm?.baseUrl ?? null,
     spend: spendSnapshot(),
     proxyEnabled: proxyEnabled(),
+    approverEnabled: approverEnabled(),
     persistence: persistenceMode(),
     receiptSigningConfigured: (process.env.RECEIPT_SIGNING_KEY?.trim() ?? "") !== "",
     receiptSigningMode: signingMode,

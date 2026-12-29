@@ -160,7 +160,7 @@ describe("mcp server", () => {
 
     const listed = await handleMcpMessage({ jsonrpc: "2.0", id: 2, method: "tools/list" });
     const tools = (listed?.result as { tools: Array<{ name: string }> }).tools.map((tool) => tool.name);
-    expect(tools).toEqual(["scan", "guard"]);
+    expect(tools).toEqual(["scan", "guard", "approve"]);
 
     const guarded = await handleMcpMessage({
       jsonrpc: "2.0",

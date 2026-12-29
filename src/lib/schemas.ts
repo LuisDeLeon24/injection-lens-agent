@@ -22,7 +22,11 @@ export const actionRequestSchema = z.object({
   content: z.string().max(80_000).optional(),
   contentDecision: z.enum(DECISIONS).optional(),
   traceId: z.string().max(80).optional(),
-  approvalId: z.string().max(80).optional(),
+  pendingId: z.string().max(80).optional(),
+});
+
+export const grantRequestSchema = z.object({
+  pendingId: z.string().min(1).max(80),
 });
 
 export const approvalRequestSchema = z.object({

@@ -1,4 +1,10 @@
-import { consumeStoredApproval, hashCanonical, persistIssuedApproval, type ApprovalBinding } from "@/lib/action-guard/approvals";
+import {
+  consumeStoredApproval,
+  hashCanonical,
+  loadStoredApproval,
+  persistIssuedApproval,
+  type ApprovalBinding,
+} from "@/lib/action-guard/approvals";
 import { evaluateAction } from "@/lib/action-guard/evaluate";
 import { enforceRateLimit, jsonError, readJsonBody } from "@/lib/http";
 import { scanContent } from "@/lib/orchestrator";
@@ -81,6 +87,7 @@ export async function POST(request: Request): Promise<Response> {
             verdict: "block",
             reason: message,
             provenance: [],
+            traceId,
             receipt,
           }),
           session.setCookie,
@@ -88,16 +95,60 @@ export async function POST(request: Request): Promise<Response> {
       }
     }
 
+    const contentOnly = !parsed.data.traceId;
     const binding: ApprovalBinding = {
       sessionKey: session.sessionKey,
       tool: parsed.data.tool,
       argsHash: hashCanonical(parsed.data.args),
-      contentHash: hashCanonical({ content, traceId }),
-      traceId,
+      contentHash: contentOnly ? hashCanonical(content) : hashCanonical({ content, traceId }),
+      traceId: contentOnly ? "" : traceId,
     };
 
-    if (parsed.data.approvalId) {
-      const consumed = await consumeStoredApproval(parsed.data.approvalId, binding);
+    const pendingId = parsed.data.pendingId;
+    let approvedBy: string | undefined;
+    if (pendingId) {
+      const pending = await loadStoredApproval(pendingId);
+      if (!pending || pending.sessionKey !== session.sessionKey) {
+        const reason = "pending approval is missing or bound to a different session";
+        const receipt = await recordReceipt({
+          kind: "action",
+          subjectId: parsed.data.tool,
+          decision: "block",
+          detail: { reason },
+          sessionKey: session.sessionKey,
+        });
+        return withSessionCookie(
+          Response.json({
+            verdict: "block",
+            reason: `Fail-closed: ${reason}`,
+            provenance: [],
+            traceId,
+            receipt,
+          }),
+          session.setCookie,
+        );
+      }
+      if (!pending.granted) {
+        const receipt = await recordReceipt({
+          kind: "action",
+          subjectId: parsed.data.tool,
+          decision: "require_approval",
+          detail: { reason: "Pending approval has not been granted.", pendingId },
+          sessionKey: session.sessionKey,
+        });
+        return withSessionCookie(
+          Response.json({
+            verdict: "require_approval",
+            reason: "Pending approval has not been granted.",
+            pendingId,
+            provenance: [],
+            traceId,
+            receipt,
+          }),
+          session.setCookie,
+        );
+      }
+      const consumed = await consumeStoredApproval(pendingId, binding);
       if (!consumed) {
         const reason = "approval is missing, expired, already used, or bound to a different session, tool, arguments, or content";
         const receipt = await recordReceipt({
@@ -112,11 +163,13 @@ export async function POST(request: Request): Promise<Response> {
             verdict: "block",
             reason: `Fail-closed: ${reason}`,
             provenance: [],
+            traceId,
             receipt,
           }),
           session.setCookie,
         );
       }
+      approvedBy = pending.grantedBy;
     }
 
     const result = evaluateAction({
@@ -126,31 +179,33 @@ export async function POST(request: Request): Promise<Response> {
       findings,
       content,
       approvalBinding: binding,
+      issuePending: !pendingId,
     });
 
-    if (result.approvalId) {
-      await persistIssuedApproval(result.approvalId);
+    if (result.pendingId) {
+      await persistIssuedApproval(result.pendingId);
     }
 
-    if (parsed.data.approvalId && result.verdict === "require_approval") {
+    if (pendingId && result.verdict === "require_approval") {
       result.verdict = "allow";
       result.reason = "One-time human approval accepted.";
-      delete result.approvalId;
+      delete result.pendingId;
     }
 
     const receipt = await recordReceipt({
-      kind: parsed.data.approvalId ? "approval" : "action",
+      kind: pendingId ? "approval" : "action",
       subjectId: parsed.data.tool,
       decision: result.verdict,
       detail: {
         reason: result.reason,
         provenance: result.provenance,
         contentDecision,
+        ...(approvedBy ? { approvedBy } : {}),
       },
       sessionKey: session.sessionKey,
     });
 
-    return withSessionCookie(Response.json({ ...result, receipt }), session.setCookie);
+    return withSessionCookie(Response.json({ ...result, traceId, receipt }), session.setCookie);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Action guard failed";
     const receipt = await recordReceipt({

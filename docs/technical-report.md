@@ -41,7 +41,7 @@ Rules-only recall on the deepset test split is **1.7%** with a **0%** false-posi
 
 ## Action guard
 
-Tool calls are default-deny. The known tools are `summarize`, `http_get`, `http_post`, and `send_email`. Unknown tools are blocked. A content verdict of `block` denies later tools. After sanitized or flagged content, irreversible tools need a one-time approval. Provenance links a finding span to the tool it would have influenced. The policy is published in `spec/v1/policy.json`.
+Tool calls are default-deny. The known tools are `summarize`, `http_get`, `http_post`, and `send_email`. Unknown tools are blocked. A content verdict of `block` denies later tools. After sanitized or flagged content, irreversible tools return a pending id. The action runs only after a separate grant: a demo UI click from the same browser session, or `APPROVER_TOKEN` for integrations. The caller holding only the pending id cannot approve itself. Provenance links a finding span to the tool it would have influenced. The policy is published in `spec/v1/policy.json`.
 
 ## Receipts
 
