@@ -1519,6 +1519,11 @@ export function LensApp({
                   Demo grant
                 </button>
               ) : null}
+              {documentAction?.pendingId && health?.approvalMode !== "strict" ? (
+                <p className="text-sm text-[var(--muted)]" data-testid="document-demo-grant-note">
+                  Demo grant for simulated tools. This is not verified human approval.
+                </p>
+              ) : null}
               {documentAction ? (
                 <p className="text-sm" data-testid="document-action-result">
                   {documentAction.verdict}: {documentAction.reason}
@@ -1560,8 +1565,9 @@ export function LensApp({
           <h2 className="text-2xl font-semibold tracking-tight">Action guard</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
             Tools are default-deny. After untrusted content is blocked or sanitized, or after any document scan in this
-            session, send_email and http_post need one-time human approval or they are blocked. Receipts are hash-chained
-            and signed.
+            session, send_email and http_post are held. The action does not run until someone approves it once. That
+            approval cannot be reused. If nobody approves, the action stays held and does not run. Receipts are
+            hash-chained and signed.
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <select

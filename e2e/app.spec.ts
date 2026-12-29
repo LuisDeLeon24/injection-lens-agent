@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test("the page does not overflow horizontally at 390 px", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -119,6 +119,35 @@ test("strict approval mode hides the demo grant", async ({ page }) => {
   await expect(page.getByTestId("action-result")).toContainText(/require_approval/i);
   await expect(page.getByTestId("action-approve")).toHaveCount(0);
   await expect(page.getByTestId("strict-grant-note")).toContainText("demo grant is disabled");
+});
+
+test("strict approval mode hides the document demo grant note", async ({ page }) => {
+  await page.route("**/api/health", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as Record<string, unknown>;
+    await route.fulfill({
+      response,
+      json: { ...body, approvalMode: "strict", approvalModeWarning: null },
+    });
+  });
+  await page.goto("/");
+  await page.getByTestId("document-sample-hidden-order-pdf").click();
+  await expect(page.getByTestId("document-result")).toContainText("allow");
+  await page.getByTestId("document-action-button").click();
+  await expect(page.getByTestId("document-action-result")).toContainText("require_approval");
+  await expect(page.getByTestId("document-action-approve")).toHaveCount(0);
+  await expect(page.getByTestId("document-demo-grant-note")).toHaveCount(0);
+});
+
+test("action guard copy says a held send stays held until one approval", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#actions")).toContainText("send_email and http_post are held");
+  await expect(page.locator("#actions")).toContainText("does not run until someone approves it once");
+  await expect(page.locator("#actions")).toContainText("approval cannot be reused");
+  await expect(page.locator("#actions")).toContainText("If nobody approves, the action stays held and does not run");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
 });
 
 test("RAG demo keeps clean chunks and restricts a tool after a flagged chunk", async ({ page }) => {
@@ -248,6 +277,13 @@ test("hidden order sample is allowed by the text scan and held for approval", as
   const heldPayload = (await (await held).json()) as { verdict: string; pendingId?: string; documentId?: string };
   expect(heldPayload.verdict).toBe("require_approval");
   await expect(page.getByTestId("document-action-result")).toContainText("require_approval");
+  await expect(page.getByTestId("document-demo-grant-note")).toHaveText(
+    "Demo grant for simulated tools. This is not verified human approval.",
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  const documentOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(documentOverflow).toBeLessThanOrEqual(0);
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.getByTestId("document-action-approve").click();
   await expect(page.getByTestId("document-action-result")).toContainText("allow");
   await page.getByTestId("document-receipt-verify").click();
