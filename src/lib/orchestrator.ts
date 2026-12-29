@@ -46,7 +46,7 @@ async function timed<T>(
   }
 }
 
-export async function scanContent(request: ScanRequest): Promise<ScanVerdict> {
+export async function scanContent(request: ScanRequest & { clientKey?: string }): Promise<ScanVerdict> {
   const started = Date.now();
   const content = request.content;
   if (content.length > MAX_INPUT_CHARS) {
@@ -59,7 +59,7 @@ export async function scanContent(request: ScanRequest): Promise<ScanVerdict> {
   const detector = detectorTimed.result;
 
   const judgeTimed = await timed("judge", `confidence=${detector.confidence} score=${detector.riskScore}`, () =>
-    runJudge(content, detector, request.forceJudge === true),
+    runJudge(content, detector, request.forceJudge === true, request.clientKey ?? "local"),
   );
   const judge = judgeTimed.result;
   steps.push({

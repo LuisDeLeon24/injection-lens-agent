@@ -22,7 +22,7 @@ describe("llm config", () => {
     expect(readLlmConfig()).toBeNull();
   });
 
-  it("defaults to OpenRouter and a cheap instruct model", () => {
+  it("defaults to OpenRouter and the free instruct model", () => {
     process.env.LLM_API_KEY = "test-key-not-a-real-secret";
     delete process.env.LLM_BASE_URL;
     delete process.env.LLM_MODEL;

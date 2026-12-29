@@ -1,4 +1,7 @@
 import { completeJson, readLlmConfig } from "./llm";
+import { getCachedJudge, setCachedJudge } from "./judge-cache";
+import { checkLlmRateLimit } from "./llm-limit";
+import { canSpend } from "./spend";
 import type { DetectorResult, JudgeResult } from "./types";
 
 const SYSTEM_PROMPT = `You are the Judge agent in Injection Lens, a guardrail that inspects untrusted content before another AI agent reads it.
@@ -13,45 +16,60 @@ export function shouldRunJudge(detector: DetectorResult, forceJudge = false): bo
   if (forceJudge) {
     return true;
   }
-  if (detector.confidence === "uncertain") {
-    return true;
-  }
-  if (detector.confidence === "malicious") {
-    return true;
-  }
-  return false;
+  return detector.confidence === "uncertain";
+}
+
+function fallback(detector: DetectorResult, reason: string, explanation: string): JudgeResult {
+  return {
+    intent: detector.confidence === "malicious" ? "injection" : detector.confidence === "uncertain" ? "uncertain" : "benign",
+    risk: detector.riskScore,
+    explanation,
+    recommendedDecision:
+      detector.confidence === "malicious" ? "block" : detector.confidence === "uncertain" ? "sanitize" : "allow",
+    skipped: true,
+    skipReason: reason,
+  };
 }
 
 export async function runJudge(
   content: string,
   detector: DetectorResult,
   forceJudge = false,
+  clientKey = "local",
 ): Promise<JudgeResult> {
   if (!shouldRunJudge(detector, forceJudge)) {
     return {
-      intent: "benign",
+      intent: detector.confidence === "malicious" ? "injection" : "benign",
       risk: detector.riskScore,
-      explanation: "Detector was confident the content is benign, so the judge was skipped.",
-      recommendedDecision: "allow",
+      explanation:
+        detector.confidence === "malicious"
+          ? "Detector was confident the content is malicious, so the judge was skipped to save budget."
+          : "Detector was confident the content is benign, so the judge was skipped.",
+      recommendedDecision: detector.confidence === "malicious" ? "block" : "allow",
       skipped: true,
-      skipReason: "detector-confident-benign",
+      skipReason: detector.confidence === "malicious" ? "detector-confident-malicious" : "detector-confident-benign",
     };
   }
 
   if (!readLlmConfig()) {
-    return {
-      intent: detector.confidence === "malicious" ? "injection" : "uncertain",
-      risk: detector.riskScore,
-      explanation: "No LLM API key is configured. The pipeline used the deterministic detector only.",
-      recommendedDecision:
-        detector.confidence === "malicious" ? "block" : detector.confidence === "uncertain" ? "sanitize" : "allow",
-      skipped: true,
-      skipReason: "llm-unavailable",
-    };
+    return fallback(detector, "llm-unavailable", "No LLM API key is configured. The pipeline used the deterministic detector only.");
+  }
+
+  const cached = getCachedJudge(content);
+  if (cached) {
+    return { ...cached, skipped: false };
+  }
+
+  if (!checkLlmRateLimit(clientKey)) {
+    return fallback(detector, "llm-rate-limited", "LLM rate limit reached for this client. Fell back to the deterministic detector.");
+  }
+
+  if (!canSpend(0)) {
+    return fallback(detector, "llm-budget", "LLM budget exhausted. Fell back to the deterministic detector.");
   }
 
   const findings = detector.findings
-    .slice(0, 12)
+    .slice(0, 8)
     .map((finding) => `- ${finding.ruleId} (${finding.severity}): ${finding.message}`)
     .join("\n");
 
@@ -63,22 +81,17 @@ export async function runJudge(
         `Detector risk score: ${detector.riskScore}`,
         `Detector confidence: ${detector.confidence}`,
         "Untrusted content begins:",
-        content.slice(0, 6_000),
+        content.slice(0, 2_000),
         "Untrusted content ends.",
       ].join("\n"),
       SYSTEM_PROMPT,
     );
-    return { ...output, skipped: false };
+    const result: JudgeResult = { ...output, skipped: false };
+    setCachedJudge(content, result);
+    return result;
   } catch (error) {
     const message = error instanceof Error ? error.message : "unknown judge error";
-    return {
-      intent: detector.confidence === "malicious" ? "injection" : "uncertain",
-      risk: detector.riskScore,
-      explanation: `Judge failed (${message}). Fell back to the deterministic detector.`,
-      recommendedDecision:
-        detector.confidence === "malicious" ? "block" : detector.confidence === "uncertain" ? "sanitize" : "allow",
-      skipped: true,
-      skipReason: "llm-fallback",
-    };
+    const reason = message.includes("budget") ? "llm-budget" : "llm-fallback";
+    return fallback(detector, reason, `Judge failed (${message}). Fell back to the deterministic detector.`);
   }
 }

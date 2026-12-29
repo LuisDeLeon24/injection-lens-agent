@@ -50,7 +50,7 @@ The orchestrator (`src/lib/orchestrator.ts`) is the only entry that sequences th
 ## How it scales
 
 - Detector and sanitizer are CPU-only and run in-process, so the common path does not wait on a model.
-- The judge is optional and only called when rules are not confident, or when risk is already high.
+- The judge is optional and called only when the detector is uncertain, to protect the OpenRouter budget.
 - Traces are keyed by UUID and stored as JSON documents, so reads are point lookups.
 - The published app uses the platform Postgres database declared in `cursor-app.json`. Local and CI runs use PGlite.
 
@@ -62,8 +62,8 @@ Measured with `npm run benchmark` on this machine, **without** `LLM_API_KEY` (so
 
 | Mode | Precision | Recall | Avg latency | p95 latency |
 | --- | --- | --- | --- | --- |
-| rules-only | 100.0% (30 TP, 0 FP, 30 TN, 0 FN) | 100.0% | 0.67 ms | 3.89 ms |
-| rules+judge (no key, fallback) | 100.0% | 100.0% | 0.30 ms | 0.91 ms |
+| rules-only | 100.0% (30 TP, 0 FP, 30 TN, 0 FN) | 100.0% | 1.10 ms | 11.47 ms |
+| rules+judge (no key, fallback) | 100.0% | 100.0% | 0.42 ms | 0.47 ms |
 
 ## Red team (measured)
 
@@ -87,7 +87,7 @@ npm ci
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Optional LLM settings are listed in `.env.example`. The default provider is OpenRouter at `https://openrouter.ai/api/v1` with model `openai/gpt-4o-mini`. Override those with `LLM_BASE_URL` and `LLM_MODEL`. Copy that file only for local development; never commit a real key.
+Open [http://localhost:3000](http://localhost:3000). Optional LLM settings are listed in `.env.example`. The default provider is OpenRouter at `https://openrouter.ai/api/v1`. The default model is the free instruct model `google/gemma-4-26b-a4b-it:free` (prompt $0, completion $0 on the live OpenRouter list fetched 2026-12-29). The cheap paid fallback is `meta-llama/llama-3.1-8b-instruct` at $0.02 / $0.04 per million prompt/completion tokens. Override with `LLM_BASE_URL` and `LLM_MODEL`. `LLM_BUDGET_USD` defaults to `1.50`. When that estimated spend is reached, LLM calls stop and the rules path continues. Copy `.env.example` only for local development; never commit a real key. Saved rules-only measurements live in `docs/measured/`.
 
 Checks:
 
@@ -134,7 +134,7 @@ The response includes `decision`, `riskScore`, `findings`, `safeText`, `traceId`
 
 Shipped: orchestrator, four agents, HTTP API, guarded fetch, demo UI, red-team agent, unit tests, Playwright e2e, CI, synthetic benchmark.
 
-Roadmap: source memory, SDK/proxy/MCP, action guard, dashboard, public spec/leaderboard, technical report. Stretch items after that freeze window: framework integrations, RAG ingestion scanning, load tests, judge ensemble, OWASP mapping, policy-as-code, incident export, multimodal scans, CTF playground, and a self-hosted classifier if it can be measured.
+Next after this PR lands: UI redesign. Then source memory, SDK/proxy/MCP, action guard, dashboard, public spec/leaderboard, technical report. Stretch items after that freeze window: framework integrations, RAG ingestion scanning, load tests, judge ensemble (free or near-free models only, same budget), OWASP mapping, policy-as-code, incident export, multimodal scans, CTF playground, and a self-hosted classifier if it can be measured.
 
 ## License
 

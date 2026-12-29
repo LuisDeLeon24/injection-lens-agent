@@ -1,8 +1,11 @@
 import { JUDGE_MAX_RETRIES, JUDGE_TIMEOUT_MS } from "./limits";
+import { canSpend, recordSpend } from "./spend";
+import { estimateCostUsd } from "./pricing";
 import { judgeOutputSchema, type JudgeOutput } from "./schemas";
 
 export const DEFAULT_LLM_BASE_URL = "https://openrouter.ai/api/v1";
-export const DEFAULT_LLM_MODEL = "openai/gpt-4o-mini";
+export const DEFAULT_LLM_MODEL = "google/gemma-4-26b-a4b-it:free";
+export const DEFAULT_MAX_TOKENS = 180;
 
 export type LlmConfig = {
   apiKey: string;
@@ -59,10 +62,20 @@ function extractJsonObject(text: string): unknown {
   return JSON.parse(candidate) as unknown;
 }
 
+function maxTokens(): number {
+  const raw = Number(process.env.LLM_MAX_TOKENS ?? DEFAULT_MAX_TOKENS);
+  return Number.isFinite(raw) && raw > 0 ? Math.min(raw, 400) : DEFAULT_MAX_TOKENS;
+}
+
 async function chatCompletion(system: string, prompt: string, jsonMode: boolean): Promise<string> {
   const config = readLlmConfig();
   if (!config) {
     throw new Error("LLM is not configured");
+  }
+
+  const reserved = estimateCostUsd(config.model, 800, maxTokens());
+  if (!canSpend(reserved)) {
+    throw new Error("LLM budget exhausted");
   }
 
   let lastError: Error | null = null;
@@ -84,6 +97,7 @@ async function chatCompletion(system: string, prompt: string, jsonMode: boolean)
         body: JSON.stringify({
           model: config.model,
           temperature: 0,
+          max_tokens: maxTokens(),
           ...(jsonMode ? { response_format: { type: "json_object" } } : {}),
           messages: [
             { role: "system", content: system },
@@ -108,11 +122,17 @@ async function chatCompletion(system: string, prompt: string, jsonMode: boolean)
 
       const payload = (await response.json()) as {
         choices?: Array<{ message?: { content?: string } }>;
+        usage?: { prompt_tokens?: number; completion_tokens?: number };
       };
       const content = payload.choices?.[0]?.message?.content;
       if (!content) {
         throw new Error("LLM returned an empty completion");
       }
+      recordSpend(
+        config.model,
+        payload.usage?.prompt_tokens ?? 800,
+        payload.usage?.completion_tokens ?? maxTokens(),
+      );
       return content;
     } catch (error) {
       lastError = error instanceof Error ? error : new Error("LLM request failed");

@@ -1,6 +1,7 @@
 import { scanContent } from "@/lib/orchestrator";
 import { scanRequestSchema } from "@/lib/schemas";
 import { enforceRateLimit, jsonError, readJsonBody } from "@/lib/http";
+import { clientKey } from "@/lib/rate-limit";
 import { MAX_INPUT_CHARS } from "@/lib/limits";
 
 export async function POST(request: Request): Promise<Response> {
@@ -27,7 +28,7 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   try {
-    const verdict = await scanContent(parsed.data);
+    const verdict = await scanContent({ ...parsed.data, clientKey: clientKey(request) });
     return Response.json(verdict);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Scan failed";
