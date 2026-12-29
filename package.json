@@ -13,6 +13,7 @@
     "check:bundle": "node scripts/check-function-bundle.mjs",
     "mcp": "tsx src/mcp/server.ts",
     "benchmark": "tsx scripts/benchmark.ts",
+    "load-test": "tsx scripts/load-test.ts",
     "receipts:archive-broken": "tsx scripts/archive-broken-receipt-chain.ts",
     "policy:check": "tsx scripts/policy-check.ts",
     "eval:corpus": "tsx scripts/eval-public-corpus.ts",

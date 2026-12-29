@@ -309,6 +309,35 @@ CTF attempts can open an exportable incident, and they are never sent to the web
 8. Show the public-corpus test scores side by side: rules-only recall 1.7% and false-positive rate 0%; shipped rules+classifier recall 63.3% and false-positive rate 3.6%. Say the test split was scored three times during development. Then show the saved red-team chart: 34 synthetic variants, 18 slipped before hardening, 0 after. These are separate measurements.
 9. Mention `POST /scan`, `GET /traces/:id`, guarded fetch, and OpenRouter via `LLM_API_KEY`. Close on the fallback when the judge is offline.
 
+## Local load test
+
+`npm run load-test` measures a local production build against local Postgres. It refuses any base URL or `DATABASE_URL` that is not a loopback host, and it refuses to run when `VERCEL` is set. The published numbers are local measurements, not Vercel results.
+
+The default rate limit is 60 requests per minute per client key. This run raised that limit with `LOAD_TEST_RATE_LIMIT_MAX=100000`. That setting is ignored when `VERCEL` is set, so it cannot be enabled on Vercel.
+
+Measured on commit `90567cb091dc5e3d33b80642d15e7cbb37ad21fb`, machine `cursor`, Linux `6.12.120+`, 4 CPUs, Node `v22.24.0`. Each level sent 80 requests. Raw samples are in `docs/measured/load-local.json`.
+
+| Endpoint | Concurrency | Throughput rps | p50 ms | p95 ms | p99 ms | Error rate |
+| --- | --- | --- | --- | --- | --- | --- |
+| `/api/scan` | 1 | 36.985468301321916 | 24.857600000000275 | 46.8764470000001 | 95.45002199999999 | 0 |
+| `/api/scan` | 4 | 47.497296893210816 | 84.87351699999999 | 131.32689200000004 | 150.97416599999997 | 0 |
+| `/api/scan` | 16 | 45.33597143653364 | 357.7526969999999 | 444.32235200000014 | 515.5678809999999 | 0 |
+| `/api/actions` | 1 | 38.80986289580064 | 24.45731699999942 | 37.78789499999948 | 53.21402600000056 | 0 |
+| `/api/actions` | 4 | 41.66871737523033 | 91.30457100000058 | 131.148670999999 | 153.2186270000002 | 0 |
+| `/api/actions` | 16 | 45.60185585006314 | 361.99959500000114 | 433.1989229999999 | 445.88753200000065 | 0 |
+| `/api/rag` | 1 | 70.41985473156831 | 10.762312000000748 | 26.280822999999145 | 63.81584800000019 | 0 |
+| `/api/rag` | 4 | 108.95800469215662 | 34.003176999998686 | 54.22208799999862 | 68.06887199999983 | 0 |
+| `/api/rag` | 16 | 109.43063410691667 | 152.98683699999856 | 213.8659749999988 | 216.98158499999954 | 0 |
+
+Postgres receipt appends stay serialized on purpose behind a transaction advisory lock. `/api/scan` writes one receipt. `/api/actions` writes a scan receipt and an action receipt. `/api/rag` does not append to the receipt chain. That receipt ceiling was left in place. No other bottleneck was changed.
+
+```bash
+npm run build
+DATABASE_URL=postgresql://lens:lens@127.0.0.1:5432/lens_load node scripts/migrate.mjs
+DATABASE_URL=postgresql://lens:lens@127.0.0.1:5432/lens_load RECEIPT_SIGNING_KEY=load-test-key LOAD_TEST_RATE_LIMIT_MAX=100000 npx next start --hostname 127.0.0.1 --port 3002
+DATABASE_URL=postgresql://lens:lens@127.0.0.1:5432/lens_load LOAD_TEST_RATE_LIMIT_MAX=100000 npm run load-test -- --base-url http://127.0.0.1:3002
+```
+
 ## OWASP LLM Top 10
 
 `docs/owasp-llm-top-10.md` maps each 2025 risk to a control, the test that proves it, and what is not covered. A risk is not marked covered unless that test exists.
@@ -317,7 +346,7 @@ CTF attempts can open an exportable incident, and they are never sent to the web
 
 Shipped: orchestrator, four agents, HTTP API, guarded fetch, demo UI, red-team agent, unit tests, Playwright e2e, CI, synthetic benchmark.
 
-This tree includes the public-corpus evaluation, client-scoped attack memory, the SDK, LLM proxy, MCP server, the lite security dashboard, the open spec, the measured leaderboard, the technical report, RAG chunk scanning, the OWASP LLM Top 10 mapping in `docs/owasp-llm-top-10.md`, the CTF playground, the LangChain JS, Vercel AI SDK, and OpenAI-compatible adapters, the versioned capability policy, and incident export. Stretch items after that freeze window: load tests, judge ensemble (free or near-free models only, same budget), multimodal scans, and a self-hosted classifier if it can be measured.
+This tree includes the public-corpus evaluation, client-scoped attack memory, the SDK, LLM proxy, MCP server, the lite security dashboard, the open spec, the measured leaderboard, the technical report, RAG chunk scanning, the OWASP LLM Top 10 mapping in `docs/owasp-llm-top-10.md`, the CTF playground, the LangChain JS, Vercel AI SDK, and OpenAI-compatible adapters, the versioned capability policy, incident export, and the local load test. Stretch items after that freeze window: judge ensemble (free or near-free models only, same budget), multimodal scans, and a self-hosted classifier if it can be measured.
 
 ## Limitations
 

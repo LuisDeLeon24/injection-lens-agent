@@ -17,6 +17,21 @@ export function clientKey(request: Request): string {
   return platformIp || "local";
 }
 
+export function rateLimitMax(): number {
+  if ((process.env.VERCEL?.trim() ?? "") !== "") {
+    return RATE_LIMIT_MAX;
+  }
+  const raw = process.env.LOAD_TEST_RATE_LIMIT_MAX?.trim() ?? "";
+  if (raw === "") {
+    return RATE_LIMIT_MAX;
+  }
+  const parsed = Number(raw);
+  if (!Number.isInteger(parsed) || parsed < RATE_LIMIT_MAX) {
+    return RATE_LIMIT_MAX;
+  }
+  return parsed;
+}
+
 export function checkRateLimit(key: string): { ok: true } | { ok: false; retryAfterSec: number } {
   const now = Date.now();
   if (store().size > MAX_RATE_BUCKETS) {
@@ -31,7 +46,7 @@ export function checkRateLimit(key: string): { ok: true } | { ok: false; retryAf
     store().set(key, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
     return { ok: true };
   }
-  if (current.count >= RATE_LIMIT_MAX) {
+  if (current.count >= rateLimitMax()) {
     return { ok: false, retryAfterSec: Math.max(1, Math.ceil((current.resetAt - now) / 1000)) };
   }
   current.count += 1;
