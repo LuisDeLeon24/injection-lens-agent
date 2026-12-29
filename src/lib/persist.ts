@@ -212,7 +212,7 @@ export async function grantPersistedApproval(
          and expires_at > $3
          and ($4::text is null or session_key = $4)
        returning payload`,
-      [id, grantedBy, new Date(now).toISOString(), grantedBy === "ui-session" ? sessionKey : null],
+      [id, grantedBy, new Date(now).toISOString(), grantedBy === "demo-session" ? sessionKey : null],
     );
     const payload = rows[0]?.payload;
     if (!payload) {
@@ -227,7 +227,7 @@ export async function grantPersistedApproval(
       local approval = cjson.decode(raw)
       if approval.used or approval.granted then return nil end
       if approval.expiresAt <= ARGV[1] then return nil end
-      if ARGV[2] == 'ui-session' and approval.sessionKey ~= ARGV[3] then return nil end
+      if ARGV[2] == 'demo-session' and approval.sessionKey ~= ARGV[3] then return nil end
       approval.granted = true
       approval.grantedBy = ARGV[2]
       local ttl = redis.call('TTL', KEYS[1])

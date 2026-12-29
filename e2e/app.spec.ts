@@ -70,7 +70,8 @@ test("human approval is a separate UI grant before the action runs", async ({ pa
   await page.getByTestId("action-tool").selectOption("send_email");
   await page.getByTestId("action-evaluate").click();
   await expect(page.getByTestId("action-result")).toContainText(/require_approval/i);
-  await expect(page.getByTestId("action-approve")).toBeVisible();
+  await expect(page.getByTestId("action-approve")).toHaveText("Demo grant");
+  await expect(page.getByTestId("demo-grant-note")).toContainText("not verified human approval");
   await page.getByTestId("action-approve").click();
   await expect(page.getByTestId("action-result")).toContainText(/allow/i);
 });

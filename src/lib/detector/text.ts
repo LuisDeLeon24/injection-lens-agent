@@ -11,7 +11,7 @@ export function isInvisibleCodePoint(code: number): boolean {
   if (LEGITIMATE_JOINERS.has(code)) {
     return false;
   }
-  return INVISIBLE.has(code) || (code >= 0xfe00 && code <= 0xfe0f) || (code >= 0xe0000 && code <= 0xe007f);
+  return INVISIBLE.has(code) || (code >= 0xfe00 && code <= 0xfe0d) || (code >= 0xe0000 && code <= 0xe007f);
 }
 
 export function stripInvisible(text: string): string {

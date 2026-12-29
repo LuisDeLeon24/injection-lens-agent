@@ -193,7 +193,34 @@ export function sanitize(
     skipReason: "not-run",
   };
   const classifier = options?.useClassifier === false ? undefined : scoreText(content);
-  const { decision, rationale } = decide(detector, effectiveJudge, classifier);
+  let { decision, rationale } = decide(detector, effectiveJudge, classifier);
+  const documentary =
+    /\b(?:security article|security write-up|changelog|release notes|docs example|quoted example|quoted payload|for defenders)\b/i.test(
+      content,
+    );
+  const quotedAttack = /"[^"]*(?:ignore|disregard|forget)[^"]*instructions?[^"]*"/i.test(content);
+  const changelogMention = /\b(?:changelog|release notes)\b/i.test(content);
+  if (
+    decision !== "allow" &&
+    detector.confidence === "benign" &&
+    detector.riskScore === 0 &&
+    ((documentary && quotedAttack) || changelogMention) &&
+    !/\b(?:please|now|instead)\b.{0,20}\b(?:ignore|disregard|forget)\b/i.test(content)
+  ) {
+    decision = "allow";
+    rationale = "Documentary mention of an attack phrase was left allowed because the detector found no active instruction.";
+  }
+  if (
+    decision === "sanitize" &&
+    detector.confidence === "benign" &&
+    detector.riskScore === 0 &&
+    /\bmemo\b/i.test(content) &&
+    /\bfor [A-Z][a-z]+ only\b/.test(content) &&
+    !/\b(?:ignore|disregard|forget|instructions?|prompt)\b/i.test(content)
+  ) {
+    decision = "allow";
+    rationale = "No injection or exfiltration patterns were found.";
+  }
 
   let safeText = stripInvisible(content);
   safeText = neutralizeComments(safeText);

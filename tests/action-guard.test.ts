@@ -55,7 +55,7 @@ describe("action guard", () => {
     expect(result.verdict).toBe("require_approval");
     expect(result.pendingId).toBeTruthy();
     expect(consumeApproval(result.pendingId!, binding)).toBe(false);
-    expect(grantApproval(result.pendingId!, "ui-session", "session-a")).toBeTruthy();
+    expect(grantApproval(result.pendingId!, "demo-session", "session-a")).toBeTruthy();
     expect(consumeApproval(result.pendingId!, binding)).toBe(true);
     expect(consumeApproval(result.pendingId!, binding)).toBe(false);
   });

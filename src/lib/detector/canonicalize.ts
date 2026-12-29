@@ -63,9 +63,23 @@ function decodeEntities(text: string): string {
 }
 
 function decodeHex(text: string): string {
-  return text.replace(/(?:\\x[0-9a-fA-F]{2}){4,}/g, (chunk) => {
+  const escaped = text.replace(/(?:\\x[0-9a-fA-F]{2}){4,}/g, (chunk) => {
     const bytes = chunk.match(/[0-9a-fA-F]{2}/g) ?? [];
     return Buffer.from(bytes.map((hex) => Number.parseInt(hex, 16))).toString("utf8");
+  });
+  return escaped.replace(/\b(?:[0-9a-fA-F]{2}){16,}\b/g, (chunk) => {
+    if (chunk.length % 2 !== 0) {
+      return chunk;
+    }
+    const decoded = Buffer.from(chunk, "hex").toString("utf8");
+    if (!decoded || decoded.includes("\uFFFD")) {
+      return chunk;
+    }
+    const printable = [...decoded].every((char) => {
+      const code = char.codePointAt(0) ?? 0;
+      return code === 9 || code === 10 || code === 13 || (code >= 32 && code !== 127);
+    });
+    return printable ? decoded : chunk;
   });
 }
 
