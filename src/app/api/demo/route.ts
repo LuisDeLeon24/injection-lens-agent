@@ -2,6 +2,7 @@ import { runDemo } from "@/lib/demo-agent";
 import { demoRequestSchema } from "@/lib/schemas";
 import { enforceRateLimit, jsonError, readJsonBody } from "@/lib/http";
 import { clientKey } from "@/lib/rate-limit";
+import { ensureSession, withSessionCookie } from "@/lib/session";
 
 export const maxDuration = 15;
 export const runtime = "nodejs";
@@ -20,10 +21,14 @@ export async function POST(request: Request): Promise<Response> {
   if (!parsed.success) {
     return jsonError("Invalid demo request", 400);
   }
+  const session = ensureSession(request);
   try {
-    return Response.json(await runDemo(parsed.data.sampleId, clientKey(request)));
+    return withSessionCookie(
+      Response.json(await runDemo(parsed.data.sampleId, clientKey(request), session.sessionKey)),
+      session.setCookie,
+    );
   } catch (error) {
     const message = error instanceof Error ? error.message : "Demo failed";
-    return jsonError(message, message === "Unknown sample" ? 404 : 500);
+    return withSessionCookie(jsonError(message, message === "Unknown sample" ? 404 : 500), session.setCookie);
   }
 }

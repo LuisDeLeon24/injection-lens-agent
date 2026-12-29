@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { listPersistedReceipts, persistReceipt, persistenceMode } from "./persist";
 
 export type ReceiptKind = "scan" | "action" | "approval";
 
@@ -7,6 +8,7 @@ export type UnsignedReceipt = {
   subjectId: string;
   decision: string;
   detail: Record<string, unknown>;
+  sessionKey?: string;
 };
 
 export type AuditReceipt = UnsignedReceipt & {
@@ -76,6 +78,7 @@ export function appendReceipt(input: UnsignedReceipt): AuditReceipt {
     subjectId: input.subjectId,
     decision: input.decision,
     detail: input.detail,
+    sessionKey: input.sessionKey,
   };
   const hash = hashReceipt(draft);
   const receipt: AuditReceipt = { ...draft, hash, signature: sign(hash) };
@@ -90,6 +93,40 @@ export function getReceipt(id: string): AuditReceipt | null {
 
 export function listReceipts(): AuditReceipt[] {
   return [...chain()];
+}
+
+export async function recordReceipt(input: UnsignedReceipt): Promise<AuditReceipt> {
+  const receipt = appendReceipt(input);
+  if (persistenceMode() !== "memory") {
+    try {
+      await persistReceipt(receipt);
+    } catch (error) {
+      if ((process.env.VERCEL?.trim() ?? "") !== "") {
+        throw error;
+      }
+    }
+  }
+  return receipt;
+}
+
+export async function listStoredReceipts(): Promise<AuditReceipt[]> {
+  const local = listReceipts();
+  if (persistenceMode() === "memory") {
+    return local;
+  }
+  try {
+    const stored = await listPersistedReceipts();
+    const merged = new Map<string, AuditReceipt>();
+    for (const receipt of [...stored, ...local]) {
+      merged.set(receipt.id, receipt);
+    }
+    return [...merged.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  } catch (error) {
+    if ((process.env.VERCEL?.trim() ?? "") !== "") {
+      throw error;
+    }
+    return local;
+  }
 }
 
 export function verifyReceipt(receipt: AuditReceipt): { ok: boolean; reason: string } {

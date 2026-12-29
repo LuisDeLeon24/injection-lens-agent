@@ -1,6 +1,7 @@
 import { sql } from "./db";
 import { MAX_MEMORY_ENTRIES } from "./limits";
 import type { MemoryEntry } from "./memory/types";
+import type { AuditReceipt } from "./receipts";
 import type { ScanTrace } from "./types";
 
 type RedisConfig = { url: string; token: string };
@@ -57,7 +58,87 @@ export async function persistTrace(trace: ScanTrace): Promise<void> {
   }
   if (mode === "redis") {
     await redisCommand(["SET", `trace:${trace.id}`, JSON.stringify(trace), "EX", 60 * 60 * 24 * 7]);
+    await redisCommand(["LPUSH", "trace-index", trace.id]);
+    await redisCommand(["LTRIM", "trace-index", 0, 499]);
   }
+}
+
+export async function persistReceipt(receipt: AuditReceipt): Promise<void> {
+  const mode = persistenceMode();
+  if (mode === "postgres") {
+    await sql(
+      `insert into receipts (id, created_at, kind, decision, payload)
+       values ($1, $2, $3, $4, $5::jsonb)
+       on conflict (id) do update set payload = excluded.payload, decision = excluded.decision`,
+      [receipt.id, receipt.createdAt, receipt.kind, receipt.decision, JSON.stringify(receipt)],
+    );
+    return;
+  }
+  if (mode === "redis") {
+    await redisCommand(["SET", `receipt:${receipt.id}`, JSON.stringify(receipt), "EX", 60 * 60 * 24 * 7]);
+    await redisCommand(["LPUSH", "receipt-index", receipt.id]);
+    await redisCommand(["LTRIM", "receipt-index", 0, 499]);
+  }
+}
+
+export async function listPersistedTraces(limit = 500): Promise<ScanTrace[]> {
+  const mode = persistenceMode();
+  if (mode === "postgres") {
+    const rows = await sql<{ payload: ScanTrace | string }>(
+      "select payload from traces order by created_at desc limit $1",
+      [limit],
+    );
+    return rows.map((row) => (typeof row.payload === "string" ? (JSON.parse(row.payload) as ScanTrace) : row.payload));
+  }
+  if (mode === "redis") {
+    const ids = await redisCommand(["LRANGE", "trace-index", 0, limit - 1]);
+    if (!Array.isArray(ids)) {
+      return [];
+    }
+    const traces: ScanTrace[] = [];
+    for (const id of ids) {
+      if (typeof id !== "string") {
+        continue;
+      }
+      const payload = await redisCommand(["GET", `trace:${id}`]);
+      if (typeof payload === "string" && payload !== "") {
+        traces.push(JSON.parse(payload) as ScanTrace);
+      }
+    }
+    return traces;
+  }
+  return [];
+}
+
+export async function listPersistedReceipts(limit = 500): Promise<AuditReceipt[]> {
+  const mode = persistenceMode();
+  if (mode === "postgres") {
+    const rows = await sql<{ payload: AuditReceipt | string }>(
+      "select payload from receipts order by created_at desc limit $1",
+      [limit],
+    );
+    return rows.map((row) =>
+      typeof row.payload === "string" ? (JSON.parse(row.payload) as AuditReceipt) : row.payload,
+    );
+  }
+  if (mode === "redis") {
+    const ids = await redisCommand(["LRANGE", "receipt-index", 0, limit - 1]);
+    if (!Array.isArray(ids)) {
+      return [];
+    }
+    const receipts: AuditReceipt[] = [];
+    for (const id of ids) {
+      if (typeof id !== "string") {
+        continue;
+      }
+      const payload = await redisCommand(["GET", `receipt:${id}`]);
+      if (typeof payload === "string" && payload !== "") {
+        receipts.push(JSON.parse(payload) as AuditReceipt);
+      }
+    }
+    return receipts;
+  }
+  return [];
 }
 
 export async function persistMemoryEntry(entry: MemoryEntry): Promise<void> {

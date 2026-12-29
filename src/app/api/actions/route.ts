@@ -2,8 +2,9 @@ import { consumeApproval } from "@/lib/action-guard/approvals";
 import { evaluateAction } from "@/lib/action-guard/evaluate";
 import { detect } from "@/lib/detector/engine";
 import { enforceRateLimit, jsonError, readJsonBody } from "@/lib/http";
-import { appendReceipt } from "@/lib/receipts";
+import { recordReceipt } from "@/lib/receipts";
 import { actionRequestSchema } from "@/lib/schemas";
+import { ensureSession, withSessionCookie } from "@/lib/session";
 import { getTrace } from "@/lib/store";
 import type { Decision, Finding } from "@/lib/types";
 
@@ -24,6 +25,8 @@ export async function POST(request: Request): Promise<Response> {
     return jsonError("Invalid action request", 400, { issues: parsed.error.issues });
   }
 
+  const session = ensureSession(request);
+
   try {
     const content = parsed.data.content ?? "";
     let contentDecision: Decision = parsed.data.contentDecision ?? "allow";
@@ -31,8 +34,8 @@ export async function POST(request: Request): Promise<Response> {
 
     if (parsed.data.traceId) {
       const trace = await getTrace(parsed.data.traceId);
-      if (!trace) {
-        return jsonError("Trace not found", 404);
+      if (!trace || trace.sessionKey !== session.sessionKey) {
+        return withSessionCookie(jsonError("Trace not found", 404), session.setCookie);
       }
       contentDecision = trace.decision;
     }
@@ -40,18 +43,22 @@ export async function POST(request: Request): Promise<Response> {
     if (parsed.data.approvalId) {
       const consumed = consumeApproval(parsed.data.approvalId, parsed.data.tool);
       if (!consumed) {
-        const receipt = appendReceipt({
+        const receipt = await recordReceipt({
           kind: "action",
           subjectId: parsed.data.tool,
           decision: "block",
           detail: { reason: "Approval missing, already used, or bound to another tool." },
+          sessionKey: session.sessionKey,
         });
-        return Response.json({
-          verdict: "block",
-          reason: "Fail-closed: approval missing, already used, or bound to another tool.",
-          provenance: [],
-          receipt,
-        });
+        return withSessionCookie(
+          Response.json({
+            verdict: "block",
+            reason: "Fail-closed: approval missing, already used, or bound to another tool.",
+            provenance: [],
+            receipt,
+          }),
+          session.setCookie,
+        );
       }
     }
 
@@ -69,7 +76,7 @@ export async function POST(request: Request): Promise<Response> {
       delete result.approvalId;
     }
 
-    const receipt = appendReceipt({
+    const receipt = await recordReceipt({
       kind: parsed.data.approvalId ? "approval" : "action",
       subjectId: parsed.data.tool,
       decision: result.verdict,
@@ -78,22 +85,27 @@ export async function POST(request: Request): Promise<Response> {
         provenance: result.provenance,
         contentDecision,
       },
+      sessionKey: session.sessionKey,
     });
 
-    return Response.json({ ...result, receipt });
+    return withSessionCookie(Response.json({ ...result, receipt }), session.setCookie);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Action guard failed";
-    const receipt = appendReceipt({
+    const receipt = await recordReceipt({
       kind: "action",
       subjectId: parsed.data.tool,
       decision: "block",
       detail: { reason: `Fail-closed: ${message}` },
+      sessionKey: session.sessionKey,
     });
-    return Response.json({
-      verdict: "block",
-      reason: `Fail-closed: ${message}`,
-      provenance: [],
-      receipt,
-    });
+    return withSessionCookie(
+      Response.json({
+        verdict: "block",
+        reason: `Fail-closed: ${message}`,
+        provenance: [],
+        receipt,
+      }),
+      session.setCookie,
+    );
   }
 }

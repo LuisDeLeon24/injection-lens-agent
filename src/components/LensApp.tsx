@@ -76,6 +76,28 @@ type DemoResult = {
   };
 };
 
+type DashboardSnapshot = {
+  empty: boolean;
+  aggregates: {
+    decisions: { allow: number; sanitize: number; block: number };
+    blocksByType: Record<string, number>;
+    toolsHeldForApproval: number;
+    spend: { spentUsd: number; budgetUsd: number; calls: number };
+    latency: { samples: number; p50Ms: number | null; p95Ms: number | null };
+  };
+  session: {
+    recentDecisions: Array<{
+      id: string;
+      createdAt: string;
+      decision: string;
+      riskScore: number;
+      source: string;
+      latencyMs: number;
+    }>;
+    heldTools: Array<{ tool: string; createdAt: string }>;
+  };
+};
+
 type GuardedFetchResult = {
   fetchedUrl: string;
   contentType: string;
@@ -230,6 +252,15 @@ export function LensApp({ measured, corpus }: { measured: MeasuredRedteam; corpu
   const [guarded, setGuarded] = useState<GuardedFetchResult | null>(null);
   const [traceQuery, setTraceQuery] = useState("");
   const [lookedUpTrace, setLookedUpTrace] = useState<ScanTrace | null>(null);
+  const [dashboard, setDashboard] = useState<DashboardSnapshot | null>(null);
+
+  async function loadDashboard() {
+    const response = await fetch("/api/dashboard");
+    if (!response.ok) {
+      return;
+    }
+    setDashboard((await response.json()) as DashboardSnapshot);
+  }
 
   useEffect(() => {
     void fetch("/api/samples")
@@ -245,6 +276,10 @@ export function LensApp({ measured, corpus }: { measured: MeasuredRedteam; corpu
     void fetch("/api/health")
       .then((response) => response.json())
       .then((payload: { llmConfigured: boolean; judgeStatus?: string }) => setHealth(payload))
+      .catch(() => undefined);
+    void fetch("/api/dashboard")
+      .then((response) => response.json())
+      .then((payload: DashboardSnapshot) => setDashboard(payload))
       .catch(() => undefined);
   }, []);
 
@@ -281,6 +316,7 @@ export function LensApp({ measured, corpus }: { measured: MeasuredRedteam; corpu
       setVerdict(payload);
       setTraceQuery(payload.traceId);
       setLookedUpTrace(payload.trace);
+      await loadDashboard();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Scan failed");
     } finally {
@@ -327,6 +363,7 @@ export function LensApp({ measured, corpus }: { measured: MeasuredRedteam; corpu
           setLookedUpTrace(trace);
         }
       }
+      await loadDashboard();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Demo failed");
     } finally {
@@ -353,6 +390,7 @@ export function LensApp({ measured, corpus }: { measured: MeasuredRedteam; corpu
       setGuarded(payload);
       setTraceQuery(payload.verdict.traceId);
       setLookedUpTrace(payload.verdict.trace);
+      await loadDashboard();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Guarded fetch failed");
     } finally {
@@ -396,6 +434,7 @@ export function LensApp({ measured, corpus }: { measured: MeasuredRedteam; corpu
       }
       setActionResult(payload);
       setReceiptCheck(null);
+      await loadDashboard();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Action guard failed");
     } finally {
@@ -438,6 +477,7 @@ export function LensApp({ measured, corpus }: { measured: MeasuredRedteam; corpu
           </a>
           <nav className="hidden items-center gap-5 text-sm text-[var(--muted)] md:flex">
             <a href="#demo">Demo</a>
+            <a href="#dashboard">Dashboard</a>
             <a href="#scanner">Scanner</a>
             <a href="#traces">Traces</a>
             <a href="#results">Results</a>
@@ -447,6 +487,7 @@ export function LensApp({ measured, corpus }: { measured: MeasuredRedteam; corpu
         </div>
         <nav className="mx-auto flex w-full max-w-6xl gap-4 overflow-x-auto px-4 pb-3 text-sm text-[var(--muted)] md:hidden">
           <a href="#demo">Demo</a>
+          <a href="#dashboard">Dashboard</a>
           <a href="#scanner">Scanner</a>
           <a href="#traces">Traces</a>
           <a href="#results">Results</a>
@@ -618,6 +659,80 @@ export function LensApp({ measured, corpus }: { measured: MeasuredRedteam; corpu
               <Pipeline trace={demoTrace} animate />
             </div>
           ) : null}
+        </section>
+
+        <section id="dashboard" className="scroll-mt-24" data-testid="dashboard">
+          <p className="text-sm font-medium text-[var(--accent)]">Security dashboard</p>
+          <h2 className="mt-2 text-3xl font-semibold tracking-tight">Live decisions from stored records</h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
+            Aggregates come from stored traces and receipts. Other visitors’ scanned text, traces, and approval tokens
+            are not shown. Your session lists only your own decisions.
+          </p>
+          {!dashboard || dashboard.empty ? (
+            <p className="mt-6 rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-5 text-sm text-[var(--muted)]" data-testid="dashboard-empty">
+              No stored scans or receipts yet. Run the demo or a scan to populate this dashboard from real records.
+            </p>
+          ) : (
+            <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+              <article className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4">
+                <p className="text-xs uppercase tracking-[0.18em] text-[var(--muted)]">Decisions</p>
+                <p className="mt-2 text-sm" data-testid="dashboard-decisions">
+                  Allow {dashboard.aggregates.decisions.allow} · Sanitize {dashboard.aggregates.decisions.sanitize} · Block{" "}
+                  {dashboard.aggregates.decisions.block}
+                </p>
+              </article>
+              <article className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4">
+                <p className="text-xs uppercase tracking-[0.18em] text-[var(--muted)]">Blocks by type</p>
+                <p className="mt-2 text-sm" data-testid="dashboard-blocks">
+                  {Object.keys(dashboard.aggregates.blocksByType).length === 0
+                    ? "No blocked findings recorded."
+                    : Object.entries(dashboard.aggregates.blocksByType)
+                        .map(([type, count]) => `${type} ${count}`)
+                        .join(" · ")}
+                </p>
+              </article>
+              <article className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4">
+                <p className="text-xs uppercase tracking-[0.18em] text-[var(--muted)]">Held for approval</p>
+                <p className="mt-2 text-3xl font-semibold" data-testid="dashboard-held">
+                  {dashboard.aggregates.toolsHeldForApproval}
+                </p>
+              </article>
+              <article className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4">
+                <p className="text-xs uppercase tracking-[0.18em] text-[var(--muted)]">Judge spend</p>
+                <p className="mt-2 text-sm" data-testid="dashboard-spend">
+                  ${dashboard.aggregates.spend.spentUsd.toFixed(4)} of ${dashboard.aggregates.spend.budgetUsd.toFixed(2)} ·{" "}
+                  {dashboard.aggregates.spend.calls} calls
+                </p>
+              </article>
+              <article className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4 md:col-span-2">
+                <p className="text-xs uppercase tracking-[0.18em] text-[var(--muted)]">Latency</p>
+                <p className="mt-2 text-sm" data-testid="dashboard-latency">
+                  {dashboard.aggregates.latency.samples === 0
+                    ? "No latency samples yet."
+                    : `p50 ${dashboard.aggregates.latency.p50Ms} ms · p95 ${dashboard.aggregates.latency.p95Ms} ms · ${dashboard.aggregates.latency.samples} traces`}
+                </p>
+              </article>
+              <article className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4 md:col-span-2">
+                <p className="text-xs uppercase tracking-[0.18em] text-[var(--muted)]">Your recent decisions</p>
+                {dashboard.session.recentDecisions.length === 0 ? (
+                  <p className="mt-2 text-sm text-[var(--muted)]">This session has no stored decisions yet.</p>
+                ) : (
+                  <ul className="mt-2 space-y-2 text-sm" data-testid="dashboard-session">
+                    {dashboard.session.recentDecisions.map((item) => (
+                      <li key={item.id}>
+                        {item.decision} · {item.source} · risk {item.riskScore} · {item.latencyMs} ms
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {dashboard.session.heldTools.length > 0 ? (
+                  <p className="mt-3 text-sm text-[var(--muted)]">
+                    Your tools held for approval: {dashboard.session.heldTools.map((item) => item.tool).join(", ")}
+                  </p>
+                ) : null}
+              </article>
+            </div>
+          )}
         </section>
 
         <section id="scanner" className="scroll-mt-24">

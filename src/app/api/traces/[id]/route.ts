@@ -1,20 +1,22 @@
 import { getTrace } from "@/lib/store";
 import { jsonError } from "@/lib/http";
+import { ensureSession, withSessionCookie } from "@/lib/session";
 
 export const maxDuration = 15;
 export const runtime = "nodejs";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> },
 ): Promise<Response> {
+  const session = ensureSession(request);
   const { id } = await context.params;
   if (!id) {
-    return jsonError("Trace id is required", 400);
+    return withSessionCookie(jsonError("Trace id is required", 400), session.setCookie);
   }
   const trace = await getTrace(id);
-  if (!trace) {
-    return jsonError("Trace not found", 404);
+  if (!trace || trace.sessionKey !== session.sessionKey) {
+    return withSessionCookie(jsonError("Trace not found", 404), session.setCookie);
   }
-  return Response.json(trace);
+  return withSessionCookie(Response.json(trace), session.setCookie);
 }

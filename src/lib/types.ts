@@ -83,6 +83,8 @@ export type ScanTrace = {
   llmAvailable: boolean;
   totalLatencyMs: number;
   steps: TraceStep[];
+  sessionKey?: string;
+  findingCategories?: FindingCategory[];
 };
 
 export type ScanVerdict = {
