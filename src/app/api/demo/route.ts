@@ -1,6 +1,6 @@
 import { runDemo } from "@/lib/demo-agent";
 import { demoRequestSchema } from "@/lib/schemas";
-import { enforceRateLimit, jsonError, readJsonBody } from "@/lib/http";
+import { enforceRateLimit, jsonError, readJsonBody, rejectUnsafeMutation } from "@/lib/http";
 import { clientKey } from "@/lib/rate-limit";
 import { ensureSession, withSessionCookie } from "@/lib/session";
 
@@ -11,6 +11,10 @@ export async function POST(request: Request): Promise<Response> {
   const limited = enforceRateLimit(request);
   if (limited) {
     return limited;
+  }
+  const unsafe = rejectUnsafeMutation(request);
+  if (unsafe) {
+    return unsafe;
   }
   const parsedBody = await readJsonBody(request);
   if (!parsedBody.ok) {

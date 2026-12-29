@@ -25,9 +25,12 @@ export const actionRequestSchema = z.object({
   pendingId: z.string().max(80).optional(),
 });
 
-export const grantRequestSchema = z.object({
-  pendingId: z.string().min(1).max(80),
-});
+export const grantRequestSchema = z
+  .object({
+    pendingId: z.string().min(1).max(80),
+    decision: z.enum(["grant", "deny"]).optional(),
+  })
+  .strict();
 
 export const approvalRequestSchema = z.object({
   approvalId: z.string().min(1).max(80),

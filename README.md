@@ -186,7 +186,7 @@ The response includes `decision`, `riskScore`, `findings`, `safeText`, `traceId`
 
 `POST /api/actions` evaluates a tool call against the default-deny capability policy. Verdicts are `allow`, `sanitize`, `require_approval`, or `block`. A `require_approval` response returns a `pendingId` and `traceId`. The caller cannot approve itself by resending that id. Content-only requests bind the pending approval to the content hash, so a later rescan does not break the match.
 
-`POST /api/approvals/grant` grants a pending id. In the demo, the human clicks Approve and the browser session that created the pending request can grant it. SDK, MCP, and API integrations grant through this endpoint with `APPROVER_TOKEN` in `x-injection-lens-approver-token`. The token path is disabled when `APPROVER_TOKEN` is unset. After the grant, the caller retries `POST /api/actions` with the same `pendingId`. The grant keeps the session, argument, content, TTL, and single-use binding. The receipt records `approvedBy` as `ui-session` or `approver-token`, never the secret.
+`POST /api/approvals/grant` grants or denies a pending id. The body may contain only `pendingId` and optional `decision` of `grant` or `deny`. Unknown fields are rejected. `decision: "deny"` ends the pending request and writes a receipt. Cookie-based grants require `Content-Type: application/json` and, when an Origin header is present, the same origin as the request. In the demo, the human clicks Approve and the browser session that created the pending request can grant it. SDK, MCP, and API integrations grant through this endpoint with `APPROVER_TOKEN` in `x-injection-lens-approver-token`. The token path is disabled when `APPROVER_TOKEN` is unset. After the grant, the caller retries `POST /api/actions` with the same `pendingId`. The grant keeps the session, argument, content, TTL, and single-use binding. The receipt records `approvedBy` as `ui-session` or `approver-token`, never the secret.
 
 The demo click proves that approval is a separate UI step from the action request. It does not prove that a caller who already controls the human browser session is a different principal.
 
@@ -213,7 +213,7 @@ const guarded = await guardToolCall({
 
 The tool runs only when the action verdict is `allow` or `sanitize`. Errors fail closed and the tool is not invoked.
 
-LLM proxy: `POST /api/proxy/v1/chat/completions`. It stays disabled unless `PROXY_AUTH_TOKEN` is set. Callers must send `Authorization: Bearer <PROXY_AUTH_TOKEN>`. An upstream key may be passed in `x-upstream-authorization` or taken from the server LLM env. The proxy does not log or persist those keys, and it only forwards to the configured upstream URL. It scans message content, message names, `tool_calls` and `function_call` names and arguments, and tool or function descriptions before forwarding. Unknown request fields are rejected.
+LLM proxy: `POST /api/proxy/v1/chat/completions`. It stays disabled unless `PROXY_AUTH_TOKEN` is set. Callers must send `Authorization: Bearer <PROXY_AUTH_TOKEN>`. An upstream key may be passed in `x-upstream-authorization` or taken from the server LLM env. The proxy does not log or persist those keys, and it only forwards to the configured upstream URL. The request must match a strict allowlist. The proxy then walks every string and object key, decodes JSON inside strings, and also scans the joined text. A table-driven test injects an attack into every string position of a full valid request. Unknown fields are rejected.
 
 MCP server over stdio:
 

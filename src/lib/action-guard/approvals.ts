@@ -125,6 +125,30 @@ export function grantApproval(
   return approval;
 }
 
+export function denyApproval(id: string, sessionKey: string | null, now = Date.now()): Approval | null {
+  const approval = store().get(id);
+  if (!approval || approval.used || approval.granted) {
+    return null;
+  }
+  if (Date.parse(approval.expiresAt) <= now) {
+    return null;
+  }
+  if (sessionKey && approval.sessionKey !== sessionKey) {
+    return null;
+  }
+  approval.used = true;
+  return approval;
+}
+
+export async function denyStoredApproval(id: string, sessionKey: string | null, now = Date.now()): Promise<Approval | null> {
+  await loadStoredApproval(id);
+  const denied = denyApproval(id, sessionKey, now);
+  if (denied && persistenceMode() !== "memory") {
+    await persistApproval(denied);
+  }
+  return denied;
+}
+
 export async function grantStoredApproval(
   id: string,
   grantedBy: GrantedBy,
