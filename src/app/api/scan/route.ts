@@ -4,6 +4,9 @@ import { enforceRateLimit, jsonError, readJsonBody } from "@/lib/http";
 import { clientKey } from "@/lib/rate-limit";
 import { MAX_INPUT_CHARS } from "@/lib/limits";
 
+export const maxDuration = 15;
+export const runtime = "nodejs";
+
 export async function POST(request: Request): Promise<Response> {
   const limited = enforceRateLimit(request);
   if (limited) {
