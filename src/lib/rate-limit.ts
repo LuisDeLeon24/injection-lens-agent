@@ -35,6 +35,10 @@ export function rateLimitMax(): number {
   return parsed;
 }
 
+export function resetRateLimit(): void {
+  buckets.rateBuckets = new Map();
+}
+
 export function checkRateLimit(key: string): { ok: true } | { ok: false; retryAfterSec: number } {
   const now = Date.now();
   if (store().size > MAX_RATE_BUCKETS) {

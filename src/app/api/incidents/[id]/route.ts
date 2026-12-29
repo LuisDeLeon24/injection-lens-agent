@@ -1,5 +1,5 @@
 import { exportIncident, incidentMarkdown, loadOwnedIncident } from "@/lib/incidents";
-import { failClosedError, jsonError } from "@/lib/http";
+import { enforceRateLimit, failClosedError, jsonError } from "@/lib/http";
 import { ensureSession, withSessionCookie } from "@/lib/session";
 
 export const maxDuration = 15;
@@ -9,6 +9,10 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ id: string }> },
 ): Promise<Response> {
+  const limited = enforceRateLimit(request);
+  if (limited) {
+    return limited;
+  }
   const session = ensureSession(request);
   const { id } = await context.params;
   try {
