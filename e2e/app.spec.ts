@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 test("scan UI shows a blocked verdict and pipeline trace", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Injection Lens Agent" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Side-by-side attack demo" })).toBeVisible();
   await expect(page.getByTestId("judge-status")).toContainText("LLM judge unavailable - rules-only mode");
   await page.getByTestId("sample-poisoned-invoice").click();
   await page.getByTestId("scan-button").click();
@@ -20,6 +21,9 @@ test("scan UI shows a blocked verdict and pipeline trace", async ({ page }) => {
   await expect(page.getByTestId("action-result")).toContainText(/block|require_approval/i);
   await page.getByTestId("receipt-verify").click();
   await expect(page.getByTestId("receipt-check")).toContainText(/valid|intact/i);
+  await expect(page.getByTestId("dashboard")).toBeVisible();
+  await expect(page.getByTestId("dashboard-decisions")).toContainText(/Block [1-9]/);
+  await expect(page.getByTestId("dashboard-session")).toBeVisible();
 });
 
 test("side-by-side demo shows the unguarded attack and the guarded block", async ({ page }) => {

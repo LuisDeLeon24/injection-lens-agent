@@ -158,6 +158,8 @@ The response includes `decision`, `riskScore`, `findings`, `safeText`, `traceId`
 
 `GET /api/receipts/:id` and `GET /api/receipts/verify` return hash-chained signed audit receipts and the verification result.
 
+`GET /api/dashboard` returns aggregates from stored traces and receipts: decision counts, blocks by finding type, tools held for approval, judge spend versus the cap, and p50/p95 latency. The public payload does not include scanned text, other visitors’ traces, or approval tokens. Session details are limited to the caller’s `lens_session` cookie. `GET /api/traces/:id` returns a trace only for that same session.
+
 ## SDK, proxy, and MCP quickstart
 
 This package is private and is not published to npm. The SDK, proxy, and MCP server call the same scan and action-guard core.
@@ -209,7 +211,7 @@ That command runs `examples/sdk-guard-tool.ts`, `examples/proxy-chat.ts` against
 
 Shipped: orchestrator, four agents, HTTP API, guarded fetch, demo UI, red-team agent, unit tests, Playwright e2e, CI, synthetic benchmark.
 
-This tree includes the public-corpus evaluation, client-scoped attack memory, and the SDK, LLM proxy, and MCP server. Next: dashboard, public spec/leaderboard, technical report. Stretch items after that freeze window: framework integrations, RAG ingestion scanning, load tests, judge ensemble (free or near-free models only, same budget), OWASP mapping, policy-as-code, incident export, multimodal scans, CTF playground, and a self-hosted classifier if it can be measured.
+This tree includes the public-corpus evaluation, client-scoped attack memory, the SDK, LLM proxy, MCP server, and the lite security dashboard. Next: public spec/leaderboard, technical report. Stretch items after that freeze window: framework integrations, RAG ingestion scanning, load tests, judge ensemble (free or near-free models only, same budget), OWASP mapping, policy-as-code, incident export, multimodal scans, CTF playground, and a self-hosted classifier if it can be measured.
 
 ## AI use and third-party code
 

@@ -5,7 +5,7 @@ import { readLlmConfig } from "./llm";
 import { MAX_INPUT_CHARS } from "./limits";
 import { sanitize } from "./sanitizer";
 import { applyMemoryDecision, lookupMemory, rememberHighConfidenceBlock } from "./memory/store";
-import { appendReceipt } from "./receipts";
+import { recordReceipt } from "./receipts";
 import { saveTrace } from "./store";
 import type { JudgeResult, ScanRequest, ScanTrace, ScanVerdict, TraceStep } from "./types";
 
@@ -49,7 +49,7 @@ async function timed<T>(
 }
 
 export async function scanContent(
-  request: ScanRequest & { clientKey?: string; allowLlm?: boolean },
+  request: ScanRequest & { clientKey?: string; allowLlm?: boolean; sessionKey?: string },
 ): Promise<ScanVerdict> {
   const started = Date.now();
   const content = request.content;
@@ -127,6 +127,8 @@ export async function scanContent(
     llmAvailable,
     totalLatencyMs: Date.now() - started,
     steps,
+    sessionKey: request.sessionKey,
+    findingCategories: [...new Set(detector.findings.map((finding) => finding.category))],
   };
 
   const auditorTimed = await timed("auditor", `trace ${traceId}`, async () => {
@@ -139,14 +141,17 @@ export async function scanContent(
     ...draft,
     totalLatencyMs: Date.now() - started,
     steps,
+    sessionKey: request.sessionKey,
+    findingCategories: [...new Set(detector.findings.map((finding) => finding.category))],
   };
   await saveTrace(trace);
 
-  const receipt = appendReceipt({
+  const receipt = await recordReceipt({
     kind: "scan",
     subjectId: traceId,
     decision,
     detail: { riskScore: trace.riskScore, source: trace.source },
+    sessionKey: request.sessionKey,
   });
 
   return {

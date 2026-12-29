@@ -2,6 +2,7 @@ import { scanContent } from "@/lib/orchestrator";
 import { guardedFetchSchema } from "@/lib/schemas";
 import { enforceRateLimit, jsonError, readJsonBody } from "@/lib/http";
 import { clientKey } from "@/lib/rate-limit";
+import { ensureSession, withSessionCookie } from "@/lib/session";
 import { safeFetchText } from "@/lib/ssrf";
 
 export const maxDuration = 15;
@@ -24,15 +25,17 @@ export async function POST(request: Request): Promise<Response> {
     return jsonError("Invalid guarded fetch request", 400, { issues: parsed.error.issues });
   }
 
+  const session = ensureSession(request);
   try {
     const fetched = await safeFetchText(parsed.data.url, request.url);
     const verdict = await scanContent({
       content: fetched.text,
       source: parsed.data.source ?? fetched.url,
       clientKey: clientKey(request),
+      sessionKey: session.sessionKey,
       allowLlm: true,
     });
-    return Response.json({
+    return withSessionCookie(Response.json({
       fetchedUrl: fetched.url,
       contentType: fetched.contentType,
       verdict,
@@ -40,10 +43,10 @@ export async function POST(request: Request): Promise<Response> {
         verdict.decision === "block"
           ? { allowed: false, content: null, reason: verdict.sanitizer.rationale }
           : { allowed: true, content: verdict.safeText, reason: verdict.sanitizer.rationale },
-    });
+    }), session.setCookie);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Guarded fetch failed";
     const status = /blocked|invalid|Only http|credentials|Private|Too many|exceeds/i.test(message) ? 400 : 502;
-    return jsonError(message, status);
+    return withSessionCookie(jsonError(message, status), session.setCookie);
   }
 }
