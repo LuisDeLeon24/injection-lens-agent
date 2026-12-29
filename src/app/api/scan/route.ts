@@ -46,6 +46,6 @@ export async function POST(request: Request): Promise<Response> {
     return withSessionCookie(Response.json(verdict), session.setCookie);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Scan failed";
-    return withSessionCookie(jsonError(message, 500), session.setCookie);
+    return withSessionCookie(jsonError(`Fail-closed: the scan was not allowed. ${message}`, 500), session.setCookie);
   }
 }

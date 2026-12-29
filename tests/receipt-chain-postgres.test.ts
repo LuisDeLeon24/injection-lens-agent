@@ -72,6 +72,13 @@ describe.skipIf(databaseUrl === "")("shared receipt chain on Postgres", () => {
     expect(result.ok).toBe(true);
   }, 60_000);
 
+  it("keeps snapshot verification ok while receipts are being appended", async () => {
+    const writers = Promise.all([runWorker("snap-a", 3), runWorker("snap-b", 3)]);
+    const checks = Promise.all(Array.from({ length: 6 }, () => verifyInChild()));
+    const [, results] = await Promise.all([writers, checks]);
+    expect(results.every(Boolean)).toBe(true);
+  }, 60_000);
+
   it("returns the newest receipts when a caller uses a small limit", async () => {
     const rows = await client.query<{ subject: string }>(
       "select payload->>'subjectId' as subject from receipts order by created_at asc",
@@ -116,8 +123,47 @@ describe.skipIf(databaseUrl === "")("shared receipt chain on Postgres", () => {
       JSON.stringify({ ...first.payload, prevHash: second.payload.hash }),
     ]);
     expect(await verifyInChild()).toBe(false);
+
+    const archived = await archiveInChild();
+    expect(archived.archived).toBe(true);
+    const archiveRows = await client.query<{ receipt_count: number; reason: string }>(
+      "select receipt_count, reason from receipt_chain_archives where id = $1",
+      [archived.id],
+    );
+    expect(archiveRows.rows[0]?.receipt_count).toBeGreaterThan(0);
+    expect(archiveRows.rows[0]?.reason).toMatch(/manual archive/i);
+    const remaining = await client.query<{ count: string }>("select count(*)::text as count from receipts");
+    expect(remaining.rows[0]?.count).toBe("0");
   }, 60_000);
 });
+
+function archiveInChild(): Promise<{ archived: boolean; id: string }> {
+  return new Promise((resolve, reject) => {
+    const child = spawn("npx", ["tsx", "scripts/archive-broken-receipt-chain.ts"], {
+      env: {
+        ...process.env,
+        DATABASE_URL: databaseUrl,
+        RECEIPT_SIGNING_KEY: signingKey,
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let text = "";
+    let err = "";
+    child.stdout.on("data", (chunk: Buffer) => {
+      text += chunk.toString("utf8");
+    });
+    child.stderr.on("data", (chunk: Buffer) => {
+      err += chunk.toString("utf8");
+    });
+    child.on("exit", (code) => {
+      if (code === 0) {
+        resolve(JSON.parse(text) as { archived: boolean; id: string });
+      } else {
+        reject(new Error(err || `archive exited ${code}`));
+      }
+    });
+  });
+}
 
 function listInChild(limit: number): Promise<Array<{ subjectId: string; createdAt: string }>> {
   return new Promise((resolve, reject) => {
