@@ -31,6 +31,7 @@ export const actionRequestSchema = z.object({
   traceId: z.string().max(80).optional(),
   pendingId: z.string().max(80).optional(),
   ragId: z.string().max(80).optional(),
+  documentId: z.string().max(80).optional(),
 });
 
 export const ragRequestSchema = z

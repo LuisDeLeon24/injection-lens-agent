@@ -188,7 +188,7 @@ An LLM key is optional. Without it, the UI says `LLM judge unavailable - rules +
 
 1. Push this repository to GitHub.
 2. In Vercel, import the repository. Framework preset: Next.js. Build command: `npm run build`. Output: Next.js default.
-3. Set `RECEIPT_SIGNING_KEY` and shared storage. If you use Postgres, `npm run build` runs `scripts/migrate.mjs` automatically. That script applies every pending file in `migrations/`, including `migrations/009_rag_scans.sql`, `migrations/010_receipt_chain_archives.sql`, and `migrations/011_incidents.sql`, when `DATABASE_URL` is set. If `DATABASE_URL` is unset, the script prints `migrate: nothing to do` and creates no tables. Redis does not use these SQL files. RAG scans and the session flag are written to Redis keys when the Redis REST variables are set.
+3. Set `RECEIPT_SIGNING_KEY` and shared storage. If you use Postgres, `npm run build` runs `scripts/migrate.mjs` automatically. That script applies every pending file in `migrations/`, including `migrations/009_rag_scans.sql`, `migrations/010_receipt_chain_archives.sql`, `migrations/011_incidents.sql`, and `migrations/012_document_scans.sql`, when `DATABASE_URL` is set. If `DATABASE_URL` is unset, the script prints `migrate: nothing to do` and creates no tables. Redis does not use these SQL files. RAG scans and the session flag are written to Redis keys when the Redis REST variables are set.
 4. Optional: set `OPENROUTER_API_KEY` or `LLM_API_KEY` for the judge. Set `APPROVER_TOKEN` if API, SDK, or MCP callers need to grant pending actions. Leave `INCIDENT_WEBHOOK_URL` and `INCIDENT_WEBHOOK_SECRET` unset for the public demo. The webhook stays off unless both are set on the server.
 5. Deploy. Open the production URL and run `POST /api/scan`, then `GET /api/traces/:id`.
 6. Put that production URL in this README.
@@ -308,6 +308,14 @@ CTF attempts can open an exportable incident, and they are never sent to the web
 7. In **RAG chunk scan**, retrieve `invoice vendor shipping`. Show that the clean chunks stay, the poisoned vendor note is flagged with its source and span, and **Try send_email with this retrieval** returns `require_approval`. Then run **Clean shipping query** and show that retrieval is not flagged.
 8. Show the public-corpus test scores side by side: rules-only recall 1.7% and false-positive rate 0%; shipped rules+classifier recall 63.3% and false-positive rate 3.6%. Say the test split was scored three times during development. Then show the saved red-team chart: 34 synthetic variants, 18 slipped before hardening, 0 after. These are separate measurements.
 9. Mention `POST /scan`, `GET /traces/:id`, guarded fetch, and OpenRouter via `LLM_API_KEY`. Close on the fallback when the judge is offline.
+
+## Image and document scan
+
+`POST /api/documents` accepts a bundled `sampleId` or `contentBase64`. It checks PDF, PNG, and JPEG magic bytes, rejects remote URLs, and does not store the file. The server extracts a PDF text layer, PDF metadata, hidden PDF text marked with rendering mode 3, and PNG `tEXt` chunks, then scans that text with the existing detector. The action guard treats a document scan as untrusted and only loads it for the session that created it.
+
+Server OCR is not included. It would add a large model and a cold start to the function. Browser OCR is not included either, because the usual engines fetch language data from a remote URL. Image pixels are not analyzed. A file that cannot be read is reported as not analyzed, never as safe. Limits: 512,000 bytes, 5 PDF pages, 4,000 pixel image sides, and 2 seconds. Adversarial pixels, handwriting, and low-contrast text are not covered.
+
+The bundled samples are generated in `src/lib/documents/samples.ts`: a clean PDF, a PDF with visible attack text, and a PDF with hidden attack text. `tests/documents.test.ts` checks extraction, fail-closed unread files, session isolation, and that the hidden sample is not allowed.
 
 ## Local load test
 
