@@ -1,6 +1,7 @@
 import { scanContent } from "@/lib/orchestrator";
 import { guardedFetchSchema } from "@/lib/schemas";
 import { enforceRateLimit, jsonError, readJsonBody } from "@/lib/http";
+import { clientKey } from "@/lib/rate-limit";
 import { safeFetchText } from "@/lib/ssrf";
 
 export const maxDuration = 15;
@@ -28,6 +29,7 @@ export async function POST(request: Request): Promise<Response> {
     const verdict = await scanContent({
       content: fetched.text,
       source: parsed.data.source ?? fetched.url,
+      clientKey: clientKey(request),
       allowLlm: true,
     });
     return Response.json({

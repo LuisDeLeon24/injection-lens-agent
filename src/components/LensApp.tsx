@@ -528,7 +528,7 @@ export function LensApp({ measured, corpus }: { measured: MeasuredRedteam; corpu
           </p>
         ) : null}
 
-        <section className="grid gap-4 md:grid-cols-3">
+        <section className="grid gap-4 md:grid-cols-2">
           {[
             {
               title: "Normalize first",
@@ -541,6 +541,10 @@ export function LensApp({ measured, corpus }: { measured: MeasuredRedteam; corpu
             {
               title: "Inspectable traces",
               body: "Every scan stores per-agent latency and outputs you can fetch by trace id.",
+            },
+            {
+              title: "Client-scoped attack memory",
+              body: "High-confidence blocks store a redacted signature for that visitor only. A memory match can sanitize, and it never turns a verdict into allow.",
             },
           ].map((feature) => (
             <article key={feature.title} className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-5">
@@ -704,6 +708,11 @@ export function LensApp({ measured, corpus }: { measured: MeasuredRedteam; corpu
                         {verdict.decision}
                       </p>
                       <p className="mt-1 text-sm text-[var(--muted)]">trace {verdict.traceId}</p>
+                      {verdict.memoryHit ? (
+                        <p className="mt-1 text-sm text-[var(--muted)]" data-testid="memory-hit">
+                          Client-scoped memory matched a prior high-confidence block. This match cannot allow content.
+                        </p>
+                      ) : null}
                     </div>
                     <RiskGauge score={verdict.riskScore} />
                   </div>

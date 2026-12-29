@@ -1,4 +1,6 @@
 import { sql } from "./db";
+import { MAX_MEMORY_ENTRIES } from "./limits";
+import type { MemoryEntry } from "./memory/types";
 import type { ScanTrace } from "./types";
 
 type RedisConfig = { url: string; token: string };
@@ -56,6 +58,71 @@ export async function persistTrace(trace: ScanTrace): Promise<void> {
   if (mode === "redis") {
     await redisCommand(["SET", `trace:${trace.id}`, JSON.stringify(trace), "EX", 60 * 60 * 24 * 7]);
   }
+}
+
+export async function persistMemoryEntry(entry: MemoryEntry): Promise<void> {
+  const mode = persistenceMode();
+  const ttlSec = Math.max(1, Math.ceil((Date.parse(entry.expiresAt) - Date.now()) / 1000));
+  if (mode === "postgres") {
+    await sql(
+      `insert into attack_memory (scope, signature, expires_at, payload)
+       values ($1, $2, $3, $4::jsonb)
+       on conflict (scope, signature) do update set expires_at = excluded.expires_at, payload = excluded.payload`,
+      [entry.scope, entry.signature, entry.expiresAt, JSON.stringify(entry)],
+    );
+    await sql(
+      `delete from attack_memory
+       where scope = $1
+         and signature in (
+           select signature from (
+             select signature
+             from attack_memory
+             where scope = $1
+             order by expires_at desc
+             offset $2
+           ) stale
+         )`,
+      [entry.scope, MAX_MEMORY_ENTRIES],
+    );
+    return;
+  }
+  if (mode === "redis") {
+    await redisCommand(["SET", `memory:${entry.scope}:${entry.signature}`, JSON.stringify(entry), "EX", ttlSec]);
+    await redisCommand(["LPUSH", `memory-index:${entry.scope}`, entry.signature]);
+    const overflow = await redisCommand(["LRANGE", `memory-index:${entry.scope}`, MAX_MEMORY_ENTRIES, -1]);
+    await redisCommand(["LTRIM", `memory-index:${entry.scope}`, 0, MAX_MEMORY_ENTRIES - 1]);
+    await redisCommand(["EXPIRE", `memory-index:${entry.scope}`, ttlSec]);
+    if (Array.isArray(overflow)) {
+      for (const item of overflow) {
+        if (typeof item === "string" && item !== entry.signature) {
+          await redisCommand(["DEL", `memory:${entry.scope}:${item}`]);
+        }
+      }
+    }
+  }
+}
+
+export async function loadMemoryEntry(scope: string, signature: string): Promise<MemoryEntry | null> {
+  const mode = persistenceMode();
+  if (mode === "postgres") {
+    const rows = await sql<{ payload: MemoryEntry | string }>(
+      "select payload from attack_memory where scope = $1 and signature = $2 and expires_at > now() limit 1",
+      [scope, signature],
+    );
+    const payload = rows[0]?.payload;
+    if (!payload) {
+      return null;
+    }
+    return typeof payload === "string" ? (JSON.parse(payload) as MemoryEntry) : payload;
+  }
+  if (mode === "redis") {
+    const payload = await redisCommand(["GET", `memory:${scope}:${signature}`]);
+    if (typeof payload !== "string" || payload === "") {
+      return null;
+    }
+    return JSON.parse(payload) as MemoryEntry;
+  }
+  return null;
 }
 
 export async function loadTrace(id: string): Promise<ScanTrace | null> {
