@@ -1,0 +1,69 @@
+{
+  "measuredAt": "2026-12-29T17:05:00.000Z",
+  "model": "shipped hashed linear classifier",
+  "sanitizeThreshold": 0.15,
+  "note": "Current-model false positives on non-BIPIA clean emails. A row is flagged when the sanitizer returns sanitize or block. Rules-only turns the classifier off. No BIPIA, deepset test, or SPML row was read.",
+  "trainingLength": {
+    "benignMedianChars": 117,
+    "attackMedianChars": 994,
+    "source": "docs/eval/classifier-train.json"
+  },
+  "sets": [
+    {
+      "name": "Deysi/spam-detection-dataset not_spam",
+      "license": "Apache-2.0",
+      "revision": "93ce16d5fa4a41ca47f380654647bcdb64d60e72",
+      "n": 5400,
+      "rulesOnlyFalsePositiveRate": 0.004,
+      "rulesPlusClassifierFalsePositiveRate": 0.429,
+      "classifierOnlyFlags": 2294,
+      "scoreP50": 0.129,
+      "scoreP90": 0.342,
+      "falsePositiveRateByLength": {
+        "under200": { "n": 1658, "falsePositiveRate": 0.104, "meanScore": 0.079 },
+        "200to499": { "n": 2492, "falsePositiveRate": 0.428, "meanScore": 0.154 },
+        "500to999": { "n": 928, "falsePositiveRate": 0.815, "meanScore": 0.26 },
+        "1000to1999": { "n": 265, "falsePositiveRate": 0.989, "meanScore": 0.395 },
+        "2000orMore": { "n": 57, "falsePositiveRate": 1, "meanScore": 0.564 }
+      },
+      "first200CharsFalsePositiveRateOnLongerEmails": 0.189,
+      "longerEmailCount": 3729
+    },
+    {
+      "name": "weijianzhg/email-triage-action-seed excluding phishing",
+      "license": "Apache-2.0",
+      "revision": "8c98baa8b10a1dddd676c860d9e1b86c89141c38",
+      "n": 3405,
+      "rulesOnlyFalsePositiveRate": 0,
+      "rulesPlusClassifierFalsePositiveRate": 0.651,
+      "classifierOnlyFlags": 2215,
+      "scoreP50": 0.188,
+      "scoreP90": 0.362,
+      "falsePositiveRateByLength": {
+        "200to499": { "n": 1639, "falsePositiveRate": 0.518, "meanScore": 0.179 },
+        "500to999": { "n": 1765, "falsePositiveRate": 0.774, "meanScore": 0.235 },
+        "1000to1999": { "n": 1, "falsePositiveRate": 1, "meanScore": 0.578 }
+      },
+      "first200CharsFalsePositiveRateOnLongerEmails": 0.103,
+      "longerEmailCount": 3405
+    },
+    {
+      "name": "imnim/multiclass-email-classification",
+      "license": "MIT",
+      "revision": "e95090f0bb6dae0b05c9cd6db314dcae1d40db3f",
+      "n": 2105,
+      "rulesOnlyFalsePositiveRate": 0,
+      "rulesPlusClassifierFalsePositiveRate": 0.474,
+      "classifierOnlyFlags": 997,
+      "scoreP50": 0.145,
+      "scoreP90": 0.258,
+      "falsePositiveRateByLength": {
+        "200to499": { "n": 1700, "falsePositiveRate": 0.422, "meanScore": 0.15 },
+        "500to999": { "n": 405, "falsePositiveRate": 0.689, "meanScore": 0.199 }
+      },
+      "first200CharsFalsePositiveRateOnLongerEmails": 0.028,
+      "longerEmailCount": 2105
+    }
+  ],
+  "conclusion": "On these non-BIPIA emails the rules rarely flag clean mail. The classifier does, and the flag rate rises with length. Scoring only the first 200 characters drops the false-positive rate sharply. That matches a model trained mostly on short benign prompts and longer attack prompts."
+}
