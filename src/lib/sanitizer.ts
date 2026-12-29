@@ -138,7 +138,7 @@ export function decide(
   }
 
   if (!judge.skipped) {
-    if (judge.recommendedDecision === "block" || judge.risk >= 70) {
+    if (judge.recommendedDecision === "block" || (!raiseOnly && judge.risk >= 70)) {
       return {
         decision: "block",
         rationale: `Judge classified the content as ${judge.intent} with risk ${judge.risk}.`,

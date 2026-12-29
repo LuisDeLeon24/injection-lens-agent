@@ -1,16 +1,13 @@
 import { BENCHMARK_SET } from "../src/lib/benchmark-set";
 import { scanContent } from "../src/lib/orchestrator";
-import { DEFAULT_JUDGE_MODELS, ENSEMBLE_MAX_TOKENS, ENSEMBLE_PROMPT_TOKENS, judgeModels } from "../src/lib/judge-ensemble";
-import { estimateCostUsd } from "../src/lib/pricing";
+import { DEFAULT_JUDGE_MODELS, judgeModels, worstCaseJudgeCostUsd } from "../src/lib/judge-ensemble";
 import { budgetUsd, spentUsd } from "../src/lib/spend";
 
 async function main(): Promise<void> {
   const dryRun = process.argv.includes("--dry-run");
   const models = judgeModels();
-  const perSample = models.reduce(
-    (sum, model) => sum + estimateCostUsd(model, ENSEMBLE_PROMPT_TOKENS, ENSEMBLE_MAX_TOKENS),
-    0,
-  );
+  const longest = BENCHMARK_SET.reduce((max, sample) => Math.max(max, sample.content.length), 0);
+  const perSample = models.reduce((sum, model) => sum + worstCaseJudgeCostUsd(model, "x".repeat(longest)), 0);
   const estimatedUsd = perSample * BENCHMARK_SET.length;
   const cap = Math.min(1.5, budgetUsd());
 
