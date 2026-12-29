@@ -73,10 +73,14 @@ export async function buildDashboard(sessionKey: string): Promise<DashboardSnaps
   const spend = await spendSnapshot();
   const ownTraces = traces.filter((trace) => trace.sessionKey === sessionKey).slice(0, 12);
   const ownHeld = held
-    .filter((receipt) => receipt.sessionKey === sessionKey)
-    .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+    .map((receipt, index) => ({ receipt, index }))
+    .filter((item) => item.receipt.sessionKey === sessionKey)
+    .sort((left, right) => {
+      const byTime = right.receipt.createdAt.localeCompare(left.receipt.createdAt);
+      return byTime !== 0 ? byTime : right.index - left.index;
+    })
     .slice(0, 12)
-    .map((receipt) => ({ tool: receipt.subjectId, createdAt: receipt.createdAt }));
+    .map((item) => ({ tool: item.receipt.subjectId, createdAt: item.receipt.createdAt }));
 
   return {
     empty: traces.length === 0 && receipts.length === 0,
