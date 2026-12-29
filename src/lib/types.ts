@@ -95,6 +95,12 @@ export type ScanVerdict = {
   detector: DetectorResult;
   sanitizer: SanitizerResult;
   trace: ScanTrace;
+  receipt?: {
+    id: string;
+    hash: string;
+    prevHash: string;
+    signature: string;
+  };
 };
 
 export type ScanRequest = {
