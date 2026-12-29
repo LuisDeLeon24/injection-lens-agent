@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appendReceipt, resetReceiptChain, verifyReceiptChain } from "../src/lib/receipts";
+import { appendReceipt, currentReceiptHead, resetReceiptChain, verifyReceipt, verifyReceiptChain } from "../src/lib/receipts";
 
 describe("hash-chained receipts", () => {
   it("signs a chain and detects tampering", () => {
@@ -19,10 +19,10 @@ describe("hash-chained receipts", () => {
 
     expect(first.prevHash).toBe("genesis");
     expect(second.prevHash).toBe(first.hash);
-    expect(verifyReceiptChain([first, second]).ok).toBe(true);
+    expect(verifyReceiptChain([first, second], currentReceiptHead()).ok).toBe(true);
 
     const tampered = { ...second, decision: "allow" };
-    expect(verifyReceiptChain([first, tampered]).ok).toBe(false);
+    expect(verifyReceiptChain([first, tampered], currentReceiptHead()).ok).toBe(false);
 
     const reordered = {
       signature: first.signature,
@@ -35,6 +35,7 @@ describe("hash-chained receipts", () => {
       createdAt: first.createdAt,
       id: first.id,
     };
-    expect(verifyReceiptChain([reordered]).ok).toBe(true);
+    expect(verifyReceipt(reordered).ok).toBe(true);
+    expect(verifyReceiptChain([reordered], currentReceiptHead()).ok).toBe(false);
   });
 });

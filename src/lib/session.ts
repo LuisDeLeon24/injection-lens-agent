@@ -11,8 +11,12 @@ export function readSessionId(request: Request): string | null {
   const parts = cookie.split(";").map((part) => part.trim());
   for (const part of parts) {
     if (part.startsWith(`${SESSION_COOKIE}=`)) {
-      const value = decodeURIComponent(part.slice(SESSION_COOKIE.length + 1)).trim();
-      return value === "" ? null : value;
+      try {
+        const value = decodeURIComponent(part.slice(SESSION_COOKIE.length + 1)).trim();
+        return value === "" ? null : value;
+      } catch {
+        return null;
+      }
     }
   }
   return null;

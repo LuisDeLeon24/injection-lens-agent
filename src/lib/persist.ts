@@ -1,7 +1,8 @@
 import { sql } from "./db";
 import { MAX_MEMORY_ENTRIES } from "./limits";
+import type { Approval, ApprovalBinding } from "./action-guard/approvals";
 import type { MemoryEntry } from "./memory/types";
-import type { AuditReceipt } from "./receipts";
+import type { AuditReceipt, ReceiptChainHead } from "./receipts";
 import type { ScanTrace } from "./types";
 
 type RedisConfig = { url: string; token: string };
@@ -133,37 +134,48 @@ export async function loadReceipt(id: string): Promise<AuditReceipt | null> {
   return null;
 }
 
-export type StoredApproval = {
-  id: string;
-  tool: string;
-  used: boolean;
-  createdAt: string;
-};
+export type StoredApproval = Approval;
 
 export async function persistApproval(approval: StoredApproval): Promise<void> {
   const mode = persistenceMode();
+  const ttlSec = Math.max(1, Math.ceil((Date.parse(approval.expiresAt) - Date.now()) / 1000));
   if (mode === "postgres") {
     await sql(
-      `insert into action_approvals (id, tool, used, created_at)
-       values ($1, $2, $3, $4)
-       on conflict (id) do update set used = excluded.used`,
-      [approval.id, approval.tool, approval.used, approval.createdAt],
+      `insert into action_approvals (id, tool, used, created_at, session_key, args_hash, content_hash, trace_id, expires_at, payload)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb)
+       on conflict (id) do update set used = excluded.used, payload = excluded.payload`,
+      [
+        approval.id,
+        approval.tool,
+        approval.used,
+        approval.createdAt,
+        approval.sessionKey,
+        approval.argsHash,
+        approval.contentHash,
+        approval.traceId,
+        approval.expiresAt,
+        JSON.stringify(approval),
+      ],
     );
     return;
   }
   if (mode === "redis") {
-    await redisCommand(["SET", `approval:${approval.id}`, JSON.stringify(approval), "EX", 60 * 60]);
+    await redisCommand(["SET", `approval:${approval.id}`, JSON.stringify(approval), "EX", ttlSec]);
   }
 }
 
 export async function loadApproval(id: string): Promise<StoredApproval | null> {
   const mode = persistenceMode();
   if (mode === "postgres") {
-    const rows = await sql<StoredApproval>(
-      "select id, tool, used, created_at as \"createdAt\" from action_approvals where id = $1 limit 1",
+    const rows = await sql<{ payload: StoredApproval | string | null }>(
+      "select payload from action_approvals where id = $1 limit 1",
       [id],
     );
-    return rows[0] ?? null;
+    const payload = rows[0]?.payload;
+    if (!payload) {
+      return null;
+    }
+    return typeof payload === "string" ? (JSON.parse(payload) as StoredApproval) : payload;
   }
   if (mode === "redis") {
     const payload = await redisCommand(["GET", `approval:${id}`]);
@@ -171,6 +183,107 @@ export async function loadApproval(id: string): Promise<StoredApproval | null> {
       return null;
     }
     return JSON.parse(payload) as StoredApproval;
+  }
+  return null;
+}
+
+export async function consumePersistedApproval(id: string, binding: ApprovalBinding, now = Date.now()): Promise<boolean> {
+  const mode = persistenceMode();
+  if (mode === "postgres") {
+    const rows = await sql<{ id: string }>(
+      `update action_approvals
+       set used = true,
+           payload = jsonb_set(coalesce(payload, '{}'::jsonb), '{used}', 'true'::jsonb)
+       where id = $1
+         and used = false
+         and session_key = $2
+         and tool = $3
+         and args_hash = $4
+         and content_hash = $5
+         and trace_id = $6
+         and expires_at > $7
+       returning id`,
+      [
+        id,
+        binding.sessionKey,
+        binding.tool,
+        binding.argsHash,
+        binding.contentHash,
+        binding.traceId,
+        new Date(now).toISOString(),
+      ],
+    );
+    return rows.length === 1;
+  }
+  if (mode === "redis") {
+    const script = `
+      local raw = redis.call('GET', KEYS[1])
+      if not raw then return 0 end
+      local approval = cjson.decode(raw)
+      if approval.used then return 0 end
+      if approval.sessionKey ~= ARGV[1] then return 0 end
+      if approval.tool ~= ARGV[2] then return 0 end
+      if approval.argsHash ~= ARGV[3] then return 0 end
+      if approval.contentHash ~= ARGV[4] then return 0 end
+      if approval.traceId ~= ARGV[5] then return 0 end
+      if approval.expiresAt <= ARGV[6] then return 0 end
+      approval.used = true
+      local ttl = redis.call('TTL', KEYS[1])
+      if ttl < 1 then ttl = 1 end
+      redis.call('SET', KEYS[1], cjson.encode(approval), 'EX', ttl)
+      return 1
+    `;
+    const result = await redisCommand([
+      "EVAL",
+      script,
+      1,
+      `approval:${id}`,
+      binding.sessionKey,
+      binding.tool,
+      binding.argsHash,
+      binding.contentHash,
+      binding.traceId,
+      new Date(now).toISOString(),
+    ]);
+    return result === 1 || result === "1";
+  }
+  return false;
+}
+
+export async function persistReceiptHead(head: ReceiptChainHead): Promise<void> {
+  const mode = persistenceMode();
+  if (mode === "postgres") {
+    await sql(
+      `insert into receipt_chain_head (id, length, last_hash, signature)
+       values (1, $1, $2, $3)
+       on conflict (id) do update set length = excluded.length, last_hash = excluded.last_hash, signature = excluded.signature`,
+      [head.length, head.lastHash, head.signature],
+    );
+    return;
+  }
+  if (mode === "redis") {
+    await redisCommand(["SET", "receipt-head", JSON.stringify(head)]);
+  }
+}
+
+export async function loadReceiptHead(): Promise<ReceiptChainHead | null> {
+  const mode = persistenceMode();
+  if (mode === "postgres") {
+    const rows = await sql<{ length: number; last_hash: string; signature: string }>(
+      "select length, last_hash, signature from receipt_chain_head where id = 1 limit 1",
+    );
+    const row = rows[0];
+    if (!row) {
+      return null;
+    }
+    return { length: Number(row.length), lastHash: row.last_hash, signature: row.signature };
+  }
+  if (mode === "redis") {
+    const payload = await redisCommand(["GET", "receipt-head"]);
+    if (typeof payload !== "string" || payload === "") {
+      return null;
+    }
+    return JSON.parse(payload) as ReceiptChainHead;
   }
   return null;
 }

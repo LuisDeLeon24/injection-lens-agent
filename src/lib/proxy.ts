@@ -4,7 +4,7 @@ import { DEFAULT_LLM_BASE_URL, readLlmConfig } from "./llm";
 import { scanContent } from "./orchestrator";
 
 const PROXY_TIMEOUT_MS = 12_000;
-const SCAN_ROLES = new Set(["user", "tool", "function", "system"]);
+const SCAN_ROLES = new Set(["user", "tool", "function", "system", "assistant", "developer"]);
 
 type ChatMessage = {
   role?: unknown;
@@ -48,25 +48,33 @@ function readProxyCredential(request: Request): string {
   return "";
 }
 
-function messageText(content: unknown): string {
+function messageText(content: unknown): { ok: true; text: string } | { ok: false } {
+  if (content == null) {
+    return { ok: true, text: "" };
+  }
   if (typeof content === "string") {
-    return content;
+    return { ok: true, text: content };
+  }
+  if (content && typeof content === "object" && !Array.isArray(content) && "text" in content) {
+    const text = (content as { text?: unknown }).text;
+    return typeof text === "string" ? { ok: true, text } : { ok: false };
   }
   if (!Array.isArray(content)) {
-    return "";
+    return { ok: false };
   }
-  return content
-    .map((part) => {
-      if (typeof part === "string") {
-        return part;
-      }
-      if (part && typeof part === "object" && "text" in part && typeof part.text === "string") {
-        return part.text;
-      }
-      return "";
-    })
-    .filter((part) => part !== "")
-    .join("\n");
+  const parts: string[] = [];
+  for (const part of content) {
+    if (typeof part === "string") {
+      parts.push(part);
+      continue;
+    }
+    if (part && typeof part === "object" && "text" in part && typeof (part as { text?: unknown }).text === "string") {
+      parts.push((part as { text: string }).text);
+      continue;
+    }
+    return { ok: false };
+  }
+  return { ok: true, text: parts.filter((part) => part !== "").join("\n") };
 }
 
 function upstreamBaseUrl(): string {
@@ -89,7 +97,11 @@ function json(status: number, body: Record<string, unknown>): ProxyResult {
   return { status, body };
 }
 
-export async function handleChatCompletions(request: Request, clientKey = "proxy"): Promise<ProxyResult> {
+export async function handleChatCompletions(
+  request: Request,
+  clientKey = "proxy",
+  sessionKey?: string,
+): Promise<ProxyResult> {
   try {
     if (!proxyEnabled()) {
       return json(503, { error: "LLM proxy is disabled" });
@@ -112,10 +124,17 @@ export async function handleChatCompletions(request: Request, clientKey = "proxy
     const messages = payload.messages as ChatMessage[];
     const nextMessages: ChatMessage[] = [];
     for (const message of messages) {
-      const role = typeof message.role === "string" ? message.role : "";
-      const text = messageText(message.content);
-      if (!SCAN_ROLES.has(role) || text === "") {
-        nextMessages.push(message);
+      const role = typeof message.role === "string" ? message.role.trim().toLowerCase() : "";
+      if (!SCAN_ROLES.has(role)) {
+        return json(400, { error: "Message role is missing or unsupported" });
+      }
+      const extracted = messageText(message.content);
+      if (!extracted.ok) {
+        return json(400, { error: "Message content shape is not supported" });
+      }
+      const text = extracted.text;
+      if (text === "") {
+        nextMessages.push({ ...message, role });
         continue;
       }
       if (text.length > MAX_INPUT_CHARS) {
@@ -125,6 +144,7 @@ export async function handleChatCompletions(request: Request, clientKey = "proxy
         content: text,
         source: `proxy:${role}`,
         clientKey,
+        sessionKey,
         allowLlm: false,
       });
       if (verdict.decision === "block") {

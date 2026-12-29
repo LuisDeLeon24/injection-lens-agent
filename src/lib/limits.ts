@@ -15,3 +15,4 @@ export const MAX_MEMORY_ENTRIES = 32;
 export const MEMORY_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const MEMORY_WRITE_LIMIT = 50;
 export const MEMORY_WRITE_WINDOW_MS = 60 * 60 * 1000;
+export const APPROVAL_TTL_MS = 5 * 60 * 1000;

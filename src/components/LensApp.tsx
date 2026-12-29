@@ -260,7 +260,11 @@ export function LensApp({
   const [demo, setDemo] = useState<DemoResult | null>(null);
   const [demoTrace, setDemoTrace] = useState<ScanTrace | null>(null);
   const [redteam, setRedteam] = useState<RedTeamReport | null>(null);
-  const [health, setHealth] = useState<{ llmConfigured: boolean; judgeStatus?: string } | null>(null);
+  const [health, setHealth] = useState<{
+    llmConfigured: boolean;
+    judgeStatus?: string;
+    receiptSigningLabel?: string;
+  } | null>(null);
   const [actionTool, setActionTool] = useState("send_email");
   const [actionResult, setActionResult] = useState<{
     verdict: string;
@@ -297,7 +301,7 @@ export function LensApp({
       .catch(() => setError("Could not load built-in samples."));
     void fetch("/api/health")
       .then((response) => response.json())
-      .then((payload: { llmConfigured: boolean; judgeStatus?: string }) => setHealth(payload))
+      .then((payload: { llmConfigured: boolean; judgeStatus?: string; receiptSigningLabel?: string }) => setHealth(payload))
       .catch(() => undefined);
     void fetch("/api/dashboard")
       .then((response) => response.json())
@@ -438,7 +442,6 @@ export function LensApp({
                   ? { url: "https://example.com/status" }
                   : { text: content || "Summarize the current scan." },
           content,
-          contentDecision: verdict?.decision ?? "allow",
           traceId: verdict?.traceId,
           approvalId,
         }),
@@ -549,6 +552,11 @@ export function LensApp({
               {health?.judgeStatus ??
                 (health?.llmConfigured ? "LLM judge configured" : "LLM judge unavailable - rules + local classifier")}
             </p>
+            {health?.receiptSigningLabel ? (
+              <p className="mt-1 text-sm text-[var(--muted)]" data-testid="receipt-signing">
+                {health.receiptSigningLabel}
+              </p>
+            ) : null}
           </div>
 
           <div className="rounded-3xl border border-[var(--line)] bg-[var(--panel)] p-4 shadow-[var(--shadow)]">

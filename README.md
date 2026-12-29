@@ -54,12 +54,12 @@ The orchestrator (`src/lib/orchestrator.ts`) is the only entry that sequences th
 ## Guardrails and failure handling
 
 - Input size cap: 80,000 characters.
-- Judge timeout: 8 seconds, 2 retries with backoff, `Retry-After` honored on HTTP 429.
+- Judge timeout: 4 seconds per attempt, 1 retry with backoff, 9 second total budget, `Retry-After` honored on HTTP 429.
 - If the LLM is missing, times out, or returns invalid JSON, the pipeline falls back to the detector + sanitizer. The app fully works with no API key.
 - Rate limit: 60 requests / minute / client key.
 - Guarded fetch: http/https only, DNS resolution, private/link-local addresses blocked, redirect cap, response size cap, fetch timeout. Same-origin fixture paths are allowed for the demo.
 - Content is inspected and rewritten as text. The demo agent’s actions are simulated. No real email, payment, or shell execution.
-- Attack memory stores a SHA-256 signature of canonicalized text only after a high-confidence malicious `block`. Entries are scoped to the client key, expire after 7 days, and are capped at 32 per client. Public writes are rate-limited. A memory match can escalate `allow` to `sanitize`. It never turns a verdict into `allow`. Memory uses Postgres or Redis when those env vars are set, otherwise the in-memory fallback. No accuracy gain from memory has been measured, and the deepset test split was not used for this feature.
+- Attack memory stores a SHA-256 signature of canonicalized text only after a high-confidence malicious `block`. Entries are scoped to the browser session, expire after 7 days, and are capped at 32 per session. Visitors who share an IP do not share memory. Public writes are rate-limited. A memory match can escalate `allow` to `sanitize`. It never turns a verdict into `allow`. Memory uses Postgres or Redis when those env vars are set, otherwise the in-memory fallback. No accuracy gain from memory has been measured, and the deepset test split was not used for this feature.
 
 ## How it scales
 
@@ -116,7 +116,7 @@ Measured on this machine with no LLM key, 34 deterministic variants. A slip mean
 | Baseline Phase 1 rules | 18 | 16 |
 | After hardening | 0 | 34 |
 
-Hardening adds decoded/normalized views (URL, hex, base64, ROT13, leetspeak, spaced letters) plus paraphrase and multilingual rules. These counts are from this synthetic generator only.
+The saved file and a live `POST /api/redteam` both use this baseline: Phase 1 rules with the local classifier turned off, then the shipped rules plus classifier. An earlier live run showed 10 slips before hardening because `sanitize()` still applied the classifier on the baseline path. That mixed count is not the Phase 1 baseline. Hardening adds decoded/normalized views (URL, hex, base64, ROT13, leetspeak, spaced letters) plus paraphrase and multilingual rules. These counts are from this synthetic generator only.
 
 These numbers describe this synthetic set only. They are not a claim about unseen attacks or other products. Re-run `npm run benchmark` after setting a key to measure the live judge path.
 
@@ -160,7 +160,7 @@ An LLM key is optional. Without it, the UI says `LLM judge unavailable - rules +
 5. Deploy. Open the production URL and run `POST /api/scan`, then `GET /api/traces/:id`.
 6. Put that production URL in this README.
 
-Local development needs no database. Traces stay in memory unless `DATABASE_URL` or Redis REST variables are set. The app does not write traces to the local filesystem. If `RECEIPT_SIGNING_KEY` is unset on Vercel, the landing page still loads and scan requests fail with `RECEIPT_SIGNING_KEY is required on Vercel`.
+Local development needs no database. Traces stay in memory unless `DATABASE_URL` or Redis REST variables are set. The app does not write traces to the local filesystem. If `RECEIPT_SIGNING_KEY` is unset locally, receipts are signed with an ephemeral random key for that process and the UI labels that mode. If `RECEIPT_SIGNING_KEY` is unset on Vercel, the landing page still loads and scan requests fail with `RECEIPT_SIGNING_KEY is required on Vercel`.
 
 Serverless limits: API routes use the Node runtime and `maxDuration` of 15 seconds. The judge times out within 9 seconds and falls back to the deterministic path.
 

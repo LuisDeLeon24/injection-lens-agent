@@ -93,7 +93,7 @@ export async function scanContent(
   );
   steps.push(sanitizerTimed.step);
   const sanitizer = sanitizerTimed.result;
-  const memoryScope = request.clientKey ?? "local";
+  const memoryScope = request.sessionKey && request.sessionKey !== "" ? request.sessionKey : (request.clientKey ?? "local");
   const memoryHit = await lookupMemory(content, memoryScope);
   const decision = applyMemoryDecision(sanitizer.decision, memoryHit !== null);
   if (decision !== sanitizer.decision) {

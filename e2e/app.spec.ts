@@ -52,8 +52,8 @@ test("red team reports measured slips before and after hardening", async ({ page
   await expect(page.getByTestId("redteam-results")).toBeVisible();
   const before = Number(await page.getByTestId("redteam-before").innerText());
   const after = Number(await page.getByTestId("redteam-after").innerText());
-  expect(before).toBeGreaterThan(0);
-  expect(after).toBeLessThan(before);
+  expect(before).toBe(18);
+  expect(after).toBe(0);
 });
 
 test("technical report is available from the app", async ({ page }) => {

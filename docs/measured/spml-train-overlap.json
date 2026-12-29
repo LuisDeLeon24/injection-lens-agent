@@ -1,0 +1,9 @@
+{
+  "measuredAt": "2026-12-29T04:01:11.969Z",
+  "spmlSnapshot": "docs/eval/spml-prompt-injection.csv.gz",
+  "trainingFile": "docs/eval/classifier-train.json",
+  "spmlPrompts": 16011,
+  "trainingRows": 1590,
+  "exactOverlap": 0,
+  "note": "Exact string overlap between SPML user prompts and classifier training rows. This file is a measurement, not a tuning input."
+}

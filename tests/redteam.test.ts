@@ -15,7 +15,8 @@ describe("red team", () => {
 
   it("measures fewer slips after hardening", () => {
     const report = runRedTeam();
-    expect(report.slippedBefore).toBeGreaterThan(0);
+    expect(report.slippedBefore).toBe(18);
+    expect(report.slippedAfter).toBe(0);
     expect(report.slippedAfter).toBeLessThan(report.slippedBefore);
     expect(report.proposedRules.length).toBeGreaterThan(0);
   });

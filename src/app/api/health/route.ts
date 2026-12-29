@@ -1,10 +1,22 @@
 import { readLlmConfig } from "@/lib/llm";
 import { persistenceMode } from "@/lib/persist";
 import { proxyEnabled } from "@/lib/proxy";
+import { receiptSigningMode } from "@/lib/receipts";
 import { spendSnapshot } from "@/lib/spend";
 
 export async function GET(): Promise<Response> {
   const llm = readLlmConfig();
+  let signingMode: "configured" | "ephemeral-local" | "missing" = "missing";
+  let signingLabel = "RECEIPT_SIGNING_KEY is required on Vercel";
+  try {
+    signingMode = receiptSigningMode();
+    signingLabel =
+      signingMode === "configured"
+        ? "Receipts signed with RECEIPT_SIGNING_KEY"
+        : "Receipts signed with an ephemeral local key";
+  } catch {
+    signingMode = "missing";
+  }
   return Response.json({
     ok: true,
     service: "injection-lens-agent",
@@ -17,6 +29,8 @@ export async function GET(): Promise<Response> {
     proxyEnabled: proxyEnabled(),
     persistence: persistenceMode(),
     receiptSigningConfigured: (process.env.RECEIPT_SIGNING_KEY?.trim() ?? "") !== "",
+    receiptSigningMode: signingMode,
+    receiptSigningLabel: signingLabel,
     publicDemoReady:
       persistenceMode() !== "memory" &&
       ((process.env.RECEIPT_SIGNING_KEY?.trim() ?? "") !== "" || (process.env.VERCEL?.trim() ?? "") === ""),

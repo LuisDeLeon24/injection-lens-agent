@@ -1,5 +1,12 @@
 import { jsonError } from "@/lib/http";
-import { getStoredReceipt, listReceipts, missingRecordMessage, verifyReceipt, verifyReceiptChain } from "@/lib/receipts";
+import {
+  getStoredReceipt,
+  listStoredReceipts,
+  loadStoredReceiptHead,
+  missingRecordMessage,
+  verifyReceipt,
+  verifyReceiptChain,
+} from "@/lib/receipts";
 import { ensureSession, withSessionCookie } from "@/lib/session";
 
 export const maxDuration = 15;
@@ -15,11 +22,13 @@ export async function GET(request: Request): Promise<Response> {
     }
     return withSessionCookie(Response.json({ receipt, verification: verifyReceipt(receipt) }), session.setCookie);
   }
-  const receipts = listReceipts();
+  const receipts = await listStoredReceipts();
+  const head = await loadStoredReceiptHead();
   return withSessionCookie(
     Response.json({
       count: receipts.length,
-      verification: verifyReceiptChain(receipts),
+      head,
+      verification: verifyReceiptChain(receipts, head),
     }),
     session.setCookie,
   );
