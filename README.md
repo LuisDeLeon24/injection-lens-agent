@@ -171,7 +171,7 @@ Minimum for a correct public demo:
 - `RECEIPT_SIGNING_KEY`
 - Shared storage: either `DATABASE_URL`, or the Redis REST pair `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` (or `KV_REST_API_URL` + `KV_REST_API_TOKEN`)
 
-Without shared storage, each serverless instance keeps its own traces, receipts, and approval tokens. A later request can miss a record created on another instance. The API then says the record was not found on this instance. It does not report a valid receipt as an invalid signature. In-memory mode is enough for local development and for a single long-lived process.
+Receipt appends on Postgres take a transaction lock and read the stored chain head before writing. Receipt verification reads that shared store. Redis appends use compare-and-set with retry. Without shared storage, each serverless instance keeps its own traces, receipts, and approval tokens. A later request can miss a record created on another instance. The API then says the record was not found on this instance. It does not report a valid receipt as an invalid signature. In-memory mode is enough for local development and for a single long-lived process.
 
 An LLM key is optional. Without it, the UI says `LLM judge unavailable - rules + local classifier`.
 

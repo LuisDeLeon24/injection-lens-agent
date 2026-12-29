@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { detect } from "../detector/engine";
 import { sanitize } from "../sanitizer";
 import type { Decision, Finding } from "../types";
@@ -127,7 +128,10 @@ function scanAssembledContext(context: string): { context: string; flagged: bool
 export function scanRetrievedChunks(chunks: RetrievedChunk[]): RagScanResult {
   const scanned = chunks.map((chunk) => scanChunk(chunk));
   const keptChunks = scanned.filter((chunk) => chunk.kept);
-  const assembled = keptChunks.map((chunk, index) => `[chunk ${index + 1}]\n${chunk.safeText}`).join("\n\n");
+  const delimiter = randomBytes(16).toString("hex");
+  const assembled = keptChunks
+    .map((chunk, index) => `<<<chunk ${index + 1} ${delimiter}>>>\n${chunk.safeText}\n<<<end ${index + 1} ${delimiter}>>>`)
+    .join("\n\n");
   const checked = scanAssembledContext(assembled);
   return {
     chunks: scanned,

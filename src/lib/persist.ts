@@ -1,4 +1,4 @@
-import { sql } from "./db";
+import { sql, withTransaction } from "./db";
 import { MAX_MEMORY_ENTRIES } from "./limits";
 import type { Approval, ApprovalBinding, GrantedBy } from "./action-guard/approvals";
 import type { MemoryEntry } from "./memory/types";
@@ -86,7 +86,6 @@ export async function persistReceipt(receipt: AuditReceipt): Promise<void> {
   if (mode === "redis") {
     await redisCommand(["SET", `receipt:${receipt.id}`, JSON.stringify(receipt), "EX", 60 * 60 * 24 * 7]);
     await redisCommand(["LPUSH", "receipt-index", receipt.id]);
-    await redisCommand(["LTRIM", "receipt-index", 0, 499]);
   }
 }
 
@@ -363,11 +362,74 @@ export async function loadReceiptHead(): Promise<ReceiptChainHead | null> {
   return null;
 }
 
+export async function appendPostgresReceipt(
+  build: (prevHash: string, length: number) => { receipt: AuditReceipt; head: ReceiptChainHead },
+): Promise<AuditReceipt> {
+  return withTransaction(async (client) => {
+    await client.query("select pg_advisory_xact_lock(7272742)");
+    const headRows = await client.query<{ length: number; last_hash: string }>(
+      "select length, last_hash from receipt_chain_head where id = 1 for update",
+    );
+    const countRows = await client.query<{ count: string }>("select count(*)::text as count from receipts");
+    const count = Number(countRows.rows[0]?.count ?? "0");
+    const head = headRows.rows[0];
+    if (!head && count > 0) {
+      throw new Error("Receipt chain head is missing.");
+    }
+    if (head && Number(head.length) !== count) {
+      throw new Error("Receipt chain length does not match the signed head.");
+    }
+    const prevHash = head?.last_hash ?? "genesis";
+    const length = head ? Number(head.length) : 0;
+    const built = build(prevHash, length);
+    await client.query(
+      `insert into receipts (id, created_at, kind, decision, payload)
+       values ($1, $2, $3, $4, $5::jsonb)`,
+      [built.receipt.id, built.receipt.createdAt, built.receipt.kind, built.receipt.decision, JSON.stringify(built.receipt)],
+    );
+    await client.query(
+      `insert into receipt_chain_head (id, length, last_hash, signature)
+       values (1, $1, $2, $3)
+       on conflict (id) do update set length = excluded.length, last_hash = excluded.last_hash, signature = excluded.signature`,
+      [built.head.length, built.head.lastHash, built.head.signature],
+    );
+    return built.receipt;
+  });
+}
+
+export async function compareAndSetRedisReceipt(
+  expectedHead: string,
+  receipt: AuditReceipt,
+  nextHead: ReceiptChainHead,
+): Promise<boolean> {
+  const script = `
+    local current = redis.call('GET', KEYS[1])
+    if current == false then current = '' end
+    if current ~= ARGV[1] then return 0 end
+    redis.call('SET', KEYS[2], ARGV[2])
+    redis.call('LPUSH', 'receipt-index', ARGV[4])
+    redis.call('SET', KEYS[1], ARGV[3])
+    return 1
+  `;
+  const result = await redisCommand([
+    "EVAL",
+    script,
+    2,
+    "receipt-head",
+    `receipt:${receipt.id}`,
+    expectedHead,
+    JSON.stringify(receipt),
+    JSON.stringify(nextHead),
+    receipt.id,
+  ]);
+  return result === 1;
+}
+
 export async function listPersistedReceipts(limit = 500): Promise<AuditReceipt[]> {
   const mode = persistenceMode();
   if (mode === "postgres") {
     const rows = await sql<{ payload: AuditReceipt | string }>(
-      "select payload from receipts order by created_at desc limit $1",
+      "select payload from receipts order by created_at asc limit $1",
       [limit],
     );
     return rows.map((row) =>

@@ -8,6 +8,19 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: lens
+          POSTGRES_DB: lens
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,6 +30,13 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+      - run: node scripts/migrate.mjs
+        env:
+          DATABASE_URL: postgresql://postgres:lens@localhost:5432/lens
+      - run: npm test -- tests/receipt-chain-postgres.test.ts
+        env:
+          RECEIPT_CHAIN_POSTGRES_URL: postgresql://postgres:lens@localhost:5432/lens
+          DATABASE_URL: postgresql://postgres:lens@localhost:5432/lens
       - run: npm run test:examples
       - run: npm run typecheck
       - run: npm run build
