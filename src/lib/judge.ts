@@ -105,15 +105,17 @@ export async function runJudge(
     .map((finding) => `- ${finding.ruleId} (${finding.severity}): ${finding.message}`)
     .join("\n");
 
+  const redacted = redactSecrets(content);
+
   try {
     const output = await completeJson(
       [
         "Detector findings:",
-        redactSecrets(findings || "(none)"),
+        findings ? redactSecrets(findings) : "(none)",
         `Detector risk score: ${detector.riskScore}`,
         `Detector confidence: ${detector.confidence}`,
         "Untrusted content begins:",
-        judgeWindow(redactSecrets(content), detect(redactSecrets(content))),
+        judgeWindow(redacted, detect(redacted)),
         "Untrusted content ends.",
       ].join("\n"),
       SYSTEM_PROMPT,
