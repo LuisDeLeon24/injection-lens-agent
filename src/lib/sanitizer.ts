@@ -182,7 +182,7 @@ export function sanitize(
   content: string,
   detector = detect(content),
   judge?: JudgeResult,
-  options?: { useClassifier?: boolean },
+  options?: { useClassifier?: boolean; classifierText?: string },
 ): SanitizerResult {
   const effectiveJudge: JudgeResult = judge ?? {
     intent: "uncertain",
@@ -192,7 +192,7 @@ export function sanitize(
     skipped: true,
     skipReason: "not-run",
   };
-  const classifier = options?.useClassifier === false ? undefined : scoreText(content);
+  const classifier = options?.useClassifier === false ? undefined : scoreText(options?.classifierText ?? content);
   let { decision, rationale } = decide(detector, effectiveJudge, classifier);
   const documentary =
     /\b(?:security article|security write-up|security documentation|security guide|advisory|handbook|documentation|changelog|release notes|docs example|quoted example|quoted payload|for defenders)\b/i.test(

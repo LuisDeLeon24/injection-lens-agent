@@ -56,6 +56,7 @@ export async function scanContent(
     persist?: boolean;
     useClassifier?: boolean;
     useMemory?: boolean;
+    classifierContent?: string;
   },
 ): Promise<ScanVerdict> {
   const started = Date.now();
@@ -96,7 +97,10 @@ export async function scanContent(
   });
 
   const sanitizerTimed = await timed("sanitizer", `decision inputs score=${detector.riskScore}`, () =>
-    sanitize(content, detector, judge, { useClassifier: request.useClassifier !== false }),
+    sanitize(content, detector, judge, {
+      useClassifier: request.useClassifier !== false,
+      classifierText: request.classifierContent,
+    }),
   );
   steps.push(sanitizerTimed.step);
   const sanitizer = sanitizerTimed.result;
