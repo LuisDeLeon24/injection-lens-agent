@@ -1,0 +1,36 @@
+{
+  "preparedAt": "2026-12-29T17:08:10.866Z",
+  "rawEmailFiles": [
+    {
+      "file": "deysi-train.parquet",
+      "sha256": "1741e5584eaab51e2b0b3bad30c2186b09c1ea6e0667a4d5256cc596b39ddbaf",
+      "bytes": 1915451
+    },
+    {
+      "file": "deysi-test.parquet",
+      "sha256": "34c76874b5dab5aa264574ea0ff8d6c79eb1358c10df7a6658fc76b52a5cf152",
+      "bytes": 663100
+    },
+    {
+      "file": "triage.parquet",
+      "sha256": "9ea7c656d016012f7e800a9612d399114ca081bfcbdce4101d1999cb6c293854",
+      "bytes": 1103958
+    },
+    {
+      "file": "imnim.json",
+      "sha256": "1093f1a3191e52b715ae728609b2e15bac71ba2573814a968856c43b009a0b30",
+      "bytes": 1140713
+    }
+  ],
+  "cleanEmailsSeen": 10910,
+  "removedExactOrNearDuplicateOfBipiaDeepsetTestOrSpml": 0,
+  "trainCleanEmails": 8805,
+  "trainPoisonedEmails": 8805,
+  "trainPromptRows": 1590,
+  "devCleanEmails": 2117,
+  "devPoisonedEmails": 2117,
+  "trainAttackTemplates": 509,
+  "devAttackTemplates": 221,
+  "heldOutEmailSource": "imnim/multiclass-email-classification",
+  "note": "Raw emails are not stored in the repository. Overlap removal was automated and did not print held-out rows."
+}

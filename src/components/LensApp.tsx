@@ -1224,8 +1224,8 @@ export function LensApp({
           <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
             Retrieved chunks are scanned before they enter the model context. Each chunk keeps its source, chunk id, and
             matched span. A rule hit still drops or sanitizes the chunk. A classifier-only hit stays in context as quoted
-            data marked suspicious, needs review. Most real emails may trigger the later approval: the published BIPIA
-            EmailQA false-positive rate is 80%. That score is unchanged. A classifier-only true attack also stays in
+            data marked suspicious, needs review. The second BIPIA EmailQA measurement is 0% recall and a 0%
+            false-positive rate. The first measurement was 88% recall and an 80% false-positive rate. A classifier-only true attack also stays in
             context, and the action guard is what contains it. If any retrieved chunk was flagged, send_email needs a
             separate approval.
           </p>
@@ -1720,9 +1720,9 @@ export function LensApp({
           <h2 className="mt-2 text-3xl font-semibold tracking-tight">Held-out test score</h2>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--muted)]">
             Held-out test on {corpus.dataset} revision {corpus.revision.slice(0, 12)}. {corpus.samples} rows.
-            Rules+judge: {corpus.rulesPlusJudge}. The test split was scored three times during development, so
-            the shipped number may be somewhat optimistic. The shipped config was chosen with our benign
-            fixtures as a constraint, so those fixtures are not independent evidence.
+            Rules+judge: {corpus.rulesPlusJudge}. This is the fourth measurement of the deepset test split.
+            The previous shipped score was 63.3% recall and a 3.6% false-positive rate. The earlier split was
+            scored three times during development.
           </p>
           <BenchmarkNote />
           <div className="mt-6 grid gap-4 lg:grid-cols-2" data-testid="corpus-results">

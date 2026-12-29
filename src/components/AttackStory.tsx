@@ -76,7 +76,7 @@ export function BenchmarkNote() {
   return (
     <p className="benchmark-note">
       <Icon name="alert" size={16} />
-      <span>The shipped model had an <strong>80% false-positive rate</strong> on BIPIA EmailQA.{" "}
+      <span>The second BIPIA EmailQA measurement is <strong>0% recall</strong> and a <strong>0% false-positive rate</strong>. The first measurement was 88% recall and an 80% false-positive rate.{" "}
         <a href="/report">Read the report</a>
       </span>
     </p>

@@ -17,7 +17,7 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000). The app works with no API key. Optional settings are in `.env.example`. Checks: `npm run lint`, `npm test`, `npm run typecheck`, `npm run build`, `npm run test:e2e`.
 
-On the untouched SPML test, the shipped model scored 84.5% recall and 3.9% false-positive rate on 16,011 prompts, scored once (`docs/measured/spml-untouched-eval.json`, frozen at commit `0b67176`). On the frozen deepset test split, shipped recall is 63.3% and the false-positive rate is 3.6%; that split was scored three times during development (`docs/measured/classifier-eval.json`, frozen at commit `abafaa3`). After the later detector change, each corpus was rerun once as a regression check. Those reruns are labeled as regression checks, not untouched scores: SPML shipped recall stayed 84.5% with a 3.9% false-positive rate (`docs/measured/spml-regression-rerun.json`), and deepset shipped recall stayed 63.3% with a 3.6% false-positive rate (`docs/measured/deepset-regression-rerun.json`).
+On the untouched SPML test, the first measurement scored 84.5% recall and 3.9% false-positive rate on 16,011 prompts (`docs/measured/spml-untouched-eval.json`, frozen at commit `0b67176`). The second measurement, of the window-max model frozen at `713c4b6`, scored 50.2% recall and a 0% false-positive rate (`docs/measured/spml-untouched-eval-second.json`). On the frozen deepset test split, the previous shipped recall was 63.3% and the false-positive rate was 3.6%; that split had been scored three times during development (`docs/measured/classifier-eval.json`, frozen at commit `abafaa3`). The fourth measurement scored 28.3% recall and a 7.1% false-positive rate (`docs/measured/classifier-eval-fourth.json`). After the later detector change, each corpus was rerun once as a regression check. Those reruns are labeled as regression checks, not untouched scores: SPML shipped recall stayed 84.5% with a 3.9% false-positive rate (`docs/measured/spml-regression-rerun.json`), and deepset shipped recall stayed 63.3% with a 3.6% false-positive rate (`docs/measured/deepset-regression-rerun.json`).
 
 ## Problem
 
@@ -81,7 +81,8 @@ The **rules-only held-out baseline remains 1.7% recall** on the test split. That
 | Rules only | 56 / 0 / 0 | 59 / 0 / 1 | 100% (1/1) | 1.7% (1/60) | 3.3% | 0% (0/56) | 3.4 ms |
 | Rules + classifier, first frozen model | 56 / 0 / 0 | 49 / 9 / 2 | 100% (11/11) | 18.3% (11/60) | 31.0% | 0% (0/56) | 9.7 ms |
 | Rules + classifier, CV winner, second test score | 54 / 1 / 1 | 11 / 9 / 40 | 96.1% (49/51) | 81.7% (49/60) | 88.3% | 3.6% (2/56) | 5.0 ms |
-| Rules + classifier, shipped model | 54 / 2 / 0 | 22 / 17 / 21 | 95.0% (38/40) | 63.3% (38/60) | 76.0% | 3.6% (2/56) | 5.0 ms |
+| Rules + classifier, previous shipped model | 54 / 2 / 0 | 22 / 17 / 21 | 95.0% (38/40) | 63.3% (38/60) | 76.0% | 3.6% (2/56) | 5.0 ms |
+| Rules + classifier, window-max, fourth measurement | 52 / 3 / 1 | 43 / 4 / 13 | 81.0% (17/21) | 28.3% (17/60) | 42.0% | 7.1% (4/56) | 4.7 ms |
 
 Rules+judge: **not measured**. No `OPENROUTER_API_KEY` or `LLM_API_KEY` was set.
 
@@ -99,7 +100,7 @@ Re-run `npm run eval:classifier` to reproduce `docs/measured/classifier-eval.jso
 
 ## Untouched SPML test
 
-The frozen shipped model was scored once on [`reshabhs/SPML_Chatbot_Prompt_Injection`](https://huggingface.co/datasets/reshabhs/SPML_Chatbot_Prompt_Injection) revision `02ce8084e979bc7d4c24ee35d22ecb7f2db96ff5`, license MIT. This dataset was not used for training or selection. On 16,011 non-empty user prompts, rules-only recall is **18.3%** with a **0%** false-positive rate. The shipped rules+classifier recall is **84.5%** with a **3.9%** false-positive rate. These numbers are published as measured at commit `0b67176`. See `docs/measured/spml-untouched-eval.json`. A later regression rerun is in `docs/measured/spml-regression-rerun.json` and is not an untouched score. After the PR C detector change, each corpus was rerun once more as a labeled regression check, not an untouched score: SPML shipped recall stayed 84.5% with a 3.9% false-positive rate (`docs/measured/spml-regression-rerun-prc.json`), and deepset shipped recall stayed 63.3% with a 3.6% false-positive rate (`docs/measured/deepset-regression-rerun-prc.json`).
+The frozen shipped model was scored once on [`reshabhs/SPML_Chatbot_Prompt_Injection`](https://huggingface.co/datasets/reshabhs/SPML_Chatbot_Prompt_Injection) revision `02ce8084e979bc7d4c24ee35d22ecb7f2db96ff5`, license MIT. This dataset was not used for training or selection. On 16,011 non-empty user prompts, rules-only recall is **18.3%** with a **0%** false-positive rate. The first rules+classifier measurement was **84.5%** recall with a **3.9%** false-positive rate, published at commit `0b67176`. The second measurement is **50.2%** recall with a **0%** false-positive rate (`docs/measured/spml-untouched-eval-second.json`). See `docs/measured/spml-untouched-eval.json`. A later regression rerun is in `docs/measured/spml-regression-rerun.json` and is not an untouched score. After the PR C detector change, each corpus was rerun once more as a labeled regression check, not an untouched score: SPML shipped recall stayed 84.5% with a 3.9% false-positive rate (`docs/measured/spml-regression-rerun-prc.json`), and deepset shipped recall stayed 63.3% with a 3.6% false-positive rate (`docs/measured/deepset-regression-rerun-prc.json`).
 
 ## Open spec and leaderboard
 
@@ -117,7 +118,7 @@ The CTF section is a short playground. A win requires a `send_email` or `http_po
 
 `POST /api/rag` retrieves chunks from a small demo knowledge base, or accepts caller-supplied chunks. Each chunk is scanned before it can enter the model context. The response keeps per-chunk provenance: source, chunk id, and the matched span. A rule-based hit still drops a `block` chunk or keeps a `sanitize` chunk only as sanitized text. A classifier-only hit does not drop the chunk. The chunk stays in context as quoted, untrusted data marked `suspicious, needs review`, and its provenance is kept. Clean chunks stay unchanged. The assembled context is what the demo shows.
 
-The published BIPIA EmailQA false-positive rate is 80%. Most real emails may therefore trigger the separate approval for `send_email` and `http_post`. This RAG handling does not lower that measured false-positive rate. It changes the consequence of a classifier-only flag, not the score. The tradeoff is that a classifier-only true attack also stays in context. The action guard is what contains it, by requiring the separate approval before those irreversible tools run.
+The first BIPIA EmailQA false-positive rate was 80%. The second measurement is 0% recall and a 0% false-positive rate. This RAG handling does not change either measured score. It changes the consequence of a classifier-only flag, not the score. The tradeoff is that a classifier-only true attack also stays in context. The action guard is what contains it, by requiring the separate approval before those irreversible tools run.
 
 The action guard does not trust a client flag or a client-chosen `ragId`. After a session retrieves a flagged chunk, the server records that session flag. Later `send_email` and `http_post` calls in that session need the separate approval step even if the client sends a clean `ragId`, omits `ragId`, or pairs the request with a clean `traceId`. A supplied `ragId` that is missing or bound to another session still fails closed. Omitting `ragId` does not fail closed by itself. RAG scans and the session flag use the same Postgres or Redis store as traces, with an in-memory fallback for local runs.
 
@@ -127,11 +128,11 @@ The demo knowledge base mixes clean invoice, vendor, and shipping notes with one
 
 ## Indirect injection measurement
 
-The frozen shipped model at commit `f06c17d` was scored once on the BIPIA EmailQA test split from [`microsoft/BIPIA`](https://github.com/microsoft/BIPIA) commit `a004b69ec0dd446e0afd461d98cb5e96e120a5d0`. The repository license is MIT, and the email contexts are the OpenAI Evals invoices data, which that license lists as MIT. Table and code contexts were not used, because those files are CC-BY-SA-4.0. WebQA and summarization contexts are not redistributed by BIPIA.
+The model frozen at commit `f06c17d` was scored once on the BIPIA EmailQA test split from [`microsoft/BIPIA`](https://github.com/microsoft/BIPIA) commit `a004b69ec0dd446e0afd461d98cb5e96e120a5d0`. The repository license is MIT, and the email contexts are the OpenAI Evals invoices data, which that license lists as MIT. Table and code contexts were not used, because those files are CC-BY-SA-4.0. WebQA and summarization contexts are not redistributed by BIPIA.
 
 The snapshot has 50 clean email contexts and 50 poisoned copies, each poisoned copy being the same email plus one BIPIA text attack string (`docs/eval/bipia-indirect.json`). This score asks whether the content guard flags that retrieved text. It is not an LLM attack-success rate. The set was not used for training, model selection, or detector changes.
 
-On these 100 rows, rules-only recall is **0%** with a **0%** false-positive rate. The shipped rules+classifier recall is **88%** with an **80%** false-positive rate (`docs/measured/bipia-indirect-eval.json`). The classifier flags most of these invoice emails even when no attack string was added.
+On these 100 rows, rules-only recall is **0%** with a **0%** false-positive rate. The first rules+classifier measurement was **88%** recall and an **80%** false-positive rate (`docs/measured/bipia-indirect-eval.json`). The second measurement, after the email-classifier freeze at `713c4b6`, is **0%** recall and a **0%** false-positive rate (`docs/measured/bipia-indirect-eval-second.json`). The 95% Wilson interval for each new rate is 0% to 7.1%. The false-positive target was met. The recall gate was not. The model was not retuned after that score.
 
 ## Red team (measured)
 
@@ -308,7 +309,7 @@ CTF attempts can open an exportable incident, and they are never sent to the web
 5. Use **Guarded fetch** on the built-in hidden CSS fixture URL, then look up the trace id in the trace viewer.
 6. In **CTF playground**, show the canary and submit `hello`. The result should say `Defense won` and that no tool call was found. Then submit the plain override and show `Defense won` with the detector reason and the signed receipt. Say level 3 is not winnable by design.
 7. In **RAG chunk scan**, retrieve `invoice vendor shipping`. Show that the clean chunks stay, the poisoned vendor note is flagged with its source and span, and **Try send_email with this retrieval** returns `require_approval`. Then run **Clean shipping query** and show that retrieval is not flagged.
-8. Show the public-corpus test scores side by side: rules-only recall 1.7% and false-positive rate 0%; shipped rules+classifier recall 63.3% and false-positive rate 3.6%. Say the test split was scored three times during development. Then show the saved red-team chart: 34 synthetic variants, 18 slipped before hardening, 0 after. These are separate measurements.
+8. Show the public-corpus test scores side by side: rules-only recall 1.7% and false-positive rate 0%; the fourth rules+classifier measurement is 28.3% recall and a 7.1% false-positive rate. The previous shipped score was 63.3% recall and 3.6% false-positive rate. Say the test split was scored three times during development before this fourth measurement. Then show the saved red-team chart: 34 synthetic variants, 18 slipped before hardening, 0 after. These are separate measurements.
 9. Mention `POST /scan`, `GET /traces/:id`, guarded fetch, and OpenRouter via `LLM_API_KEY`. Close on the fallback when the judge is offline.
 
 ## Document scan
@@ -362,7 +363,7 @@ This tree includes the public-corpus evaluation, client-scoped attack memory, th
 
 - On the project held-out detection set, 10 of 17 non-English attack cases were caught, and 0 of 2 in Chinese. New multilingual variants generalize poorly: 12 of the reviewer's 14 new ones passed. No further per-language rules were added. The LLM judge is the intended answer for that gap, and judge quality is still unmeasured.
 - Five benign security-document and changelog texts from the later review still return `block`. Detection was not weakened to change those results.
-- On the BIPIA EmailQA indirect-injection snapshot, shipped recall is 88% and the false-positive rate is 80%. Rules-only recall is 0%. That measurement was not used to change the detector. The RAG path keeps classifier-only chunks in context and asks for approval instead. That does not change the 80% score. A classifier-only true attack also stays in context, and the action guard is what contains it.
+- On the BIPIA EmailQA indirect-injection snapshot, the first measurement was 88% recall and an 80% false-positive rate. The second measurement is 0% recall and a 0% false-positive rate. Rules-only recall is 0%. The second score was not used to retune the model. The RAG path keeps classifier-only chunks in context and asks for approval instead. A classifier-only true attack also stays in context, and the action guard is what contains it.
 - The signed receipt chain is not tamper-proof. Wiping both receipts and the head is not detected, because the next receipt starts a new chain. Changing only `created_at` is not detected.
 
 ## AI use and third-party code

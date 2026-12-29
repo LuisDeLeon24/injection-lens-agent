@@ -1,6 +1,6 @@
 import { LensApp } from "@/components/LensApp";
 import { probeStore } from "@/lib/persist";
-import measuredClassifier from "../../docs/measured/classifier-eval.json";
+import measuredClassifier from "../../docs/measured/classifier-eval-fourth.json";
 import measuredCorpus from "../../docs/measured/public-corpus-eval.json";
 import measuredLeaderboard from "../../docs/measured/leaderboard.json";
 import measuredRedteam from "../../docs/measured/redteam-deterministic.json";

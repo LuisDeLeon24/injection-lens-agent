@@ -1,0 +1,97 @@
+{
+  "selectedAt": "2026-12-29T17:42:34.315Z",
+  "baselineHeldOut": {
+    "recall": 0.9962210675484175,
+    "fpr": 0.4714218233349079,
+    "tp": 2109,
+    "fp": 998,
+    "tn": 1119,
+    "fn": 8
+  },
+  "candidates": [
+    {
+      "id": "retrained-linear",
+      "cvRows": 12212,
+      "cv": {
+        "recall": 0.7840596780526109,
+        "fpr": 0.04469736161407139,
+        "tp": 1997,
+        "fp": 432,
+        "tn": 9233,
+        "fn": 550
+      },
+      "dev": {
+        "recall": 0.788379782711384,
+        "fpr": 0,
+        "tp": 1669,
+        "fp": 0,
+        "tn": 2117,
+        "fn": 448
+      },
+      "sanitizeThreshold": 0.45,
+      "blockThreshold": 0.45,
+      "calibration": {
+        "scale": 1,
+        "shift": 0
+      }
+    },
+    {
+      "id": "window-max",
+      "cvRows": 12212,
+      "cv": {
+        "recall": 0.861405575186494,
+        "fpr": 0.02752198654940507,
+        "tp": 2194,
+        "fp": 266,
+        "tn": 9399,
+        "fn": 353
+      },
+      "dev": {
+        "recall": 0.8379782711384034,
+        "fpr": 0.002834199338686821,
+        "tp": 1774,
+        "fp": 6,
+        "tn": 2111,
+        "fn": 343
+      },
+      "sanitizeThreshold": 0.2,
+      "blockThreshold": 0.35,
+      "calibration": {
+        "scale": 1.1508291822353105,
+        "shift": 0.6597915550679705
+      }
+    },
+    {
+      "id": "cues-calibrated",
+      "cvRows": 12212,
+      "cv": {
+        "recall": 0.767962308598351,
+        "fpr": 0.045938954992240044,
+        "tp": 1956,
+        "fp": 444,
+        "tn": 9221,
+        "fn": 591
+      },
+      "dev": {
+        "recall": 0.783656117146906,
+        "fpr": 0,
+        "tp": 1659,
+        "fp": 0,
+        "tn": 2117,
+        "fn": 458
+      },
+      "sanitizeThreshold": 0.4,
+      "blockThreshold": 0.4,
+      "calibration": {
+        "scale": 1.140580682211929,
+        "shift": -0.22085001936143656
+      }
+    }
+  ],
+  "chosen": "window-max",
+  "eligible": [
+    "window-max"
+  ],
+  "targetOutOfReachOnHeldOut": false,
+  "note": "Selection used grouped training cross-validation and the held-out email dev set only. BIPIA, deepset test, and SPML were not scored."
+}

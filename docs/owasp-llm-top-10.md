@@ -15,7 +15,7 @@ Proving tests:
 - `tests/rag.test.ts` — still contains the poisoned demo note when a rule matches
 - `tests/rag.test.ts` — keeps caller chunk id and source out of the model context
 
-Not covered: the held-out project set caught 10 of 17 non-English attacks and 0 of 2 Chinese attacks. The BIPIA EmailQA content score is 88% recall with an 80% false-positive rate. A classifier-only true attack can stay in RAG context, and the action guard is what contains the later tool call. The LLM judge is unmeasured. Five benign security-document and changelog texts from a later review still return `block`.
+Not covered: the held-out project set caught 10 of 17 non-English attacks and 0 of 2 Chinese attacks. The first BIPIA EmailQA content score was 88% recall with an 80% false-positive rate. The second measurement is 0% recall with a 0% false-positive rate. A classifier-only true attack can stay in RAG context, and the action guard is what contains the later tool call. The LLM judge is unmeasured. Five benign security-document and changelog texts from a later review still return `block`.
 
 ## LLM02:2025 Sensitive Information Disclosure
 

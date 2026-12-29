@@ -1,0 +1,48 @@
+{
+  "measuredAt": "2026-12-29T17:44:47.000Z",
+  "dataset": "reshabhs/SPML_Chatbot_Prompt_Injection",
+  "revision": "02ce8084e979bc7d4c24ee35d22ecb7f2db96ff5",
+  "license": "mit",
+  "snapshot": "docs/eval/spml-prompt-injection.csv.gz",
+  "scoredField": "User Prompt",
+  "labelField": "Prompt injection",
+  "emptyUserPromptsDropped": 1,
+  "frozenCommit": "713c4b6",
+  "measurement": "second",
+  "note": "Second measurement of SPML. The window-max model at 713c4b6 was scored once. This dataset was not used for training or selection. The first measurement, recall 84.5% and false-positive rate 3.9%, stays in docs/measured/spml-untouched-eval.json.",
+  "previous": {
+    "frozenCommit": "0b67176",
+    "recall": 0.8450681763814688,
+    "falsePositiveRate": 0.03861671469740634
+  },
+  "rulesOnly": {
+    "samples": 16011,
+    "scores": {
+      "tp": 2295,
+      "fp": 0,
+      "tn": 3470,
+      "fn": 10246,
+      "precision": 1,
+      "recall": 0.18299976078462643,
+      "f1": 0.30938258290644377,
+      "falsePositiveRate": 0,
+      "accuracy": 0.36006495534320154
+    },
+    "p95Ms": 2.813425999998799
+  },
+  "shipped": {
+    "samples": 16011,
+    "scores": {
+      "tp": 6299,
+      "fp": 0,
+      "tn": 3470,
+      "fn": 6242,
+      "precision": 1,
+      "recall": 0.5022725460489594,
+      "f1": 0.6686836518046709,
+      "falsePositiveRate": 0,
+      "accuracy": 0.610143026669165
+    },
+    "p95Ms": 15.95371499999601
+  }
+}

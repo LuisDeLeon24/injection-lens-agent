@@ -8,10 +8,10 @@ describe("measured leaderboard", () => {
     const leaderboard = JSON.parse(readFileSync("docs/measured/leaderboard.json", "utf8")) as {
       rows: Array<{ system: string; dataset: string; scores: Scores; measured: boolean }>;
     };
-    const deepset = JSON.parse(readFileSync("docs/measured/classifier-eval.json", "utf8")) as {
+    const deepset = JSON.parse(readFileSync("docs/measured/classifier-eval-fourth.json", "utf8")) as {
       rulesPlusClassifier: { scores: Scores };
     };
-    const spml = JSON.parse(readFileSync("docs/measured/spml-untouched-eval.json", "utf8")) as {
+    const spml = JSON.parse(readFileSync("docs/measured/spml-untouched-eval-second.json", "utf8")) as {
       shipped: { scores: Scores };
     };
     expect(leaderboard.rows.every((row) => row.measured)).toBe(true);
