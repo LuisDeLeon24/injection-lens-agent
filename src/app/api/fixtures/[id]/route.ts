@@ -1,10 +1,14 @@
 import { getFixture } from "@/lib/fixtures";
-import { jsonError } from "@/lib/http";
+import { enforceReadRateLimit, jsonError } from "@/lib/http";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> },
 ): Promise<Response> {
+  const limited = enforceReadRateLimit(request);
+  if (limited) {
+    return limited;
+  }
   const { id } = await context.params;
   const fixture = getFixture(id);
   if (!fixture) {

@@ -10,6 +10,7 @@ export const JUDGE_TOTAL_BUDGET_MS = 9_000;
 export const LLM_CIRCUIT_OPEN_MS = 30_000;
 export const RATE_LIMIT_WINDOW_MS = 60_000;
 export const RATE_LIMIT_MAX = 60;
+export const READ_RATE_LIMIT_MAX = 300;
 export const MAX_REDIRECTS = 3;
 export const MAX_MEMORY_ENTRIES = 32;
 export const MEMORY_TTL_MS = 7 * 24 * 60 * 60 * 1000;

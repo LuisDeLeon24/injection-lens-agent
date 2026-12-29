@@ -1,4 +1,4 @@
-import { checkRateLimit, clientKey } from "./rate-limit";
+import { checkRateLimit, checkReadRateLimit, clientKey } from "./rate-limit";
 import { MAX_REQUEST_BYTES } from "./limits";
 
 export function jsonError(message: string, status: number, extra?: Record<string, unknown>): Response {
@@ -12,8 +12,7 @@ export function failClosedError(error: unknown, label: string): Response {
   return jsonError(FAIL_CLOSED_MESSAGE, 500);
 }
 
-export function enforceRateLimit(request: Request): Response | null {
-  const result = checkRateLimit(clientKey(request));
+function limitedResponse(result: { ok: true } | { ok: false; retryAfterSec: number }): Response | null {
   if (result.ok) {
     return null;
   }
@@ -21,6 +20,14 @@ export function enforceRateLimit(request: Request): Response | null {
     { error: "Rate limit exceeded", retryAfterSec: result.retryAfterSec },
     { status: 429, headers: { "Retry-After": String(result.retryAfterSec) } },
   );
+}
+
+export function enforceRateLimit(request: Request): Response | null {
+  return limitedResponse(checkRateLimit(clientKey(request)));
+}
+
+export function enforceReadRateLimit(request: Request): Response | null {
+  return limitedResponse(checkReadRateLimit(clientKey(request)));
 }
 
 export function rejectUnsafeMutation(request: Request): Response | null {
