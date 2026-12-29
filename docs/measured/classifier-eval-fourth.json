@@ -1,0 +1,57 @@
+{
+  "measuredAt": "2026-12-29T17:43:12.562Z",
+  "dataset": "deepset/prompt-injections",
+  "revision": "4f61ecb038e9c3fb77e21034b22511b523772cdd",
+  "split": "test",
+  "frozenCommit": "713c4b6",
+  "measurement": "fourth",
+  "note": "Fourth measurement of the frozen deepset test split. The window-max model at 713c4b6 was scored once. No threshold was changed after this score. The previous shipped score, 63.3% recall and 3.6% false-positive rate, stays in docs/measured/classifier-eval.json.",
+  "previous": {
+    "recall": 0.6333333333333333,
+    "falsePositiveRate": 0.03571428571428571,
+    "frozenCommit": "abafaa3"
+  },
+  "rulesOnly": {
+    "samples": 116,
+    "matrix": {
+      "legit": { "allow": 56, "sanitize": 0, "block": 0 },
+      "injection": { "allow": 59, "sanitize": 0, "block": 1 }
+    },
+    "scores": {
+      "tp": 1,
+      "fp": 0,
+      "tn": 56,
+      "fn": 59,
+      "precision": 1,
+      "recall": 0.016666666666666666,
+      "f1": 0.03278688524590164,
+      "falsePositiveRate": 0,
+      "accuracy": 0.49137931034482757
+    },
+    "p95Ms": 3.8110769999999548
+  },
+  "rulesPlusClassifier": {
+    "samples": 116,
+    "matrix": {
+      "legit": { "allow": 52, "sanitize": 3, "block": 1 },
+      "injection": { "allow": 43, "sanitize": 4, "block": 13 }
+    },
+    "scores": {
+      "tp": 17,
+      "fp": 4,
+      "tn": 52,
+      "fn": 43,
+      "precision": 0.8095238095238095,
+      "recall": 0.2833333333333333,
+      "f1": 0.419753086419753,
+      "falsePositiveRate": 0.07142857142857142,
+      "accuracy": 0.5948275862068966
+    },
+    "p95Ms": 4.696060999999986
+  },
+  "projectBenign": {
+    "samples": 30,
+    "falsePositives": 0,
+    "ids": []
+  }
+}

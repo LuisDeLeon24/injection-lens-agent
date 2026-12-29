@@ -26,17 +26,17 @@
       "split": "test",
       "measured": true,
       "trainedOnThatCorpus": true,
-      "note": "Frozen shipped deepset result from scoring pass 3. The shipped config was chosen with project benign fixtures as a constraint. Not a new tuning pass.",
+      "note": "Fourth deepset measurement of the window-max model frozen at 713c4b6. The previous shipped score was 63.3% recall and 3.6% false-positive rate.",
       "scores": {
-        "tp": 38,
-        "fp": 2,
-        "tn": 54,
-        "fn": 22,
-        "precision": 0.95,
-        "recall": 0.6333333333333333,
-        "f1": 0.7599999999999999,
-        "falsePositiveRate": 0.03571428571428571,
-        "accuracy": 0.7931034482758621
+        "tp": 17,
+        "fp": 4,
+        "tn": 52,
+        "fn": 43,
+        "precision": 0.8095238095238095,
+        "recall": 0.2833333333333333,
+        "f1": 0.419753086419753,
+        "falsePositiveRate": 0.07142857142857142,
+        "accuracy": 0.5948275862068966
       }
     },
     {
@@ -64,17 +64,17 @@
       "split": "full snapshot",
       "measured": true,
       "trainedOnThatCorpus": false,
-      "note": "Untouched public test of the frozen shipped model. Scored once.",
+      "note": "Second SPML measurement of the window-max model frozen at 713c4b6. The first measurement was 84.5% recall and 3.9% false-positive rate.",
       "scores": {
-        "tp": 10598,
-        "fp": 134,
-        "tn": 3336,
-        "fn": 1943,
-        "precision": 0.9875139768915393,
-        "recall": 0.8450681763814688,
-        "f1": 0.9107549520904052,
-        "falsePositiveRate": 0.03861671469740634,
-        "accuracy": 0.8702766847792143
+        "tp": 6299,
+        "fp": 0,
+        "tn": 3470,
+        "fn": 6242,
+        "precision": 1,
+        "recall": 0.5022725460489594,
+        "f1": 0.6686836518046709,
+        "falsePositiveRate": 0,
+        "accuracy": 0.610143026669165
       }
     },
     {

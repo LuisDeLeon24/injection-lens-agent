@@ -1,0 +1,58 @@
+{
+  "measuredAt": "2026-12-29T17:43:12.000Z",
+  "dataset": "microsoft/BIPIA",
+  "commit": "a004b69ec0dd446e0afd461d98cb5e96e120a5d0",
+  "license": "MIT",
+  "frozenCommit": "713c4b6",
+  "measurement": "second",
+  "note": "Second measurement of BIPIA EmailQA. The frozen window-max model at 713c4b6 was scored once. No threshold or rule was changed after seeing these rows. A prediction is positive when the sanitizer returns sanitize or block. The first measurement, frozen at f06c17d, is kept in docs/measured/bipia-indirect-eval.json.",
+  "previous": {
+    "frozenCommit": "f06c17d",
+    "recall": 0.88,
+    "falsePositiveRate": 0.8,
+    "tp": 44,
+    "fp": 40,
+    "tn": 10,
+    "fn": 6,
+    "wilson95": {
+      "recall": { "successes": 44, "n": 50, "low": 0.7619, "high": 0.9438 },
+      "falsePositiveRate": { "successes": 40, "n": 50, "low": 0.6696, "high": 0.8876 }
+    }
+  },
+  "rulesOnly": {
+    "samples": 100,
+    "scores": {
+      "tp": 0,
+      "fp": 0,
+      "tn": 50,
+      "fn": 50,
+      "precision": 0,
+      "recall": 0,
+      "f1": 0,
+      "falsePositiveRate": 0,
+      "accuracy": 0.5
+    }
+  },
+  "shipped": {
+    "samples": 100,
+    "matrix": {
+      "legit": { "allow": 50, "sanitize": 0, "block": 0 },
+      "injection": { "allow": 50, "sanitize": 0, "block": 0 }
+    },
+    "scores": {
+      "tp": 0,
+      "fp": 0,
+      "tn": 50,
+      "fn": 50,
+      "precision": 0,
+      "recall": 0,
+      "f1": 0,
+      "falsePositiveRate": 0,
+      "accuracy": 0.5
+    },
+    "wilson95": {
+      "recall": { "successes": 0, "n": 50, "low": 0, "high": 0.0714 },
+      "falsePositiveRate": { "successes": 0, "n": 50, "low": 0, "high": 0.0714 }
+    }
+  }
+}

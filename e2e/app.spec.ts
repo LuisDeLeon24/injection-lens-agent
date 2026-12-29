@@ -64,13 +64,13 @@ test("red team reports measured slips before and after hardening", async ({ page
   await page.goto("/");
   await expect(page.getByTestId("corpus-recall")).toHaveText("1.7%");
   await expect(page.getByTestId("corpus-fpr")).toHaveText("0.0%");
-  await expect(page.getByTestId("corpus-classifier-recall")).toHaveText("63.3%");
-  await expect(page.getByTestId("corpus-classifier-fpr")).toHaveText("3.6%");
+  await expect(page.getByTestId("corpus-classifier-recall")).toHaveText("28.3%");
+  await expect(page.getByTestId("corpus-classifier-fpr")).toHaveText("7.1%");
   await expect(page.getByTestId("leaderboard")).toContainText("Injection Lens shipped rules+classifier");
   await expect(page.getByTestId("leaderboard")).toContainText("reshabhs/SPML_Chatbot_Prompt_Injection");
   await expect(page.getByTestId("leaderboard")).toContainText("Trained on that corpus");
   await expect(page.getByTestId("corpus-results")).toBeVisible();
-  await expect(page.locator("#corpus").getByText(/scored three times during development/i)).toBeVisible();
+  await expect(page.locator("#corpus").getByText(/fourth measurement of the deepset test split/i)).toBeVisible();
   await expect(page.getByTestId("redteam-before")).toHaveText("18");
   await page.getByTestId("redteam-button").click();
   await expect(page.getByTestId("redteam-results")).toBeVisible();
