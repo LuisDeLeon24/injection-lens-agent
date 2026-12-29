@@ -1,4 +1,13 @@
+import {
+  consumeStoredApproval,
+  grantStoredApproval,
+  hashCanonical,
+  loadStoredApproval,
+  persistIssuedApproval,
+  type ApprovalBinding,
+} from "./action-guard/approvals";
 import { evaluateAction, type ActionResult } from "./action-guard/evaluate";
+import { approverCredentialMatches } from "./approver";
 import { scanContent } from "./orchestrator";
 import type { ScanVerdict } from "./types";
 
@@ -8,6 +17,8 @@ export type GuardedToolRequest = {
   args: Record<string, unknown>;
   source?: string;
   clientKey?: string;
+  sessionKey?: string;
+  pendingId?: string;
   allowLlm?: boolean;
   invoke?: (args: Record<string, unknown>, safeText: string) => Promise<unknown> | unknown;
 };
@@ -58,13 +69,57 @@ export async function guardToolCall(request: GuardedToolRequest): Promise<Guarde
       clientKey: request.clientKey ?? "sdk",
       allowLlm: request.allowLlm,
     });
-    const action = evaluateAction({
+    const sessionKey = request.sessionKey ?? request.clientKey ?? "sdk";
+    const binding: ApprovalBinding = {
+      sessionKey,
+      tool: request.tool,
+      argsHash: hashCanonical(request.args),
+      contentHash: hashCanonical(request.content),
+      traceId: "",
+    };
+    let action = evaluateAction({
       tool: request.tool,
       args: request.args,
       contentDecision: scan.decision,
       findings: scan.findings,
       content: request.content,
+      approvalBinding: binding,
+      issuePending: !request.pendingId,
     });
+    if (action.pendingId) {
+      await persistIssuedApproval(action.pendingId);
+    }
+    if (request.pendingId) {
+      const pending = await loadStoredApproval(request.pendingId);
+      if (!pending?.granted) {
+        return {
+          scan: {
+            traceId: scan.traceId,
+            decision: scan.decision,
+            riskScore: scan.riskScore,
+            findings: scan.findings,
+            safeText: scan.safeText,
+            memoryHit: scan.memoryHit,
+          },
+          action: {
+            verdict: "require_approval",
+            reason: "Pending approval has not been granted.",
+            pendingId: request.pendingId,
+            provenance: action.provenance,
+          },
+          invoked: false,
+        };
+      }
+      const consumed = await consumeStoredApproval(request.pendingId, binding);
+      if (!consumed || action.verdict !== "require_approval") {
+        return failClosed("approval is missing, expired, already used, or bound to a different call");
+      }
+      action = {
+        verdict: "allow",
+        reason: "One-time human approval accepted.",
+        provenance: action.provenance,
+      };
+    }
 
     const canInvoke = action.verdict === "allow" || action.verdict === "sanitize";
     if (!canInvoke || !request.invoke) {
@@ -101,4 +156,24 @@ export async function guardToolCall(request: GuardedToolRequest): Promise<Guarde
     const message = error instanceof Error ? error.message : "guard failed";
     return failClosed(message);
   }
+}
+
+export async function grantPendingApproval(input: {
+  pendingId: string;
+  approverToken?: string;
+  sessionKey?: string;
+}): Promise<{ granted: boolean; approvedBy?: "ui-session" | "approver-token"; reason?: string }> {
+  const token = input.approverToken?.trim() ?? "";
+  if (token !== "") {
+    if (!approverCredentialMatches(token)) {
+      return { granted: false, reason: "Approver authentication failed" };
+    }
+    const granted = await grantStoredApproval(input.pendingId, "approver-token", null);
+    return granted ? { granted: true, approvedBy: "approver-token" } : { granted: false, reason: "Pending approval cannot be granted" };
+  }
+  if (!input.sessionKey) {
+    return { granted: false, reason: "Approval requires the human session or APPROVER_TOKEN" };
+  }
+  const granted = await grantStoredApproval(input.pendingId, "ui-session", input.sessionKey);
+  return granted ? { granted: true, approvedBy: "ui-session" } : { granted: false, reason: "Pending approval cannot be granted" };
 }

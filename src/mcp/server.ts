@@ -1,5 +1,5 @@
 import { createInterface } from "node:readline";
-import { guardToolCall } from "../lib/guard";
+import { grantPendingApproval, guardToolCall } from "../lib/guard";
 import { scanContent } from "../lib/orchestrator";
 
 const PROTOCOL_VERSION = "2025-11-25";
@@ -38,6 +38,18 @@ const TOOLS = [
         source: { type: "string" },
       },
       required: ["content", "tool"],
+    },
+  },
+  {
+    name: "approve",
+    description: "Grant a pending action with APPROVER_TOKEN. Disabled when that token is unset.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        pendingId: { type: "string" },
+        approverToken: { type: "string" },
+      },
+      required: ["pendingId", "approverToken"],
     },
   },
 ] as const;
@@ -88,9 +100,19 @@ async function callTool(name: string, args: Record<string, unknown>): Promise<Re
         args: toolArgs,
         source: typeof args.source === "string" ? args.source : "mcp",
         clientKey: "mcp",
+        pendingId: typeof args.pendingId === "string" ? args.pendingId : undefined,
         allowLlm: false,
       });
       return textResult(guarded, guarded.action.verdict === "block");
+    }
+    if (name === "approve") {
+      const pendingId = typeof args.pendingId === "string" ? args.pendingId : "";
+      const approverToken = typeof args.approverToken === "string" ? args.approverToken : "";
+      const granted = await grantPendingApproval({ pendingId, approverToken });
+      return textResult(
+        { granted: granted.granted, approvedBy: granted.approvedBy, reason: granted.reason },
+        !granted.granted,
+      );
     }
     return textResult({ error: `Unknown tool ${name}` }, true);
   } catch (error) {

@@ -1,6 +1,12 @@
 import { createHash, randomUUID } from "node:crypto";
 import { APPROVAL_TTL_MS } from "../limits";
-import { consumePersistedApproval, loadApproval, persistApproval, persistenceMode } from "../persist";
+import {
+  consumePersistedApproval,
+  grantPersistedApproval,
+  loadApproval,
+  persistApproval,
+  persistenceMode,
+} from "../persist";
 
 export type ApprovalBinding = {
   sessionKey: string;
@@ -10,9 +16,13 @@ export type ApprovalBinding = {
   traceId: string;
 };
 
+export type GrantedBy = "ui-session" | "approver-token";
+
 export type Approval = ApprovalBinding & {
   id: string;
   used: boolean;
+  granted: boolean;
+  grantedBy?: GrantedBy;
   createdAt: string;
   expiresAt: string;
 };
@@ -47,12 +57,13 @@ export function hashCanonical(value: unknown): string {
 }
 
 function bindingMatches(approval: Approval, binding: ApprovalBinding): boolean {
+  const traceMatches = approval.traceId === "" || approval.traceId === binding.traceId;
   return (
     approval.sessionKey === binding.sessionKey &&
     approval.tool === binding.tool &&
     approval.argsHash === binding.argsHash &&
     approval.contentHash === binding.contentHash &&
-    approval.traceId === binding.traceId
+    traceMatches
   );
 }
 
@@ -62,6 +73,7 @@ export function issueApproval(binding: ApprovalBinding, now = Date.now()): strin
     id,
     ...binding,
     used: false,
+    granted: false,
     createdAt: new Date(now).toISOString(),
     expiresAt: new Date(now + APPROVAL_TTL_MS).toISOString(),
   });
@@ -76,9 +88,64 @@ export async function persistIssuedApproval(id: string): Promise<void> {
   await persistApproval(approval);
 }
 
+export function getApproval(id: string): Approval | null {
+  return store().get(id) ?? null;
+}
+
+export async function loadStoredApproval(id: string): Promise<Approval | null> {
+  const local = store().get(id);
+  if (local || persistenceMode() === "memory") {
+    return local ?? null;
+  }
+  const stored = await loadApproval(id);
+  if (stored) {
+    store().set(stored.id, stored);
+  }
+  return stored;
+}
+
+export function grantApproval(
+  id: string,
+  grantedBy: GrantedBy,
+  sessionKey: string | null,
+  now = Date.now(),
+): Approval | null {
+  const approval = store().get(id);
+  if (!approval || approval.used || approval.granted) {
+    return null;
+  }
+  if (Date.parse(approval.expiresAt) <= now) {
+    return null;
+  }
+  if (grantedBy === "ui-session" && approval.sessionKey !== sessionKey) {
+    return null;
+  }
+  approval.granted = true;
+  approval.grantedBy = grantedBy;
+  return approval;
+}
+
+export async function grantStoredApproval(
+  id: string,
+  grantedBy: GrantedBy,
+  sessionKey: string | null,
+  now = Date.now(),
+): Promise<Approval | null> {
+  if (persistenceMode() !== "memory") {
+    const granted = await grantPersistedApproval(id, grantedBy, sessionKey, now);
+    if (granted) {
+      store().set(granted.id, granted);
+    }
+    return granted;
+  }
+  await loadStoredApproval(id);
+  const granted = grantApproval(id, grantedBy, sessionKey, now);
+  return granted;
+}
+
 export function consumeApproval(id: string, binding: ApprovalBinding, now = Date.now()): boolean {
   const approval = store().get(id);
-  if (!approval || approval.used) {
+  if (!approval || approval.used || !approval.granted) {
     return false;
   }
   if (Date.parse(approval.expiresAt) <= now) {
@@ -102,12 +169,7 @@ export async function consumeStoredApproval(id: string, binding: ApprovalBinding
     }
     return consumed;
   }
-  if (!store().has(id)) {
-    const stored = await loadApproval(id);
-    if (stored) {
-      store().set(stored.id, stored);
-    }
-  }
+  await loadStoredApproval(id);
   return consumeApproval(id, binding, now);
 }
 

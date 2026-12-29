@@ -1,6 +1,6 @@
 import { sql } from "./db";
 import { MAX_MEMORY_ENTRIES } from "./limits";
-import type { Approval, ApprovalBinding } from "./action-guard/approvals";
+import type { Approval, ApprovalBinding, GrantedBy } from "./action-guard/approvals";
 import type { MemoryEntry } from "./memory/types";
 import type { AuditReceipt, ReceiptChainHead } from "./receipts";
 import type { ScanTrace } from "./types";
@@ -141,9 +141,9 @@ export async function persistApproval(approval: StoredApproval): Promise<void> {
   const ttlSec = Math.max(1, Math.ceil((Date.parse(approval.expiresAt) - Date.now()) / 1000));
   if (mode === "postgres") {
     await sql(
-      `insert into action_approvals (id, tool, used, created_at, session_key, args_hash, content_hash, trace_id, expires_at, payload)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb)
-       on conflict (id) do update set used = excluded.used, payload = excluded.payload`,
+      `insert into action_approvals (id, tool, used, created_at, session_key, args_hash, content_hash, trace_id, expires_at, payload, granted, granted_by)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $12)
+       on conflict (id) do update set used = excluded.used, granted = excluded.granted, granted_by = excluded.granted_by, payload = excluded.payload`,
       [
         approval.id,
         approval.tool,
@@ -155,6 +155,8 @@ export async function persistApproval(approval: StoredApproval): Promise<void> {
         approval.traceId,
         approval.expiresAt,
         JSON.stringify(approval),
+        approval.granted,
+        approval.grantedBy ?? null,
       ],
     );
     return;
@@ -187,6 +189,70 @@ export async function loadApproval(id: string): Promise<StoredApproval | null> {
   return null;
 }
 
+export async function grantPersistedApproval(
+  id: string,
+  grantedBy: GrantedBy,
+  sessionKey: string | null,
+  now = Date.now(),
+): Promise<Approval | null> {
+  const mode = persistenceMode();
+  if (mode === "postgres") {
+    const rows = await sql<{ payload: Approval | string }>(
+      `update action_approvals
+       set granted = true,
+           granted_by = $2,
+           payload = jsonb_set(
+             jsonb_set(coalesce(payload, '{}'::jsonb), '{granted}', 'true'::jsonb),
+             '{grantedBy}',
+             to_jsonb($2::text)
+           )
+       where id = $1
+         and used = false
+         and granted = false
+         and expires_at > $3
+         and ($4::text is null or session_key = $4)
+       returning payload`,
+      [id, grantedBy, new Date(now).toISOString(), grantedBy === "ui-session" ? sessionKey : null],
+    );
+    const payload = rows[0]?.payload;
+    if (!payload) {
+      return null;
+    }
+    return typeof payload === "string" ? (JSON.parse(payload) as Approval) : payload;
+  }
+  if (mode === "redis") {
+    const script = `
+      local raw = redis.call('GET', KEYS[1])
+      if not raw then return nil end
+      local approval = cjson.decode(raw)
+      if approval.used or approval.granted then return nil end
+      if approval.expiresAt <= ARGV[1] then return nil end
+      if ARGV[2] == 'ui-session' and approval.sessionKey ~= ARGV[3] then return nil end
+      approval.granted = true
+      approval.grantedBy = ARGV[2]
+      local ttl = redis.call('TTL', KEYS[1])
+      if ttl < 1 then ttl = 1 end
+      local encoded = cjson.encode(approval)
+      redis.call('SET', KEYS[1], encoded, 'EX', ttl)
+      return encoded
+    `;
+    const result = await redisCommand([
+      "EVAL",
+      script,
+      1,
+      `approval:${id}`,
+      new Date(now).toISOString(),
+      grantedBy,
+      sessionKey ?? "",
+    ]);
+    if (typeof result !== "string" || result === "") {
+      return null;
+    }
+    return JSON.parse(result) as Approval;
+  }
+  return null;
+}
+
 export async function consumePersistedApproval(id: string, binding: ApprovalBinding, now = Date.now()): Promise<boolean> {
   const mode = persistenceMode();
   if (mode === "postgres") {
@@ -196,11 +262,12 @@ export async function consumePersistedApproval(id: string, binding: ApprovalBind
            payload = jsonb_set(coalesce(payload, '{}'::jsonb), '{used}', 'true'::jsonb)
        where id = $1
          and used = false
+         and granted = true
          and session_key = $2
          and tool = $3
          and args_hash = $4
          and content_hash = $5
-         and trace_id = $6
+         and (trace_id = '' or trace_id = $6)
          and expires_at > $7
        returning id`,
       [
@@ -220,12 +287,12 @@ export async function consumePersistedApproval(id: string, binding: ApprovalBind
       local raw = redis.call('GET', KEYS[1])
       if not raw then return 0 end
       local approval = cjson.decode(raw)
-      if approval.used then return 0 end
+      if approval.used or not approval.granted then return 0 end
       if approval.sessionKey ~= ARGV[1] then return 0 end
       if approval.tool ~= ARGV[2] then return 0 end
       if approval.argsHash ~= ARGV[3] then return 0 end
       if approval.contentHash ~= ARGV[4] then return 0 end
-      if approval.traceId ~= ARGV[5] then return 0 end
+      if approval.traceId ~= '' and approval.traceId ~= ARGV[5] then return 0 end
       if approval.expiresAt <= ARGV[6] then return 0 end
       approval.used = true
       local ttl = redis.call('TTL', KEYS[1])

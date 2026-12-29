@@ -269,7 +269,7 @@ export function LensApp({
   const [actionResult, setActionResult] = useState<{
     verdict: string;
     reason: string;
-    approvalId?: string;
+    pendingId?: string;
     provenance: Array<{ reason: string; excerpt: string }>;
     receipt: { id: string; hash: string; prevHash: string };
   } | null>(null);
@@ -424,7 +424,19 @@ export function LensApp({
     }
   }
 
-  async function runAction(approvalId?: string) {
+  async function grantPending(pendingId: string) {
+    const response = await fetch("/api/approvals/grant", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pendingId }),
+    });
+    const payload = (await response.json()) as { error?: string };
+    if (!response.ok) {
+      throw new Error(payload.error ?? "Approval grant failed");
+    }
+  }
+
+  async function runAction(pendingId?: string) {
     setBusy(true);
     setError(null);
     try {
@@ -443,13 +455,13 @@ export function LensApp({
                   : { text: content || "Summarize the current scan." },
           content,
           traceId: verdict?.traceId,
-          approvalId,
+          pendingId,
         }),
       });
       const payload = (await response.json()) as {
         verdict: string;
         reason: string;
-        approvalId?: string;
+        pendingId?: string;
         provenance: Array<{ reason: string; excerpt: string }>;
         receipt: { id: string; hash: string; prevHash: string };
         error?: string;
@@ -1020,12 +1032,24 @@ export function LensApp({
             >
               Evaluate action
             </button>
-            {actionResult?.approvalId ? (
+            {actionResult?.pendingId ? (
               <button
                 type="button"
                 data-testid="action-approve"
                 disabled={busy}
-                onClick={() => void runAction(actionResult.approvalId)}
+                onClick={() => {
+                  void (async () => {
+                    setBusy(true);
+                    setError(null);
+                    try {
+                      await grantPending(actionResult.pendingId!);
+                      await runAction(actionResult.pendingId);
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : "Approval grant failed");
+                      setBusy(false);
+                    }
+                  })();
+                }}
                 className="rounded-full border border-[var(--line)] px-5 py-2 text-sm"
               >
                 Approve once

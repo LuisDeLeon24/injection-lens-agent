@@ -1,0 +1,74 @@
+import { grantStoredApproval, loadStoredApproval } from "@/lib/action-guard/approvals";
+import { approverCredentialMatches, approverEnabled, readApproverCredential } from "@/lib/approver";
+import { enforceRateLimit, jsonError, readJsonBody } from "@/lib/http";
+import { recordReceipt } from "@/lib/receipts";
+import { grantRequestSchema } from "@/lib/schemas";
+import { ensureSession, readSessionId, withSessionCookie } from "@/lib/session";
+
+export const maxDuration = 15;
+export const runtime = "nodejs";
+
+export async function POST(request: Request): Promise<Response> {
+  const limited = enforceRateLimit(request);
+  if (limited) {
+    return limited;
+  }
+  const parsedBody = await readJsonBody(request);
+  if (!parsedBody.ok) {
+    return parsedBody.response;
+  }
+  const parsed = grantRequestSchema.safeParse(parsedBody.body);
+  if (!parsed.success) {
+    return jsonError("Invalid grant request", 400, { issues: parsed.error.issues });
+  }
+
+  const session = ensureSession(request);
+  const presented = readApproverCredential(request);
+  const tokenGrant = approverCredentialMatches(presented);
+  if (presented !== "" && !tokenGrant) {
+    return withSessionCookie(jsonError("Approver authentication failed", 401), session.setCookie);
+  }
+  if (presented !== "" && !approverEnabled()) {
+    return withSessionCookie(jsonError("Approver endpoint is disabled", 503), session.setCookie);
+  }
+
+  const pending = await loadStoredApproval(parsed.data.pendingId);
+  if (!pending) {
+    return withSessionCookie(jsonError("Pending approval not found", 404), session.setCookie);
+  }
+
+  const grantedBy = tokenGrant ? "approver-token" : "ui-session";
+  if (!tokenGrant && readSessionId(request) === null) {
+    return withSessionCookie(jsonError("Approval requires the human session or APPROVER_TOKEN", 401), session.setCookie);
+  }
+
+  const granted = await grantStoredApproval(
+    parsed.data.pendingId,
+    grantedBy,
+    grantedBy === "ui-session" ? session.sessionKey : null,
+  );
+  if (!granted) {
+    return withSessionCookie(jsonError("Pending approval cannot be granted", 409), session.setCookie);
+  }
+
+  const receipt = await recordReceipt({
+    kind: "approval",
+    subjectId: granted.tool,
+    decision: "granted",
+    detail: {
+      pendingId: granted.id,
+      approvedBy: grantedBy,
+    },
+    sessionKey: session.sessionKey,
+  });
+
+  return withSessionCookie(
+    Response.json({
+      granted: true,
+      pendingId: granted.id,
+      approvedBy: grantedBy,
+      receipt,
+    }),
+    session.setCookie,
+  );
+}

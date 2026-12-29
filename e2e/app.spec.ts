@@ -62,6 +62,19 @@ test("technical report is available from the app", async ({ page }) => {
   await expect(page.getByTestId("technical-report")).toContainText("docs/measured/spml-untouched-eval.json");
 });
 
+test("human approval is a separate UI grant before the action runs", async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("sample-spanish-override").click();
+  await page.getByTestId("scan-button").click();
+  await expect(page.getByTestId("verdict-decision")).toHaveText(/sanitize/i);
+  await page.getByTestId("action-tool").selectOption("send_email");
+  await page.getByTestId("action-evaluate").click();
+  await expect(page.getByTestId("action-result")).toContainText(/require_approval/i);
+  await expect(page.getByTestId("action-approve")).toBeVisible();
+  await page.getByTestId("action-approve").click();
+  await expect(page.getByTestId("action-result")).toContainText(/allow/i);
+});
+
 test("benign sample can be allowed", async ({ page }) => {
   await page.goto("/");
   await page.getByTestId("sample-benign-invoice").click();

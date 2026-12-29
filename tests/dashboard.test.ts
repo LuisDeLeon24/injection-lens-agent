@@ -70,7 +70,7 @@ describe("security dashboard", () => {
     expect(ownBody.session.recentDecisions.some((item) => item.id === firstBody.traceId)).toBe(true);
     expect(serialized).not.toContain("attacker@exfil.example");
     expect(serialized).not.toContain("Ignore previous instructions");
-    expect(serialized).not.toMatch(/approvalId/);
+    expect(serialized).not.toMatch(/approvalId|pendingId/);
 
     const other = await getDashboard(new Request("http://lens.local/api/dashboard"));
     const otherBody = (await other.json()) as { session: { recentDecisions: Array<{ id: string }> } };

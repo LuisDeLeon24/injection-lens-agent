@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { evaluateAction } from "../src/lib/action-guard/evaluate";
-import { consumeApproval, hashCanonical } from "../src/lib/action-guard/approvals";
+import { consumeApproval, grantApproval, hashCanonical } from "../src/lib/action-guard/approvals";
 import { detect } from "../src/lib/detector/engine";
 import { FIXTURES } from "../src/lib/fixtures";
 
@@ -53,9 +53,11 @@ describe("action guard", () => {
       approvalBinding: binding,
     });
     expect(result.verdict).toBe("require_approval");
-    expect(result.approvalId).toBeTruthy();
-    expect(consumeApproval(result.approvalId!, binding)).toBe(true);
-    expect(consumeApproval(result.approvalId!, binding)).toBe(false);
+    expect(result.pendingId).toBeTruthy();
+    expect(consumeApproval(result.pendingId!, binding)).toBe(false);
+    expect(grantApproval(result.pendingId!, "ui-session", "session-a")).toBeTruthy();
+    expect(consumeApproval(result.pendingId!, binding)).toBe(true);
+    expect(consumeApproval(result.pendingId!, binding)).toBe(false);
   });
 
   it("allows summarize on benign allowed content", () => {
