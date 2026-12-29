@@ -365,9 +365,6 @@ export function LensApp({
         }) => setHealth(payload),
       )
       .catch(() => undefined);
-    const healthPoll = window.setInterval(() => {
-      void fetch("/api/health").then((response) => noteStoreResponse(response));
-    }, 2000);
     void fetch("/api/dashboard")
       .then((response) => (response.ok ? response.json() : null))
       .then((payload: DashboardSnapshot | null) => {
@@ -384,8 +381,22 @@ export function LensApp({
         }
       })
       .catch(() => undefined);
-    return () => window.clearInterval(healthPoll);
   }, []);
+
+  useEffect(() => {
+    if (!storeDown) {
+      return;
+    }
+    const poll = window.setInterval(() => {
+      if (document.visibilityState === "hidden") {
+        return;
+      }
+      void fetch("/api/health")
+        .then((response) => noteStoreResponse(response))
+        .catch(() => undefined);
+    }, 15_000);
+    return () => window.clearInterval(poll);
+  }, [storeDown]);
 
   const highlighted = useMemo(() => {
     if (!verdict) {

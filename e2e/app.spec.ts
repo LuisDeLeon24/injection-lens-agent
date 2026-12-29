@@ -1,5 +1,21 @@
 import { expect, test } from "@playwright/test";
 
+test("a healthy page does not repeat health checks", async ({ page }) => {
+  let healthCalls = 0;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/health") {
+      healthCalls += 1;
+    }
+  });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Injection Lens Agent" })).toBeVisible();
+  await expect(page.getByTestId("judge-status")).toBeVisible();
+  const afterLoad = healthCalls;
+  expect(afterLoad).toBeGreaterThan(0);
+  await page.waitForTimeout(3500);
+  expect(healthCalls).toBe(afterLoad);
+});
+
 test("scan UI shows a blocked verdict and pipeline trace", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Injection Lens Agent" })).toBeVisible();
