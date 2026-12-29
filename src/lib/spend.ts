@@ -107,7 +107,10 @@ export async function reserveSpend(estimatedUsd: number): Promise<boolean> {
 
 export async function settleSpend(reservedUsd: number, actualUsd: number): Promise<void> {
   const reserved = Number.isFinite(reservedUsd) ? reservedUsd : 0;
-  const actual = Number.isFinite(actualUsd) && actualUsd >= 0 ? actualUsd : reserved;
+  if (!Number.isFinite(actualUsd) || actualUsd <= 0) {
+    return;
+  }
+  const actual = Math.min(actualUsd, reserved);
   const delta = actual - reserved;
   if (delta === 0) {
     return;
@@ -129,11 +132,21 @@ export async function settleSpend(reservedUsd: number, actualUsd: number): Promi
 
 export async function recordSpend(model: string, promptTokens: number, completionTokens: number): Promise<number> {
   const cost = estimateCostUsd(model, promptTokens, completionTokens);
-  await settleSpend(0, cost);
   const mode = persistenceMode();
-  if (mode === "memory") {
-    memoryLedger().calls += 1;
+  if (mode === "postgres") {
+    await sql("update llm_spend set spent_usd = spent_usd + $1, calls = calls + 1, updated_at = now() where id = 1", [cost]);
+    return cost;
   }
+  if (mode === "redis") {
+    await redisCommand(["INCRBYFLOAT", "llm-spend", String(cost)]);
+    await redisCommand(["INCR", "llm-spend-calls"]);
+    return cost;
+  }
+  await withMemoryLock(() => {
+    const ledger = memoryLedger();
+    ledger.spentUsd += cost;
+    ledger.calls += 1;
+  });
   return cost;
 }
 

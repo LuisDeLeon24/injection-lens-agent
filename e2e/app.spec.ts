@@ -1,5 +1,13 @@
 import { expect, test } from "@playwright/test";
 
+test("the page does not overflow horizontally at 390 px", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Injection Lens Agent" })).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
 test("a healthy page does not repeat health checks", async ({ page }) => {
   let healthCalls = 0;
   page.on("request", (request) => {

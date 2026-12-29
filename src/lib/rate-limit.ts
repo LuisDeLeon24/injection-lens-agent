@@ -10,6 +10,9 @@ function store(): Map<string, Bucket> {
 }
 
 export function clientKey(request: Request): string {
+  if ((process.env.VERCEL?.trim() ?? "") === "") {
+    return "local";
+  }
   const platformIp =
     request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
     request.headers.get("x-real-ip")?.trim() ||

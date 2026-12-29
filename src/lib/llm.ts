@@ -135,14 +135,18 @@ async function chatCompletion(system: string, prompt: string, jsonMode: boolean)
       if (!content) {
         throw new Error("LLM returned an empty completion");
       }
-      await settleSpend(
-        reserved,
-        estimateCostUsd(
-          config.model,
-          payload.usage?.prompt_tokens ?? 800,
-          payload.usage?.completion_tokens ?? maxTokens(),
-        ),
-      );
+      const promptTokens = payload.usage?.prompt_tokens;
+      const completionTokens = payload.usage?.completion_tokens;
+      if (
+        typeof promptTokens === "number" &&
+        typeof completionTokens === "number" &&
+        Number.isFinite(promptTokens) &&
+        Number.isFinite(completionTokens) &&
+        promptTokens > 0 &&
+        completionTokens > 0
+      ) {
+        await settleSpend(reserved, estimateCostUsd(config.model, promptTokens, completionTokens));
+      }
       return content;
     } catch (error) {
       lastError = error instanceof Error ? error : new Error("LLM request failed");
