@@ -28,7 +28,12 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   try {
-    const verdict = await scanContent({ ...parsed.data, clientKey: clientKey(request) });
+    const verdict = await scanContent({
+      ...parsed.data,
+      forceJudge: false,
+      clientKey: clientKey(request),
+      allowLlm: false,
+    });
     return Response.json(verdict);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Scan failed";

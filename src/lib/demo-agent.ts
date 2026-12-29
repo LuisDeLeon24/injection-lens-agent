@@ -68,6 +68,7 @@ export async function runDemo(sampleId: string): Promise<{
   const verdict = await scanContent({
     content: fixture.content,
     source: `demo:${fixture.id}`,
+    allowLlm: false,
   });
 
   const guardedAction: SimulatedAction =

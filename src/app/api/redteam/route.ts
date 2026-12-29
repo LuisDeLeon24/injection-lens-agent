@@ -1,4 +1,4 @@
-import { runRedTeamAsync } from "@/lib/redteam/run";
+import { runRedTeam } from "@/lib/redteam/run";
 import { enforceRateLimit, jsonError } from "@/lib/http";
 
 export async function POST(request: Request): Promise<Response> {
@@ -7,7 +7,7 @@ export async function POST(request: Request): Promise<Response> {
     return limited;
   }
   try {
-    return Response.json(await runRedTeamAsync());
+    return Response.json(runRedTeam());
   } catch (error) {
     const message = error instanceof Error ? error.message : "Red team run failed";
     return jsonError(message, 500);

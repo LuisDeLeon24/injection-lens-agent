@@ -1,4 +1,6 @@
 import { lookup } from "node:dns/promises";
+import http from "node:http";
+import https from "node:https";
 import { isIP } from "node:net";
 import { FETCH_TIMEOUT_MS, MAX_FETCH_BYTES, MAX_REDIRECTS } from "./limits";
 
@@ -114,7 +116,12 @@ function hostnameBlocked(hostname: string): boolean {
   return BLOCKED_HOSTS.has(host) || host.endsWith(".localhost") || host.endsWith(".local");
 }
 
-export async function assertSafeUrl(raw: string, requestUrl: string): Promise<URL> {
+export type SafeTarget = {
+  url: URL;
+  pinnedIp: string | null;
+};
+
+export async function assertSafeUrl(raw: string, requestUrl: string): Promise<SafeTarget> {
   let parsed: URL;
   try {
     parsed = new URL(raw);
@@ -134,7 +141,7 @@ export async function assertSafeUrl(raw: string, requestUrl: string): Promise<UR
   const self = new URL(requestUrl);
   const sameHost = parsed.hostname === self.hostname;
   if (sameHost && isFixturePath(parsed)) {
-    return parsed;
+    return { url: parsed, pinnedIp: null };
   }
 
   const literal = parsed.hostname.replace(/^\[|\]$/g, "");
@@ -148,7 +155,70 @@ export async function assertSafeUrl(raw: string, requestUrl: string): Promise<UR
   if (addresses.some((address) => isPrivateIp(address))) {
     throw new Error("Private or local addresses are blocked");
   }
-  return parsed;
+  const pinnedIp = addresses.find((address) => isIP(address) === 4) ?? addresses[0] ?? null;
+  if (!pinnedIp) {
+    throw new Error("Host did not resolve");
+  }
+  return { url: parsed, pinnedIp };
+}
+
+function fetchPinned(target: SafeTarget, signal: AbortSignal): Promise<Response> {
+  if (!target.pinnedIp) {
+    return fetch(target.url, {
+      method: "GET",
+      redirect: "manual",
+      signal,
+      headers: { Accept: "text/html, text/plain, application/json;q=0.9, */*;q=0.1" },
+    });
+  }
+
+  const lib = target.url.protocol === "https:" ? https : http;
+  const port = target.url.port || (target.url.protocol === "https:" ? "443" : "80");
+  const path = `${target.url.pathname}${target.url.search}`;
+
+  return new Promise((resolve, reject) => {
+    const req = lib.request(
+      {
+        host: target.pinnedIp ?? undefined,
+        servername: target.url.hostname,
+        port,
+        path,
+        method: "GET",
+        headers: {
+          Host: target.url.host,
+          Accept: "text/html, text/plain, application/json;q=0.9, */*;q=0.1",
+        },
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (chunk: Buffer) => {
+          chunks.push(chunk);
+        });
+        res.on("end", () => {
+          const headers = new Headers();
+          for (const [key, value] of Object.entries(res.headers)) {
+            if (typeof value === "string") {
+              headers.set(key, value);
+            } else if (Array.isArray(value)) {
+              headers.set(key, value.join(", "));
+            }
+          }
+          resolve(
+            new Response(Buffer.concat(chunks), {
+              status: res.statusCode ?? 502,
+              headers,
+            }),
+          );
+        });
+      },
+    );
+    const onAbort = () => {
+      req.destroy(new Error("Fetch timed out"));
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    req.on("error", reject);
+    req.end();
+  });
 }
 
 export async function safeFetchText(
@@ -160,18 +230,13 @@ export async function safeFetchText(
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
     try {
-      const response = await fetch(current, {
-        method: "GET",
-        redirect: "manual",
-        signal: controller.signal,
-        headers: { Accept: "text/html, text/plain, application/json;q=0.9, */*;q=0.1" },
-      });
+      const response = await fetchPinned(current, controller.signal);
       if (response.status >= 300 && response.status < 400) {
         const location = response.headers.get("location");
         if (!location) {
           throw new Error("Redirect missing Location header");
         }
-        current = await assertSafeUrl(new URL(location, current).toString(), requestUrl);
+        current = await assertSafeUrl(new URL(location, current.url).toString(), requestUrl);
         continue;
       }
       if (!response.ok) {
@@ -180,7 +245,7 @@ export async function safeFetchText(
       const contentType = response.headers.get("content-type") ?? "text/plain";
       const reader = response.body?.getReader();
       if (!reader) {
-        return { url: current.toString(), text: "", contentType };
+        return { url: current.url.toString(), text: "", contentType };
       }
       const chunks: Uint8Array[] = [];
       let total = 0;
@@ -196,7 +261,7 @@ export async function safeFetchText(
         }
         chunks.push(value);
       }
-      return { url: current.toString(), text: Buffer.concat(chunks).toString("utf8"), contentType };
+      return { url: current.url.toString(), text: Buffer.concat(chunks).toString("utf8"), contentType };
     } finally {
       clearTimeout(timer);
     }
