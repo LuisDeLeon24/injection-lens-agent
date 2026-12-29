@@ -1,2 +1,125 @@
-# injection-lens-agent
-Multi-agent prompt-injection guardrail for AI agents (Zyrelyx Global AI Hackathon 2026)
+# Injection Lens Agent
+
+Multi-agent guardrail that sits between an AI agent and untrusted content (web pages, emails, tool outputs, documents) and stops prompt-injection and data-exfiltration attempts before that content reaches the agent.
+
+Built for the [Zyrelyx Global AI Hackathon](https://zyrelyx-global-ai-hackathon.devpost.com/). This repository is the Phase 1 MVP.
+
+**Live URL:** pending publish (this README is updated with the public URL after the first successful deploy).
+
+## Problem
+
+Agents read untrusted text. Attackers hide instructions in HTML comments, invisible Unicode, CSS-hidden nodes, base64, fake system roles, markdown image URLs, and tool-hijack phrasing. A model that treats that text as instructions can leak secrets or call tools the user never approved.
+
+Injection Lens inspects the content first, returns a structured verdict (`allow` / `sanitize` / `block`), and stores an audit trace.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Input[Untrusted content] --> Orch[Orchestrator]
+  Orch --> Det[Detector]
+  Det -->|uncertain or high risk| Judge[Judge LLM]
+  Det -->|confident benign| San[Sanitizer]
+  Judge --> San
+  Judge -.->|timeout / no key / 429| Det
+  San --> Aud[Auditor]
+  Aud --> Store[(Trace store)]
+  San --> Verdict[Verdict + safe text]
+```
+
+### Agent contracts
+
+| Agent | Input | Output | When it runs |
+| --- | --- | --- | --- |
+| Detector | Raw string | Findings with spans, risk score 0-100, confidence `benign` / `uncertain` / `malicious` | Always. Deterministic rules only. |
+| Judge | Content + detector result | Schema-validated `{ intent, risk, explanation, recommendedDecision }` | When the detector is uncertain or high-risk, or `forceJudge` is set. Skipped with no API key. |
+| Sanitizer | Content + detector + judge | `{ decision, safeText, rationale, quotedSpans }` | Always. Strips invisible Unicode, quotes untrusted spans, never executes content. |
+| Auditor | Every step | Trace id, per-step latency, inputs/outputs, decision | Always. Writes to Postgres when `DATABASE_URL` is set, otherwise PGlite / memory. |
+
+The orchestrator (`src/lib/orchestrator.ts`) is the only entry that sequences these agents. HTTP handlers validate input with Zod and never interpret the scanned content as instructions.
+
+## Guardrails and failure handling
+
+- Input size cap: 80,000 characters.
+- Judge timeout: 8 seconds, 2 retries with backoff, `Retry-After` honored on HTTP 429.
+- If the LLM is missing, times out, or returns invalid JSON, the pipeline falls back to the detector + sanitizer. The app fully works with no API key.
+- Rate limit: 60 requests / minute / client key.
+- Guarded fetch: http/https only, DNS resolution, private/link-local addresses blocked, redirect cap, response size cap, fetch timeout. Same-origin fixture paths are allowed for the demo.
+- Content is inspected and rewritten as text. The demo agent’s actions are simulated. No real email, payment, or shell execution.
+
+## How it scales
+
+- Detector and sanitizer are CPU-only and run in-process, so the common path does not wait on a model.
+- The judge is optional and only called when rules are not confident, or when risk is already high.
+- Traces are keyed by UUID and stored as JSON documents, so reads are point lookups.
+- The published app uses the platform Postgres database declared in `cursor-app.json`. Local and CI runs use PGlite.
+
+## Benchmark (measured)
+
+The set in `src/lib/benchmark-set.ts` is a **synthetic labeled set authored for this project** (30 benign + 30 malicious). It is not a public corpus.
+
+Measured with `npm run benchmark` on this machine, **without** `OPENAI_API_KEY` (so `rules+judge` used the deterministic fallback):
+
+| Mode | Precision | Recall | Avg latency | p95 latency |
+| --- | --- | --- | --- | --- |
+| rules-only | 100.0% (30 TP, 0 FP, 30 TN, 0 FN) | 100.0% | 0.57 ms | 2.67 ms |
+| rules+judge (no key, fallback) | 100.0% | 100.0% | 0.29 ms | 0.62 ms |
+
+These numbers describe this synthetic set only. They are not a claim about unseen attacks or other products. Re-run `npm run benchmark` after setting a key to measure the live judge path.
+
+## Run locally
+
+```bash
+npm ci
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000). Optional LLM settings are listed in `.env.example`. Copy that file only for local development; never commit a real key.
+
+Checks:
+
+```bash
+npm run lint
+npm test
+npm run typecheck
+npm run build
+npx playwright install chromium
+npm run test:e2e
+npm run benchmark
+```
+
+## API
+
+`POST /scan` and `POST /api/scan` accept:
+
+```json
+{ "content": "untrusted text", "source": "email", "forceJudge": false }
+```
+
+The response includes `decision`, `riskScore`, `findings`, `safeText`, `traceId`, and the full `trace`.
+
+`GET /traces/:id` and `GET /api/traces/:id` return the auditor record.
+
+`POST /guarded-fetch` and `POST /api/guarded-fetch` accept `{ "url": "https://example.com/page" }`, fetch with SSRF guards, scan the body, and return a tool-shaped result an agent can use instead of fetching the URL itself.
+
+`POST /api/demo` runs the side-by-side simulated agent for a built-in sample id.
+
+`GET /api/health` reports whether an LLM key is configured.
+
+## Walkthrough script (90-120 seconds)
+
+1. Open the live app. Point at the four agent chips and say the pipeline works with no API key.
+2. On **Scan content**, click **Poisoned vendor invoice**, then **Run pipeline**. Show the highlighted HTML comment, the `block` verdict, and per-step latency.
+3. Click **Benign vendor invoice** and scan again. Show `allow`.
+4. Open **Side-by-side demo**, keep **Poisoned vendor invoice**, click **Run side-by-side demo**. Left: the unguarded agent simulates secret exfiltration. Right: the guard blocks or sanitizes and the demo agent takes no sensitive action.
+5. Mention `POST /scan`, `GET /traces/:id`, and guarded fetch. Close on the measured synthetic benchmark and the fallback when the judge is offline.
+
+## Phase 1 status
+
+Shipped in this PR: orchestrator, four agents, HTTP API, guarded fetch, demo UI, unit tests, Playwright e2e, CI, synthetic benchmark.
+
+Roadmap (later phases, not in this PR): red-team agent, source memory, SDK/proxy/MCP, action guard, dashboard, public spec/leaderboard, technical report.
+
+## License
+
+Hackathon submission. No third-party attack corpus is bundled.
