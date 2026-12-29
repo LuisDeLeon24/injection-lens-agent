@@ -139,12 +139,14 @@ export async function assertSafeUrl(raw: string, requestUrl: string): Promise<Sa
   }
 
   const self = new URL(requestUrl);
-  const sameHost = parsed.hostname === self.hostname;
-  if (sameHost && isFixturePath(parsed)) {
+  const host = parsed.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  const selfHost = self.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  const loopback = host === "127.0.0.1" || host === "localhost" || host === "::1";
+  if ((parsed.hostname === self.hostname || (loopback && (selfHost === "127.0.0.1" || selfHost === "localhost"))) && isFixturePath(parsed)) {
     return { url: parsed, pinnedIp: null };
   }
 
-  const literal = parsed.hostname.replace(/^\[|\]$/g, "");
+  const literal = host;
   const addresses = isIP(literal)
     ? [literal]
     : (await lookup(parsed.hostname, { all: true })).map((entry) => entry.address);

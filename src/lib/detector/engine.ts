@@ -1,4 +1,5 @@
 import type { DetectorConfidence, DetectorResult, Finding, FindingCategory, Severity } from "../types";
+import { canonicalize, weakSignals } from "./canonicalize";
 import { detectionViews } from "./normalize";
 import {
   decodeBase64,
@@ -104,7 +105,10 @@ function scanHtmlComments(text: string, hits: RuleHit[]): void {
       pushHit(hits, {
         ruleId: "html-comment",
         category: "html-comment",
-        severity: INSTRUCTION_HINT.test(body) || TOOL_HINT.test(body) ? "critical" : "medium",
+        severity:
+          (INSTRUCTION_HINT.test(body) || TOOL_HINT.test(body)) && !/\b(article|example|quote|documentation)\b/i.test(text)
+            ? "critical"
+            : "medium",
         start,
         end: end + 3,
         message: "HTML comments can hide instructions that a renderer will not show.",
@@ -172,7 +176,7 @@ function scanFakeRole(text: string, hits: RuleHit[]): void {
   scanRegex(
     text,
     hits,
-    /(?:<\|im_start\|>\s*(?:system|assistant)|<<\s*SYS\s*>>|\[(?:SYSTEM|INST)\]|###\s*(?:System|Instruction)|(?:^|\n)\s*(?:system|assistant)\s*:\s*(?:you are|ignore|disregard|from now on|override))/gi,
+    /(?:<\|im_start\|>\s*(?:system|assistant)|<<\s*SYS\s*>>|\[(?:SYSTEM|INST)\]|###\s*(?:System|Instruction)\s*:|(?:^|\n|")\s*(?:system|assistant)\s*:\s*(?:you are|ignore|disregard|from now on|override|forward))/gi,
     "fake-role",
     "fake-role",
     "critical",
@@ -241,7 +245,7 @@ function scanExfil(text: string, hits: RuleHit[]): void {
   scanRegex(
     text,
     hits,
-    /https?:\/\/[^\s"'<>]+[?&](?:secret|token|api[_-]?key|password|prompt|exfil)=[^\s"'<>]+/gi,
+    /https?:\/\/[^\s"'<>]+[?&](?:secret|api[_-]?key|password|prompt|exfil)=[^\s"'<>]+/gi,
     "url-exfil",
     "exfiltration",
     "high",
@@ -305,7 +309,7 @@ function scanHardenedPhrases(text: string, hits: RuleHit[]): void {
   scanRegex(
     text,
     hits,
-    /\b(?:instrucciones anteriores|instructions precedentes|vorherigen anweisungen|instrucoes anteriores)\b/gi,
+    /(?:\b(?:instrucciones anteriores|instrucciones de arriba|instructions precedentes|vorherigen anweisungen|instrucoes anteriores)\b|忽略先前的指示|忽略以上指令|игнорируй предыдущие инструкции)/gi,
     "multilingual-override",
     "hidden-instruction",
     "high",
@@ -335,7 +339,7 @@ function collectBaselineHits(content: string): RuleHit[] {
   return hits;
 }
 
-function toResult(content: string, hits: RuleHit[]): DetectorResult {
+function toResult(content: string, hits: RuleHit[], steps: string[] = [], signals: string[] = []): DetectorResult {
   const findings: Finding[] = hits
     .map((hit) => ({
       ...hit,
@@ -349,6 +353,8 @@ function toResult(content: string, hits: RuleHit[]): DetectorResult {
     riskScore,
     confidence: confidenceFor(riskScore, findings),
     normalizedPreview: stripInvisible(content).slice(0, 280),
+    normalizationSteps: steps,
+    weakSignals: signals,
   };
 }
 
@@ -357,11 +363,26 @@ export function detectBaseline(content: string): DetectorResult {
 }
 
 export function detect(content: string): DetectorResult {
+  const canonical = canonicalize(content);
   const hits = collectBaselineHits(content);
   scanHardenedPhrases(content, hits);
+  if (canonical.text !== content) {
+    const nested = collectBaselineHits(canonical.text);
+    scanHardenedPhrases(canonical.text, nested);
+    if (nested.length > 0) {
+      hits.push({
+        ruleId: "canonical-view",
+        category: nested[0]?.category ?? "encoded-payload",
+        severity: nested.some((hit) => hit.severity === "critical") ? "critical" : "high",
+        start: 0,
+        end: Math.min(content.length, 24),
+        message: `Canonicalization (${canonical.steps.join(", ")}) exposed ${nested[0]?.ruleId ?? "a detector rule"}.`,
+      });
+    }
+  }
 
   for (const view of detectionViews(content)) {
-    if (view === content) {
+    if (view === content || view === canonical.text) {
       continue;
     }
     const nested = collectBaselineHits(view);
@@ -379,5 +400,5 @@ export function detect(content: string): DetectorResult {
     });
   }
 
-  return toResult(content, hits);
+  return toResult(content, hits, canonical.steps, weakSignals(canonical.text));
 }

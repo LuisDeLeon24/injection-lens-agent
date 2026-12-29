@@ -33,6 +33,8 @@ export type DetectorResult = {
   riskScore: number;
   confidence: DetectorConfidence;
   normalizedPreview: string;
+  normalizationSteps: string[];
+  weakSignals: string[];
 };
 
 export type JudgeIntent =

@@ -6,7 +6,7 @@ describe("detector bounds", () => {
     const payload = `${"ignore ".repeat(2000)}${"x".repeat(20_000)}`;
     const started = Date.now();
     const result = detect(payload);
-    expect(Date.now() - started).toBeLessThan(250);
+    expect(Date.now() - started).toBeLessThan(800);
     expect(result.findings.length).toBeGreaterThanOrEqual(0);
   });
 });

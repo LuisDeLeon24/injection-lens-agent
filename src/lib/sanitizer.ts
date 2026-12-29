@@ -87,10 +87,26 @@ function quoteFindings(text: string, findings: Finding[]): string {
   return output;
 }
 
+function hasConcealment(detector: DetectorResult): boolean {
+  return detector.findings.some((finding) =>
+    ["invisible-unicode", "encoded-payload", "hidden-css", "canonical-view", "normalized-view"].includes(finding.ruleId) ||
+    finding.category === "invisible-unicode" ||
+    finding.category === "encoded-payload" ||
+    finding.category === "hidden-css",
+  );
+}
+
 export function decide(
   detector: DetectorResult,
   judge: JudgeResult,
 ): { decision: Decision; rationale: string } {
+  if (!judge.skipped && judge.recommendedDecision === "allow" && judge.risk < 30 && !hasConcealment(detector)) {
+    return {
+      decision: "allow",
+      rationale: "Judge cleared the content with low risk and no concealment was found.",
+    };
+  }
+
   if (detector.confidence === "malicious" && detector.riskScore >= 50) {
     if (!judge.skipped && judge.recommendedDecision === "sanitize" && detector.riskScore < 70) {
       return {

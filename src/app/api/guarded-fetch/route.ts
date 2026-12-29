@@ -25,7 +25,7 @@ export async function POST(request: Request): Promise<Response> {
     const verdict = await scanContent({
       content: fetched.text,
       source: parsed.data.source ?? fetched.url,
-      allowLlm: false,
+      allowLlm: true,
     });
     return Response.json({
       fetchedUrl: fetched.url,
