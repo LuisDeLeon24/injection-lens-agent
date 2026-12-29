@@ -95,13 +95,14 @@ export async function POST(request: Request): Promise<Response> {
     });
     const pixelsUnread = !extracted.pixelsAnalyzed;
     const decision = pixelsUnread && scanned.decision === "allow" ? "sanitize" : scanned.decision;
+    const classifierOnly = scanned.decision === "sanitize" && scanned.findings.length === 0;
     const stored = await saveDocumentScan(session.sessionKey, {
       analyzed: true,
       flagged: decision !== "allow" || pixelsUnread,
       decision,
       text: scanText,
       findings: scanned.findings,
-      reason: extracted.reason,
+      reason: classifierOnly ? `${extracted.reason} The classifier flagged it.` : extracted.reason,
     });
     return withSessionCookie(
       Response.json({
