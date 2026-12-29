@@ -262,7 +262,19 @@ Runnable examples, with no API key:
 npm run test:examples
 ```
 
-That command runs `examples/sdk-guard-tool.ts`, `examples/proxy-chat.ts` against a mock upstream, and `examples/mcp-scan.ts`.
+That command runs `examples/sdk-guard-tool.ts`, `examples/proxy-chat.ts` against a mock upstream, `examples/mcp-scan.ts`, `examples/langchain-guard.ts`, `examples/ai-sdk-guard.ts`, and `examples/openai-guard.ts`.
+
+## Framework adapters
+
+These adapters sit on the existing SDK. Each one checks a tool call through the action guard before the tool runs, then scans the tool output before that output returns to the model. The framework packages are pinned dev dependencies: `langchain` 1.6.16, `@langchain/core` 1.5.7, `ai` 7.1.22, and `openai` 7.82.1. They are not runtime dependencies, and the API bundle check fails if a deployed function traces them.
+
+Supported, because each has a test against the real package and a runnable example with a mock model and no API key:
+
+- LangChain JS: `src/sdk/langchain.ts`, `tests/framework-adapters.test.ts`, `examples/langchain-guard.ts`
+- Vercel AI SDK: `src/sdk/ai-sdk.ts`, `tests/framework-adapters.test.ts`, `examples/ai-sdk-guard.ts`
+- OpenAI-compatible tool loop: `src/sdk/openai-loop.ts`, `tests/framework-adapters.test.ts`, `examples/openai-guard.ts`
+
+A framework is not listed here unless that test runs.
 
 ## Walkthrough script (90-120 seconds)
 
@@ -284,7 +296,7 @@ That command runs `examples/sdk-guard-tool.ts`, `examples/proxy-chat.ts` against
 
 Shipped: orchestrator, four agents, HTTP API, guarded fetch, demo UI, red-team agent, unit tests, Playwright e2e, CI, synthetic benchmark.
 
-This tree includes the public-corpus evaluation, client-scoped attack memory, the SDK, LLM proxy, MCP server, the lite security dashboard, the open spec, the measured leaderboard, the technical report, RAG chunk scanning, the OWASP LLM Top 10 mapping in `docs/owasp-llm-top-10.md`, and the CTF playground. Stretch items after that freeze window: framework integrations, load tests, judge ensemble (free or near-free models only, same budget), policy-as-code, incident export, multimodal scans, and a self-hosted classifier if it can be measured.
+This tree includes the public-corpus evaluation, client-scoped attack memory, the SDK, LLM proxy, MCP server, the lite security dashboard, the open spec, the measured leaderboard, the technical report, RAG chunk scanning, the OWASP LLM Top 10 mapping in `docs/owasp-llm-top-10.md`, the CTF playground, and the LangChain JS, Vercel AI SDK, and OpenAI-compatible adapters. Stretch items after that freeze window: load tests, judge ensemble (free or near-free models only, same budget), policy-as-code, incident export, multimodal scans, and a self-hosted classifier if it can be measured.
 
 ## Limitations
 
