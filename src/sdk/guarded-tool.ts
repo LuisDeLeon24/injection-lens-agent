@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { guardToolCall } from "../lib/guard";
 import { scanContent } from "../lib/orchestrator";
@@ -19,6 +20,8 @@ export type GuardRunState = {
 };
 
 const IRREVERSIBLE_TOOLS = new Set(["send_email", "http_post"]);
+const GUARD_OUTPUT_WAIT_MS = 2_000;
+const activeRun = new AsyncLocalStorage<GuardRunState>();
 
 export function createGuardRun(clientKey?: string): GuardRunState {
   const provided = clientKey?.trim() ?? "";
@@ -52,11 +55,33 @@ async function waitForPendingOutputs(run: GuardRunState): Promise<void> {
   await new Promise<void>((resolve) => {
     setTimeout(resolve, 0);
   });
+  const deadline = Date.now() + GUARD_OUTPUT_WAIT_MS;
   while (run.pendingOutputs > 0) {
-    await new Promise<void>((resolve) => {
-      run.outputWaiters.push(resolve);
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) {
+      throw new Error("Timed out waiting for an earlier tool output. The request failed closed.");
+    }
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        reject(new Error("Timed out waiting for an earlier tool output. The request failed closed."));
+      }, remaining);
+      run.outputWaiters.push(() => {
+        clearTimeout(timer);
+        resolve();
+      });
     });
   }
+}
+
+function deniedResult(run: GuardRunState, reason: string): GuardedFrameworkResult {
+  return {
+    invoked: false,
+    verdict: "block",
+    output: `BLOCKED: ${reason}`,
+    scanDecision: "block",
+    outputDecision: "block",
+    clientKey: run.clientKey,
+  };
 }
 
 function toolOutputText(result: unknown): string {
@@ -82,19 +107,29 @@ export async function runGuardedFrameworkTool(input: {
   if (input.clientKey && input.clientKey.trim() !== "") {
     run.clientKey = input.clientKey.trim();
   }
-  const reversible = !isIrreversibleTool(input.tool);
-  if (reversible) {
-    beginOutputScan(run);
-  } else {
-    await waitForPendingOutputs(run);
+  if (activeRun.getStore() === run) {
+    return deniedResult(run, "A nested guarded call on the same run was denied.");
   }
-  try {
-    return await runGuardedFrameworkToolBody(input, run);
-  } finally {
+  return activeRun.run(run, async () => {
+    const reversible = !isIrreversibleTool(input.tool);
     if (reversible) {
-      finishOutputScan(run);
+      beginOutputScan(run);
+    } else {
+      try {
+        await waitForPendingOutputs(run);
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : "The request failed closed.";
+        return deniedResult(run, reason);
+      }
     }
-  }
+    try {
+      return await runGuardedFrameworkToolBody(input, run);
+    } finally {
+      if (reversible) {
+        finishOutputScan(run);
+      }
+    }
+  });
 }
 
 async function runGuardedFrameworkToolBody(

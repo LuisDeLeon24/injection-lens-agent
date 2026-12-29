@@ -44,5 +44,5 @@ export async function GET(): Promise<Response> {
     publicDemoReady:
       store === "ok" &&
       ((process.env.RECEIPT_SIGNING_KEY?.trim() ?? "") !== "" || (process.env.VERCEL?.trim() ?? "") === ""),
-  });
+  }, { status: store === "unavailable" ? 503 : 200 });
 }

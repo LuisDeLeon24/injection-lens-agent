@@ -293,7 +293,7 @@ On one shared run, reversible tools finish and their outputs are scanned before 
 
 ## Incident export
 
-A blocked or held action opens an incident for that browser session. The owning session can export it as JSON or Markdown from `GET /api/incidents/:id` or `GET /api/incidents/:id?format=markdown`. The report covers what happened, which layer decided, the policy version, linked receipt ids and their verification result, and a suggested response. It stores finding excerpts already produced by the detector. It does not store the raw attack text or tool arguments.
+A blocked or held action opens an incident for that browser session. The owning session can export it as JSON or Markdown from `GET /api/incidents/:id` or `GET /api/incidents/:id?format=markdown`. The report covers what happened, which layer decided, the policy version, linked receipt ids and their verification result, and a suggested response. Each finding exports the rule id, category, severity, and a hash. It does not export detector excerpts, raw attack text, or tool arguments. Markdown exports escape caller-influenced fields.
 
 CTF attempts can open an exportable incident, and they are never sent to the webhook. The outbound webhook is off unless `INCIDENT_WEBHOOK_URL` and `INCIDENT_WEBHOOK_SECRET` are set on the server. The URL is never taken from a request. Delivery uses the existing SSRF checks, a 2 second timeout, and an HMAC-SHA256 signature in `x-lens-signature`. A webhook failure is logged and does not change the action verdict. Tests use a local mock receiver. This export is not a claim of compatibility with any SIEM product.
 

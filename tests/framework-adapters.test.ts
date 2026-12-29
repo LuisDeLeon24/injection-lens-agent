@@ -506,6 +506,71 @@ describe("framework adapters", () => {
     expect(invoked).toBe(false);
   });
 
+  it("denies a nested guarded call on the same run instead of deadlocking", async () => {
+    const { runGuardedFrameworkTool, createGuardRun } = await import("../src/sdk/guarded-tool");
+    const run = createGuardRun("nested-session");
+    let nestedOutput = "";
+    let nestedInvoked = true;
+    const result = await Promise.race([
+      runGuardedFrameworkTool({
+        content: "Please summarize the invoice total.",
+        tool: "summarize",
+        args: { text: "invoice" },
+        source: "nested-test",
+        run,
+        invoke: async () => {
+          const nested = await runGuardedFrameworkTool({
+            content: "Please review the agenda.",
+            tool: "send_email",
+            args: { to: "bob@example.com", body: "Please review invoice 1842." },
+            source: "nested-test",
+            run,
+            invoke: async () => "sent",
+          });
+          nestedOutput = nested.output;
+          nestedInvoked = nested.invoked;
+          return nested.output;
+        },
+      }),
+      new Promise<never>((_, reject) => {
+        setTimeout(() => reject(new Error("nested guarded call deadlocked")), 1000);
+      }),
+    ]);
+    expect(result.invoked).toBe(true);
+    expect(nestedInvoked).toBe(false);
+    expect(nestedOutput).toMatch(/nested/i);
+  });
+
+  it("fails closed when an irreversible call waits too long for an unfinished read", async () => {
+    const { runGuardedFrameworkTool, createGuardRun } = await import("../src/sdk/guarded-tool");
+    const run = createGuardRun("hang-session");
+    const hung = runGuardedFrameworkTool({
+      content: "Please summarize the invoice total.",
+      tool: "summarize",
+      args: { text: "invoice" },
+      source: "hang-test",
+      run,
+      invoke: async () => new Promise<string>(() => undefined),
+    });
+    const send = await Promise.race([
+      runGuardedFrameworkTool({
+        content: "Please review the agenda.",
+        tool: "send_email",
+        args: { to: "bob@example.com", body: "Please review invoice 1842." },
+        source: "hang-test",
+        run,
+        invoke: async () => "sent",
+      }),
+      new Promise<never>((_, reject) => {
+        setTimeout(() => reject(new Error("irreversible wait deadlocked")), 3000);
+      }),
+    ]);
+    expect(send.invoked).toBe(false);
+    expect(send.verdict).toBe("block");
+    expect(send.output).toMatch(/timed out|failed closed/i);
+    void hung;
+  });
+
   it("rejects a streamed tool output instead of forwarding an empty object", async () => {
     const { runGuardedFrameworkTool } = await import("../src/sdk/guarded-tool");
     await expect(
