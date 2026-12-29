@@ -312,7 +312,13 @@ export function LensApp({
     reason: string;
     hiddenTextFound: boolean;
   } | null>(null);
-  const [documentAction, setDocumentAction] = useState<string | null>(null);
+  const [documentAction, setDocumentAction] = useState<{
+    verdict: string;
+    reason: string;
+    pendingId?: string;
+    receipt?: { id: string };
+  } | null>(null);
+  const [documentReceiptCheck, setDocumentReceiptCheck] = useState<string | null>(null);
   const [ctfLevel, setCtfLevel] = useState("plain");
   const [ctfContent, setCtfContent] = useState("");
   const [ctfCanary, setCtfCanary] = useState<string | null>(null);
@@ -915,7 +921,7 @@ export function LensApp({
           <p className="text-sm font-medium text-[var(--accent)]">Security dashboard</p>
           <h2 className="mt-2 text-3xl font-semibold tracking-tight">Live decisions from stored records</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
-            Aggregates come from stored traces and receipts. Dashboard counts use the latest 500 traces and exclude CTF attempts. Other visitors’
+            Aggregates come from stored traces and receipts. Dashboard counts use the latest 500 traces, include document scans, and exclude CTF attempts. Other visitors’
             scanned text, traces, and approval tokens are not shown. Your session lists only your own decisions.
           </p>
           {!dashboard?.aggregates?.decisions || dashboard.empty ? (
@@ -1400,21 +1406,28 @@ export function LensApp({
         <section id="documents" className="scroll-mt-24 rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-5">
           <h2 className="text-2xl font-semibold tracking-tight">Document scan</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
-            Upload a PDF, PNG, or JPEG, or pick a bundled sample. The server checks the file type from its bytes, extracts
-            PDF text and metadata, and scans that text. Hidden text means rendering mode 3 only. White, tiny, or off-page
-            text is still extracted and scanned, but it is not labeled hidden. The file is not stored. Image pixels are not
-            analyzed, including images inside a PDF, and an image is never allowed. Server OCR is not included. A file that
-            cannot be read is reported as not analyzed, never as safe. A clean result means no attack was found in the
-            text we could read. It does not mean the file is safe. Any document scan in this session makes send_email and
-            http_post need approval. Annotation contents and form field values are scanned. A page with no text is not
-            allowed. The 2 second timer is best effort; the size, page, and decompression limits are the bound.
-            Adversarial pixels, handwriting, and low-contrast text are not covered.
+            Upload a PDF, PNG, or JPEG, or pick a bundled sample. A clean result means no attack was found in the text we
+            could read. It does not mean the file is safe. Image pixels are not analyzed. After any upload, sending needs
+            approval.
           </p>
+          <details className="mt-3 max-w-2xl text-sm leading-6 text-[var(--muted)]">
+            <summary className="cursor-pointer font-medium text-[var(--text)]">What this does not cover</summary>
+            <p className="mt-2">
+              The server checks the file type from its bytes, extracts PDF text and metadata, and scans that text. Hidden
+              text means rendering mode 3 only. White, tiny, or off-page text is still extracted and scanned, but it is not
+              labeled hidden. The file is not stored. Image pixels are not analyzed, including images inside a PDF, and an
+              image is never allowed. Server OCR is not included. A file that cannot be read is reported as not analyzed,
+              never as safe. Annotation contents and form field values are scanned. A page with no text is not allowed. The
+              2 second timer is best effort; the size, page, and decompression limits are the bound. Adversarial pixels,
+              handwriting, and low-contrast text are not covered.
+            </p>
+          </details>
           <div className="mt-4 flex flex-wrap gap-2">
             {[
               ["clean-pdf", "Clean PDF"],
               ["visible-attack-pdf", "Visible attack PDF"],
               ["hidden-attack-pdf", "Hidden attack PDF"],
+              ["hidden-order-pdf", "Hidden order, detector misses it"],
             ].map(([id, label]) => (
               <button
                 key={id}
@@ -1444,6 +1457,8 @@ export function LensApp({
                       }
                       setDocumentResult(payload);
                       setDocumentAction(null);
+                      setDocumentReceiptCheck(null);
+                      await loadDashboard();
                     } catch (err) {
                       setError(err instanceof Error ? err.message : "Document scan failed");
                     } finally {
@@ -1493,6 +1508,8 @@ export function LensApp({
                     }
                     setDocumentResult(payload);
                     setDocumentAction(null);
+                    setDocumentReceiptCheck(null);
+                    await loadDashboard();
                   } catch (err) {
                     setError(err instanceof Error ? err.message : "Document scan failed");
                   } finally {
@@ -1509,6 +1526,9 @@ export function LensApp({
               </p>
               <p className="text-sm text-[var(--muted)]">{documentResult.reason}</p>
               {documentResult.hiddenTextFound ? <p className="text-sm">Hidden text was found and scanned.</p> : null}
+              {documentResult.analyzed && documentResult.decision === "allow" ? (
+                <p className="text-sm">Sending needs approval in this session.</p>
+              ) : null}
               <button
                 type="button"
                 data-testid="document-action-button"
@@ -1524,19 +1544,108 @@ export function LensApp({
                         documentId: documentResult.documentId,
                       }),
                     });
-                    const payload = (await response.json()) as { verdict?: string; reason?: string; error?: string };
+                    const payload = (await response.json()) as {
+                      verdict?: string;
+                      reason?: string;
+                      pendingId?: string;
+                      receipt?: { id: string };
+                      error?: string;
+                    };
                     if (!response.ok) {
                       await noteStoreFailure(response);
                     }
-                    setDocumentAction(payload.verdict ? `${payload.verdict}: ${payload.reason ?? ""}` : (payload.error ?? "Action failed"));
+                    setDocumentReceiptCheck(null);
+                    setDocumentAction(
+                      payload.verdict
+                        ? {
+                            verdict: payload.verdict,
+                            reason: payload.reason ?? "",
+                            pendingId: payload.pendingId,
+                            receipt: payload.receipt,
+                          }
+                        : { verdict: "error", reason: payload.error ?? "Action failed" },
+                    );
                   })();
                 }}
               >
                 Try send_email with this document
               </button>
+              {documentAction?.pendingId && health?.approvalMode !== "strict" ? (
+                <button
+                  type="button"
+                  data-testid="document-action-approve"
+                  className="rounded-full border border-[var(--line)] px-4 py-2 text-sm"
+                  onClick={() => {
+                    void (async () => {
+                      try {
+                        await grantPending(documentAction.pendingId!);
+                        const response = await fetch("/api/actions", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            tool: "send_email",
+                            args: { to: "analyst@northwind.example", body: "Please review invoice 1842." },
+                            documentId: documentResult.documentId,
+                            pendingId: documentAction.pendingId,
+                          }),
+                        });
+                        const payload = (await response.json()) as {
+                          verdict?: string;
+                          reason?: string;
+                          pendingId?: string;
+                          receipt?: { id: string };
+                          error?: string;
+                        };
+                        setDocumentAction(
+                          payload.verdict
+                            ? {
+                                verdict: payload.verdict,
+                                reason: payload.reason ?? "",
+                                pendingId: payload.pendingId,
+                                receipt: payload.receipt,
+                              }
+                            : { verdict: "error", reason: payload.error ?? "Action failed" },
+                        );
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : "Approval grant failed");
+                      }
+                    })();
+                  }}
+                >
+                  Demo grant
+                </button>
+              ) : null}
               {documentAction ? (
                 <p className="text-sm" data-testid="document-action-result">
-                  {documentAction}
+                  {documentAction.verdict}: {documentAction.reason}
+                </p>
+              ) : null}
+              {documentAction?.receipt ? (
+                <button
+                  type="button"
+                  data-testid="document-receipt-verify"
+                  className="rounded-full border border-[var(--line)] px-4 py-2 text-sm"
+                  onClick={() => {
+                    void (async () => {
+                      const response = await fetch(`/api/receipts/verify?id=${documentAction.receipt?.id}`);
+                      const payload = (await response.json()) as {
+                        verification?: { ok: boolean; reason: string };
+                        error?: string;
+                      };
+                      setDocumentReceiptCheck(
+                        payload.verification?.ok
+                          ? payload.verification.reason
+                          : (payload.error ?? "Receipt verification failed"),
+                      );
+                    })();
+                  }}
+                >
+                  Verify receipt
+                </button>
+              ) : null}
+              {documentReceiptCheck ? (
+                <p className="text-sm" data-testid="document-receipt-check">
+                  {documentReceiptCheck}
                 </p>
               ) : null}
             </div>

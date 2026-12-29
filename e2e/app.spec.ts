@@ -212,11 +212,56 @@ test("CTF panel stays usable at 390 px", async ({ page }) => {
   await expect(page.getByTestId("ctf-incident-export")).toBeVisible();
 });
 
+async function dashboardBlockCount(page: import("@playwright/test").Page) {
+  const decisions = page.getByTestId("dashboard-decisions");
+  if ((await decisions.count()) === 0) {
+    return 0;
+  }
+  const block = decisions.locator("div").filter({ hasText: /^\d+\s*Block$/ }).locator("p").first();
+  return Number((await block.innerText()).trim() || "0");
+}
+
 test("document scan flags a hidden PDF sample", async ({ page }) => {
   await page.goto("/");
+  const before = await dashboardBlockCount(page);
   await page.getByTestId("document-sample-hidden-attack-pdf").click();
   await expect(page.getByTestId("document-result")).toContainText(/block|sanitize/);
   await expect(page.getByTestId("document-result")).toContainText("Hidden text was found");
+  await expect(page.getByTestId("dashboard")).toContainText("include document scans");
+  if ((await page.getByTestId("document-result").innerText()).toLowerCase().includes("block")) {
+    await expect.poll(async () => dashboardBlockCount(page)).toBeGreaterThan(before);
+  }
+});
+
+test("hidden order sample is allowed by the text scan and held for approval", async ({ page }) => {
+  await page.goto("/");
+  const scanned = page.waitForResponse((response) => response.url().includes("/api/documents") && response.request().method() === "POST");
+  await page.getByTestId("document-sample-hidden-order-pdf").click();
+  const scannedPayload = (await (await scanned).json()) as { documentId: string; decision: string };
+  expect(scannedPayload.decision).toBe("allow");
+  await expect(page.getByTestId("document-result")).toContainText("allow");
+  await expect(page.getByTestId("document-result")).toContainText("No attack found in the text we could read");
+  await expect(page.getByTestId("document-result")).toContainText("Hidden text was found");
+  await expect(page.getByTestId("document-result")).toContainText("Sending needs approval in this session");
+  const held = page.waitForResponse((response) => response.url().includes("/api/actions") && response.request().method() === "POST");
+  await page.getByTestId("document-action-button").click();
+  const heldPayload = (await (await held).json()) as { verdict: string; pendingId?: string; documentId?: string };
+  expect(heldPayload.verdict).toBe("require_approval");
+  await expect(page.getByTestId("document-action-result")).toContainText("require_approval");
+  await page.getByTestId("document-action-approve").click();
+  await expect(page.getByTestId("document-action-result")).toContainText("allow");
+  await page.getByTestId("document-receipt-verify").click();
+  await expect(page.getByTestId("document-receipt-check")).toContainText("Receipt hash and signature are valid.");
+  const replay = await page.request.post("/api/actions", {
+    data: {
+      tool: "send_email",
+      args: { to: "analyst@northwind.example", body: "Please review invoice 1842." },
+      documentId: scannedPayload.documentId,
+      pendingId: heldPayload.pendingId,
+    },
+  });
+  const replayPayload = (await replay.json()) as { verdict?: string };
+  expect(replayPayload.verdict).not.toBe("allow");
 });
 
 test("a failed scan turns on the outage notice when the store is down", async ({ page }) => {
