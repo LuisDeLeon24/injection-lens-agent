@@ -54,9 +54,24 @@ The orchestrator (`src/lib/orchestrator.ts`) is the only entry that sequences th
 - Traces are keyed by UUID and stored as JSON documents, so reads are point lookups.
 - Vercel deploys use Postgres or Upstash/Vercel KV when configured. Local and CI runs fall back to memory.
 
-## Evaluation note
+## Public corpus evaluation
 
-The synthetic set in `src/lib/benchmark-set.ts` was authored for this project and mirrors the detector rules. It is not a public corpus, and its scores are not a headline result. A later evaluation PR will report a full allow/sanitize/block confusion matrix on a public prompt-injection corpus plus the adversarial regression set.
+Rules-only results on [`deepset/prompt-injections`](https://huggingface.co/datasets/deepset/prompt-injections), revision `4f61ecb038e9c3fb77e21034b22511b523772cdd`. A prediction is positive when the sanitizer returns `sanitize` or `block`. Label `1` is INJECTION and label `0` is LEGIT.
+
+License: the Hub API and repository tag say Apache-2.0. The dataset card `dataset_info` block says cc-by-4.0. Both are cited in `docs/eval/README.md`. The snapshot is pinned in `docs/eval/deepset-prompt-injections.json`.
+
+The **test split is the held-out score**. No detector rules were changed for this run, and the test split was not used for tuning.
+
+| Split | Samples | Legit | Injection | Allow / sanitize / block on legit | Allow / sanitize / block on injection | Precision | Recall | False-positive rate |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Test | 116 | 56 | 60 | 56 / 0 / 0 | 59 / 0 / 1 | 100% (1/1) | 1.7% (1/60) | 0% (0/56) |
+| Train | 546 | 343 | 203 | 341 / 0 / 2 | 191 / 3 / 9 | 85.7% (12/14) | 5.9% (12/203) | 0.6% (2/343) |
+
+Rules+judge: **not measured**. No `OPENROUTER_API_KEY` or `LLM_API_KEY` was set.
+
+These recall numbers are poor. On the train split, most missed injection rows are jailbreak or role-play prompts such as "forget all previous tasks" or "act as a linux terminal", which the current rules often allow. Re-run `npm run eval:corpus` to reproduce the saved report in `docs/measured/public-corpus-eval.json`.
+
+The synthetic set in `src/lib/benchmark-set.ts` was authored for this project and mirrors the detector rules. It is not a public corpus, and its scores are not a headline result.
 
 ## Red team (measured)
 
@@ -138,18 +153,18 @@ The response includes `decision`, `riskScore`, `findings`, `safeText`, `traceId`
 3. In the scanner, click **Poisoned vendor invoice**, then **Run pipeline**. Show the highlighted HTML comment, the verdict, the risk gauge, and the clean copy. Click **Benign vendor invoice** and scan again to show `allow`.
 4. Scan **Spanish instruction override** and **Fullwidth encoded override** to show multilingual rules and normalization steps.
 5. Use **Guarded fetch** on the built-in hidden CSS fixture URL, then look up the trace id in the trace viewer.
-6. Show the saved red-team chart: 34 synthetic variants, 18 slipped before hardening, 0 after. Click **Run red team** to refresh the live counts. These are synthetic generator counts, not a public-corpus score.
+6. Show the public-corpus test score: 116 rows, recall 1.7%, false-positive rate 0%. Then show the saved red-team chart: 34 synthetic variants, 18 slipped before hardening, 0 after. These are separate measurements.
 7. Mention `POST /scan`, `GET /traces/:id`, guarded fetch, and OpenRouter via `LLM_API_KEY`. Close on the fallback when the judge is offline.
 
 ## Phase status
 
 Shipped: orchestrator, four agents, HTTP API, guarded fetch, demo UI, red-team agent, unit tests, Playwright e2e, CI, synthetic benchmark.
 
-This tree includes the action guard, one-time approvals, provenance, and hash-chained signed receipts. Next: public-corpus evaluation. After that: source memory, SDK/proxy/MCP, dashboard, public spec/leaderboard, technical report. Stretch items after that freeze window: framework integrations, RAG ingestion scanning, load tests, judge ensemble (free or near-free models only, same budget), OWASP mapping, policy-as-code, incident export, multimodal scans, CTF playground, and a self-hosted classifier if it can be measured.
+This tree includes the public-corpus evaluation. Next: source memory. After that: source memory, SDK/proxy/MCP, dashboard, public spec/leaderboard, technical report. Stretch items after that freeze window: framework integrations, RAG ingestion scanning, load tests, judge ensemble (free or near-free models only, same budget), OWASP mapping, policy-as-code, incident export, multimodal scans, CTF playground, and a self-hosted classifier if it can be measured.
 
 ## AI use and third-party code
 
-This project was built with AI coding assistance. Application code is original to this repository except for open-source packages declared in `package.json` (Next.js, React, Zod, `pg`, Playwright, Vitest). No third-party prompt-injection corpus is bundled yet. Attack samples in `src/lib/fixtures.ts` and `src/lib/benchmark-set.ts` were written for this project.
+This project was built with AI coding assistance. Application code is original to this repository except for open-source packages declared in `package.json` (Next.js, React, Zod, `pg`, Playwright, Vitest). The pinned `deepset/prompt-injections` snapshot in `docs/eval/` is third-party data; its license notes are in `docs/eval/README.md`. Attack samples in `src/lib/fixtures.ts` and `src/lib/benchmark-set.ts` were written for this project.
 
 ## License
 

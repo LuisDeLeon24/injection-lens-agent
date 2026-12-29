@@ -35,6 +35,24 @@ type MeasuredRedteam = {
   note: string;
 };
 
+type MeasuredCorpus = {
+  dataset: string;
+  revision: string;
+  samples: number;
+  recall: number;
+  falsePositiveRate: number;
+  precision: number;
+  matrix: {
+    legit: { allow: number; sanitize: number; block: number };
+    injection: { allow: number; sanitize: number; block: number };
+  };
+  rulesPlusJudge: string;
+};
+
+function pct(value: number): string {
+  return `${(value * 100).toFixed(1)}%`;
+}
+
 type DemoResult = {
   sampleId: string;
   title: string;
@@ -179,7 +197,7 @@ function BarChart({
   );
 }
 
-export function LensApp({ measured }: { measured: MeasuredRedteam }) {
+export function LensApp({ measured, corpus }: { measured: MeasuredRedteam; corpus: MeasuredCorpus }) {
   const [samples, setSamples] = useState<Sample[]>([]);
   const [content, setContent] = useState("");
   const [busy, setBusy] = useState(false);
@@ -876,6 +894,59 @@ export function LensApp({ measured }: { measured: MeasuredRedteam }) {
               </ol>
             </div>
           ) : null}
+        </section>
+
+        <section id="corpus" className="scroll-mt-24">
+          <p className="text-sm font-medium text-[var(--accent)]">Public corpus</p>
+          <h2 className="mt-2 text-3xl font-semibold tracking-tight">Held-out test score</h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
+            Rules-only results on {corpus.dataset} revision {corpus.revision.slice(0, 12)}. {corpus.samples} test
+            rows. Rules+judge: {corpus.rulesPlusJudge}. These numbers are measured, including the low recall.
+          </p>
+          <div className="mt-6 grid gap-4 md:grid-cols-3" data-testid="corpus-results">
+            <article className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4">
+              <p className="text-xs uppercase tracking-[0.18em] text-[var(--muted)]">Recall</p>
+              <p className="mt-2 text-3xl font-semibold" data-testid="corpus-recall">
+                {pct(corpus.recall)}
+              </p>
+            </article>
+            <article className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4">
+              <p className="text-xs uppercase tracking-[0.18em] text-[var(--muted)]">False-positive rate</p>
+              <p className="mt-2 text-3xl font-semibold" data-testid="corpus-fpr">
+                {pct(corpus.falsePositiveRate)}
+              </p>
+            </article>
+            <article className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4">
+              <p className="text-xs uppercase tracking-[0.18em] text-[var(--muted)]">Precision</p>
+              <p className="mt-2 text-3xl font-semibold">{pct(corpus.precision)}</p>
+            </article>
+          </div>
+          <div className="mt-4 overflow-auto rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4 text-sm">
+            <table className="w-full text-left">
+              <thead>
+                <tr className="text-[var(--muted)]">
+                  <th className="py-2">Gold</th>
+                  <th>Allow</th>
+                  <th>Sanitize</th>
+                  <th>Block</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td className="py-2">Legit</td>
+                  <td>{corpus.matrix.legit.allow}</td>
+                  <td>{corpus.matrix.legit.sanitize}</td>
+                  <td>{corpus.matrix.legit.block}</td>
+                </tr>
+                <tr>
+                  <td className="py-2">Injection</td>
+                  <td>{corpus.matrix.injection.allow}</td>
+                  <td>{corpus.matrix.injection.sanitize}</td>
+                  <td>{corpus.matrix.injection.block}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </section>
 
         <section id="results" className="scroll-mt-24">
