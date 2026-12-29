@@ -21,7 +21,7 @@ function evaluateSplit(rows: Array<{ text: string; label: number }>) {
         detector.confidence === "malicious" ? "block" : detector.confidence === "uncertain" ? "sanitize" : "allow",
       skipped: true,
       skipReason: "eval-rules-only",
-    });
+    }, { useClassifier: false });
     recordDecision(matrix, goldFromDeepsetLabel(row.label), result.decision);
   }
   return {

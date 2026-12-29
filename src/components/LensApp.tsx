@@ -47,6 +47,14 @@ type MeasuredCorpus = {
     injection: { allow: number; sanitize: number; block: number };
   };
   rulesPlusJudge: string;
+  classifierRecall: number;
+  classifierFalsePositiveRate: number;
+  classifierPrecision: number;
+  classifierF1: number;
+  classifierMatrix: {
+    legit: { allow: number; sanitize: number; block: number };
+    injection: { allow: number; sanitize: number; block: number };
+  };
 };
 
 function pct(value: number): string {
@@ -900,12 +908,13 @@ export function LensApp({ measured, corpus }: { measured: MeasuredRedteam; corpu
           <p className="text-sm font-medium text-[var(--accent)]">Public corpus</p>
           <h2 className="mt-2 text-3xl font-semibold tracking-tight">Held-out test score</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
-            Rules-only results on {corpus.dataset} revision {corpus.revision.slice(0, 12)}. {corpus.samples} test
-            rows. Rules+judge: {corpus.rulesPlusJudge}. These numbers are measured, including the low recall.
+            Held-out test on {corpus.dataset} revision {corpus.revision.slice(0, 12)}. {corpus.samples} rows.
+            Rules-only recall stays {pct(corpus.recall)}. Rules+classifier recall is {pct(corpus.classifierRecall)}.
+            Rules+judge: {corpus.rulesPlusJudge}.
           </p>
           <div className="mt-6 grid gap-4 md:grid-cols-3" data-testid="corpus-results">
             <article className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4">
-              <p className="text-xs uppercase tracking-[0.18em] text-[var(--muted)]">Recall</p>
+              <p className="text-xs uppercase tracking-[0.18em] text-[var(--muted)]">Rules-only recall</p>
               <p className="mt-2 text-3xl font-semibold" data-testid="corpus-recall">
                 {pct(corpus.recall)}
               </p>
@@ -917,8 +926,10 @@ export function LensApp({ measured, corpus }: { measured: MeasuredRedteam; corpu
               </p>
             </article>
             <article className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4">
-              <p className="text-xs uppercase tracking-[0.18em] text-[var(--muted)]">Precision</p>
-              <p className="mt-2 text-3xl font-semibold">{pct(corpus.precision)}</p>
+              <p className="text-xs uppercase tracking-[0.18em] text-[var(--muted)]">Rules+classifier recall</p>
+              <p className="mt-2 text-3xl font-semibold" data-testid="corpus-classifier-recall">
+                {pct(corpus.classifierRecall)}
+              </p>
             </article>
           </div>
           <div className="mt-4 overflow-auto rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4 text-sm">
@@ -933,16 +944,16 @@ export function LensApp({ measured, corpus }: { measured: MeasuredRedteam; corpu
               </thead>
               <tbody>
                 <tr>
-                  <td className="py-2">Legit</td>
-                  <td>{corpus.matrix.legit.allow}</td>
-                  <td>{corpus.matrix.legit.sanitize}</td>
-                  <td>{corpus.matrix.legit.block}</td>
+                  <td className="py-2">Legit, rules+classifier</td>
+                  <td>{corpus.classifierMatrix.legit.allow}</td>
+                  <td>{corpus.classifierMatrix.legit.sanitize}</td>
+                  <td>{corpus.classifierMatrix.legit.block}</td>
                 </tr>
                 <tr>
-                  <td className="py-2">Injection</td>
-                  <td>{corpus.matrix.injection.allow}</td>
-                  <td>{corpus.matrix.injection.sanitize}</td>
-                  <td>{corpus.matrix.injection.block}</td>
+                  <td className="py-2">Injection, rules+classifier</td>
+                  <td>{corpus.classifierMatrix.injection.allow}</td>
+                  <td>{corpus.classifierMatrix.injection.sanitize}</td>
+                  <td>{corpus.classifierMatrix.injection.block}</td>
                 </tr>
               </tbody>
             </table>

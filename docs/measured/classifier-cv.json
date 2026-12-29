@@ -1,0 +1,101 @@
+{
+  "trainedOn": "deepset train + deduped jackhhao train + project benign rows; 5-fold CV; deepset test excluded",
+  "folds": 5,
+  "selectedSanitizeThreshold": 0.35,
+  "selectedBlockThreshold": 0.55,
+  "selectionRule": "Maximize CV F1 among thresholds with CV false-positive rate <= 0.08; otherwise maximize F1.",
+  "sweep": [
+    {
+      "threshold": 0.35,
+      "f1": 0.836560805577072,
+      "recall": 0.7397260273972602,
+      "fpr": 0.023542600896860985,
+      "precision": 0.9625668449197861
+    },
+    {
+      "threshold": 0.4,
+      "f1": 0.830575256107171,
+      "recall": 0.7219178082191781,
+      "fpr": 0.013452914798206279,
+      "precision": 0.9777365491651205
+    },
+    {
+      "threshold": 0.45,
+      "f1": 0.8235294117647058,
+      "recall": 0.7095890410958904,
+      "fpr": 0.011210762331838564,
+      "precision": 0.9810606060606061
+    },
+    {
+      "threshold": 0.5,
+      "f1": 0.8080645161290323,
+      "recall": 0.6863013698630137,
+      "fpr": 0.010089686098654708,
+      "precision": 0.9823529411764705
+    },
+    {
+      "threshold": 0.55,
+      "f1": 0.7937806873977087,
+      "recall": 0.6643835616438356,
+      "fpr": 0.007847533632286996,
+      "precision": 0.9857723577235772
+    },
+    {
+      "threshold": 0.6,
+      "f1": 0.7821043910521956,
+      "recall": 0.6465753424657534,
+      "fpr": 0.005605381165919282,
+      "precision": 0.989517819706499
+    },
+    {
+      "threshold": 0.65,
+      "f1": 0.7705192629815745,
+      "recall": 0.6301369863013698,
+      "fpr": 0.004484304932735426,
+      "precision": 0.9913793103448276
+    },
+    {
+      "threshold": 0.7,
+      "f1": 0.7569856054191363,
+      "recall": 0.6123287671232877,
+      "fpr": 0.004484304932735426,
+      "precision": 0.991130820399113
+    },
+    {
+      "threshold": 0.75,
+      "f1": 0.7267996530789246,
+      "recall": 0.5739726027397261,
+      "fpr": 0.004484304932735426,
+      "precision": 0.9905437352245863
+    },
+    {
+      "threshold": 0.8,
+      "f1": 0.7031802120141342,
+      "recall": 0.5452054794520548,
+      "fpr": 0.004484304932735426,
+      "precision": 0.9900497512437811
+    },
+    {
+      "threshold": 0.85,
+      "f1": 0.6581352833638026,
+      "recall": 0.4931506849315068,
+      "fpr": 0.004484304932735426,
+      "precision": 0.989010989010989
+    },
+    {
+      "threshold": 0.9,
+      "f1": 0.6032350142721217,
+      "recall": 0.43424657534246575,
+      "fpr": 0.004484304932735426,
+      "precision": 0.9875389408099688
+    },
+    {
+      "threshold": 0.93,
+      "f1": 0.5536945812807881,
+      "recall": 0.38493150684931504,
+      "fpr": 0.004484304932735426,
+      "precision": 0.9859649122807017
+    }
+  ],
+  "note": "Thresholds were chosen on training-fold predictions only. The deepset test split was not loaded."
+}

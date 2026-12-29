@@ -1,0 +1,10 @@
+{
+  "deepsetTrain": 546,
+  "jackhhaoTrainSeen": 1044,
+  "jackhhaoKept": 1044,
+  "jackhhaoRemovedNearDuplicateOfDeepsetTest": 0,
+  "projectBenignKept": 32,
+  "projectBenignRemovedNearDuplicateOfDeepsetTest": 0,
+  "totalTrainRows": 1622,
+  "dedupeRule": "Drop a candidate training row if it exactly matches a deepset test row after NFKC/lowercase/whitespace normalization, or if token Jaccard is >= 0.9 and both sides have at least 6 tokens."
+}

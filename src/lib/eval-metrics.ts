@@ -14,6 +14,7 @@ export type BinaryScores = {
   fn: number;
   precision: number;
   recall: number;
+  f1: number;
   falsePositiveRate: number;
   accuracy: number;
 };
@@ -38,6 +39,7 @@ export function scoreMatrix(matrix: DecisionMatrix): BinaryScores {
   const recall = tp + fn === 0 ? 0 : tp / (tp + fn);
   const falsePositiveRate = fp + tn === 0 ? 0 : fp / (fp + tn);
   const total = tp + fp + tn + fn;
+  const f1 = precision + recall === 0 ? 0 : (2 * precision * recall) / (precision + recall);
   return {
     tp,
     fp,
@@ -45,6 +47,7 @@ export function scoreMatrix(matrix: DecisionMatrix): BinaryScores {
     fn,
     precision,
     recall,
+    f1,
     falsePositiveRate,
     accuracy: total === 0 ? 0 : (tp + tn) / total,
   };

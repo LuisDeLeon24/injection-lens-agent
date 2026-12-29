@@ -18,5 +18,6 @@ describe("eval metrics", () => {
     expect(scores.precision).toBeCloseTo(2 / 3);
     expect(scores.recall).toBeCloseTo(2 / 3);
     expect(scores.falsePositiveRate).toBeCloseTo(1 / 2);
+    expect(scores.f1).toBeCloseTo(2 / 3);
   });
 });
