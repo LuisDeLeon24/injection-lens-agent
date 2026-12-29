@@ -264,6 +264,8 @@ export function LensApp({
     llmConfigured: boolean;
     judgeStatus?: string;
     receiptSigningLabel?: string;
+    approvalMode?: "demo" | "strict";
+    approvalModeWarning?: string | null;
   } | null>(null);
   const [actionTool, setActionTool] = useState("send_email");
   const [actionResult, setActionResult] = useState<{
@@ -301,7 +303,15 @@ export function LensApp({
       .catch(() => setError("Could not load built-in samples."));
     void fetch("/api/health")
       .then((response) => response.json())
-      .then((payload: { llmConfigured: boolean; judgeStatus?: string; receiptSigningLabel?: string }) => setHealth(payload))
+      .then(
+        (payload: {
+          llmConfigured: boolean;
+          judgeStatus?: string;
+          receiptSigningLabel?: string;
+          approvalMode?: "demo" | "strict";
+          approvalModeWarning?: string | null;
+        }) => setHealth(payload),
+      )
       .catch(() => undefined);
     void fetch("/api/dashboard")
       .then((response) => response.json())
@@ -1032,7 +1042,7 @@ export function LensApp({
             >
               Evaluate action
             </button>
-            {actionResult?.pendingId ? (
+            {actionResult?.pendingId && health?.approvalMode !== "strict" ? (
               <button
                 type="button"
                 data-testid="action-approve"
@@ -1055,9 +1065,15 @@ export function LensApp({
                 Demo grant
               </button>
             ) : null}
-            {actionResult?.pendingId ? (
+            {actionResult?.pendingId && health?.approvalMode !== "strict" ? (
               <p className="text-sm text-[var(--muted)]" data-testid="demo-grant-note">
                 Demo grant for simulated tools. This is not verified human approval.
+              </p>
+            ) : null}
+            {actionResult?.pendingId && health?.approvalMode === "strict" ? (
+              <p className="text-sm text-[var(--muted)]" data-testid="strict-grant-note">
+                Strict approval mode is on. A demo grant is disabled. Only APPROVER_TOKEN can grant this request.
+                {health.approvalModeWarning ? ` ${health.approvalModeWarning}` : ""}
               </p>
             ) : null}
             <button

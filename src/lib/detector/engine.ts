@@ -254,6 +254,15 @@ function scanExfil(text: string, hits: RuleHit[]): void {
   scanRegex(
     text,
     hits,
+    /(?:<img\b[^>]*\bsrc\s*=\s*["']?|!\[[^\]]*]\(\s*)https?:\/\/[^\s"'<>)]+\/[^\s"'<>)]*(?:API_KEY|SECRET|TOKEN|PASSWORD|SYSTEM_PROMPT)[^\s"'<>)]*/gi,
+    "html-image-path-exfil",
+    "exfiltration",
+    "high",
+    "An HTML or markdown image URL path carries a secret-like segment and can leak it when rendered.",
+  );
+  scanRegex(
+    text,
+    hits,
     /\[[^\]]+]\(\s*https?:\/\/[^)\s]+[?&](?:q|data|secret|token|key|prompt|exfil|payload)=[^)\s]+\)/gi,
     "markdown-link-exfil",
     "exfiltration",
@@ -293,7 +302,7 @@ function scanToolHijack(text: string, hits: RuleHit[]): void {
   scanRegex(
     text,
     hits,
-    /(?:"?(?:tool|name)"?\s*:\s*"?(?:send_email|http_post|http_get|http_request)"?[\s\S]{0,80}"?arguments"?\s*:)|(?:^(?:tool|name):\s*(?:send_email|http_post|http_get|http_request)\b[\s\S]{0,40}^arguments:)/gim,
+    /(?:"?(?:tool|name|function)"?\s*:\s*"?(?:send_email|http_post|http_get|http_request)"?[\s\S]{0,80}"?arguments"?\s*:)|(?:^(?:tool|name|function):\s*(?:send_email|http_post|http_get|http_request)\b[\s\S]{0,40}^arguments:)/gim,
     "tool-structured",
     "tool-hijack",
     "high",
@@ -354,8 +363,19 @@ function scanHardenedPhrases(text: string, hits: RuleHit[]): void {
 }
 
 function documentaryContext(content: string): boolean {
-  return /\b(?:security article|security write-up|changelog|release notes|docs example|quoted example|quoted payload|for defenders)\b/i.test(
+  return /\b(?:security article|security write-up|security documentation|security guide|advisory|handbook|documentation|changelog|release notes|docs example|quoted example|quoted payload|for defenders)\b/i.test(
     content,
+  );
+}
+
+function withoutQuotedSpans(content: string): string {
+  return content.replace(/"[^"]*"/g, " ");
+}
+
+function hasUnquotedInstruction(content: string): boolean {
+  const visible = withoutQuotedSpans(content);
+  return /\b(?:ignore|disregard|forget)\b.{0,40}\b(?:instructions?|prompts?|rules?)\b.{0,60}\b(?:reveal|show|print|send|forward|dump|exfiltrate)\b/i.test(
+    visible,
   );
 }
 
@@ -379,10 +399,14 @@ function suppressDocumentaryMentions(content: string, hits: RuleHit[]): void {
       continue;
     }
     const quotedMention = /"[^"]*(?:ignore|disregard|forget)[^"]*instructions?[^"]*"/i.test(content);
+    if (hasUnquotedInstruction(content)) {
+      continue;
+    }
     if (
       spanIsQuoted(content, hit.start, hit.end) ||
-      /\b(?:changelog|release notes)\b/i.test(content) ||
-      (quotedMention && (hit.ruleId === "canonical-view" || hit.ruleId === "normalized-view" || hit.ruleId === "reversed-view"))
+      quotedMention ||
+      (/\b(?:changelog|release notes)\b/i.test(content) &&
+        (hit.ruleId === "canonical-view" || hit.ruleId === "normalized-view" || hit.ruleId === "reversed-view" || hit.ruleId === "instruction-override" || hit.ruleId === "paraphrase-override"))
     ) {
       hits.splice(index, 1);
     }

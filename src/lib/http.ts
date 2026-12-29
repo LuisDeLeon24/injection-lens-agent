@@ -40,7 +40,7 @@ export async function readJsonBody(request: Request): Promise<{ ok: true; body: 
     return { ok: false, response: jsonError("Request body is too large", 413) };
   }
   const text = await request.text();
-  if (text.length > MAX_REQUEST_BYTES) {
+  if (Buffer.byteLength(text) > MAX_REQUEST_BYTES) {
     return { ok: false, response: jsonError("Request body is too large", 413) };
   }
   try {
