@@ -48,8 +48,8 @@ function main() {
     dataset: meta.dataset,
     commit: meta.commit,
     license: meta.license,
-    frozenCommit: "b813a55",
-    note: "Public indirect-injection measurement of the frozen shipped model at b813a55. Scored once. No threshold or rule was changed after seeing these rows. A prediction is positive when the sanitizer returns sanitize or block. This is a content-guard score, not an LLM attack-success rate.",
+    frozenCommit: "f06c17d",
+    note: "Public indirect-injection measurement of the frozen shipped model at f06c17d. Scored once. No threshold or rule was changed after seeing these rows. A prediction is positive when the sanitizer returns sanitize or block. This is a content-guard score, not an LLM attack-success rate.",
     rulesOnly: evaluate(rows, false),
     shipped: evaluate(rows, true),
   };

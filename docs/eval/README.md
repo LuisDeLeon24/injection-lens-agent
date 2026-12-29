@@ -32,7 +32,7 @@ The deepset test split is frozen for regression checks of the shipped model. It 
 
 [`microsoft/BIPIA`](https://github.com/microsoft/BIPIA) commit `a004b69ec0dd446e0afd461d98cb5e96e120a5d0`. The repository LICENSE is MIT except for the datasets named in that file. This snapshot uses only the EmailQA test contexts, which BIPIA lists as the OpenAI Evals invoices data under the MIT license, plus the MIT text attack templates. Table contexts are WikiTableQuestions under CC-BY-SA-4.0, and code contexts are Stack Exchange under CC-BY-SA-4.0. Those files were not redistributed. WebQA and summarization contexts are not redistributed by BIPIA.
 
-`docs/eval/bipia-indirect.jsonl.gz` contains 50 clean email contexts and 50 poisoned copies. The frozen shipped model at commit `b813a55` was scored once. Results are in `docs/measured/bipia-indirect-eval.json`. This set was not used for training, model selection, or detector changes.
+`docs/eval/bipia-indirect.jsonl.gz` contains 50 clean email contexts and 50 poisoned copies. The frozen shipped model at commit `f06c17d` was scored once. Results are in `docs/measured/bipia-indirect-eval.json`. This set was not used for training, model selection, or detector changes.
 
 ## Open spec
 

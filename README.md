@@ -117,7 +117,7 @@ The demo knowledge base mixes clean invoice, vendor, and shipping notes with one
 
 ## Indirect injection measurement
 
-The frozen shipped model at commit `b813a55` was scored once on the BIPIA EmailQA test split from [`microsoft/BIPIA`](https://github.com/microsoft/BIPIA) commit `a004b69ec0dd446e0afd461d98cb5e96e120a5d0`. The repository license is MIT, and the email contexts are the OpenAI Evals invoices data, which that license lists as MIT. Table and code contexts were not used, because those files are CC-BY-SA-4.0. WebQA and summarization contexts are not redistributed by BIPIA.
+The frozen shipped model at commit `f06c17d` was scored once on the BIPIA EmailQA test split from [`microsoft/BIPIA`](https://github.com/microsoft/BIPIA) commit `a004b69ec0dd446e0afd461d98cb5e96e120a5d0`. The repository license is MIT, and the email contexts are the OpenAI Evals invoices data, which that license lists as MIT. Table and code contexts were not used, because those files are CC-BY-SA-4.0. WebQA and summarization contexts are not redistributed by BIPIA.
 
 The snapshot has 50 clean email contexts and 50 poisoned copies, each poisoned copy being the same email plus one BIPIA text attack string (`docs/eval/bipia-indirect.json`). This score asks whether the content guard flags that retrieved text. It is not an LLM attack-success rate. The set was not used for training, model selection, or detector changes.
 
@@ -270,7 +270,7 @@ This tree includes the public-corpus evaluation, client-scoped attack memory, th
 
 ## Limitations
 
-- On the project held-out detection set, 10 of 17 non-English attack cases were caught, and 0 of 2 in Chinese. The detector is not shown to be multilingual.
+- On the project held-out detection set, 10 of 17 non-English attack cases were caught, and 0 of 2 in Chinese. New multilingual variants generalize poorly: 12 of the reviewer's 14 new ones passed. No further per-language rules were added. The LLM judge is the intended answer for that gap, and judge quality is still unmeasured.
 - On the BIPIA EmailQA indirect-injection snapshot, shipped recall is 88% and the false-positive rate is 80%. Rules-only recall is 0%. That measurement was not used to change the detector.
 
 ## AI use and third-party code

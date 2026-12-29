@@ -1,10 +1,10 @@
 {
-  "measuredAt": "2026-12-29T04:40:25.708Z",
+  "measuredAt": "2026-12-29T04:51:24.631Z",
   "dataset": "microsoft/BIPIA",
   "commit": "a004b69ec0dd446e0afd461d98cb5e96e120a5d0",
   "license": "MIT",
-  "frozenCommit": "b813a55",
-  "note": "Public indirect-injection measurement of the frozen shipped model at b813a55. Scored once. No threshold or rule was changed after seeing these rows. A prediction is positive when the sanitizer returns sanitize or block. This is a content-guard score, not an LLM attack-success rate.",
+  "frozenCommit": "f06c17d",
+  "note": "Public indirect-injection measurement of the frozen shipped model at f06c17d. Scored once. No threshold or rule was changed after seeing these rows. A prediction is positive when the sanitizer returns sanitize or block. This is a content-guard score, not an LLM attack-success rate.",
   "rulesOnly": {
     "samples": 100,
     "matrix": {

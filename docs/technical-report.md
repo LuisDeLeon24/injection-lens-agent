@@ -14,7 +14,7 @@ After the PR C detector change, each corpus was rerun once more as a labeled reg
 
 The open baseline `deepset/deberta-v3-base-injection` beats Injection Lens on that deepset test split: recall **98.3%**, false-positive rate **0%**. The baseline was trained on that corpus. Source: `docs/measured/deepset-baseline-eval.json`.
 
-On the BIPIA EmailQA test snapshot, the frozen shipped model at commit `b813a55` scored **88%** recall and an **80%** false-positive rate. Rules-only recall was **0%** with a **0%** false-positive rate. Source: `docs/measured/bipia-indirect-eval.json`. This is a content-guard score on retrieved email text, not an LLM attack-success rate. The set was scored once and was not used to change the detector.
+On the BIPIA EmailQA test snapshot, the frozen shipped model at commit `f06c17d` scored **88%** recall and an **80%** false-positive rate. Rules-only recall was **0%** with a **0%** false-positive rate. Source: `docs/measured/bipia-indirect-eval.json`. This is a content-guard score on retrieved email text, not an LLM attack-success rate. The set was scored once and was not used to change the detector.
 
 ## Threat model
 
