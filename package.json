@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:examples": "tsx scripts/test-examples.ts",
     "test:e2e": "playwright test",
+    "check:bundle": "node scripts/check-function-bundle.mjs",
     "mcp": "tsx src/mcp/server.ts",
     "benchmark": "tsx scripts/benchmark.ts",
     "eval:corpus": "tsx scripts/eval-public-corpus.ts",

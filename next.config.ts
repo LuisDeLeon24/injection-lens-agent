@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   serverExternalPackages: ["pg"],
+  outputFileTracingExcludes: {
+    "*": ["./docs/eval/**", "./docs/measured/**"],
+  },
   turbopack: {
     rules: {
       "*.css": {

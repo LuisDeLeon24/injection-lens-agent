@@ -127,7 +127,7 @@ npm ci
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Optional LLM settings are listed in `.env.example`. Set `OPENROUTER_API_KEY` or `LLM_API_KEY`. The default provider is OpenRouter at `https://openrouter.ai/api/v1`. The default model is the free instruct model `google/gemma-4-26b-a4b-it:free` (prompt $0, completion $0 on the live OpenRouter list fetched 2026-12-29). The cheap paid fallback is `meta-llama/llama-3.1-8b-instruct` at $0.02 / $0.04 per million prompt/completion tokens. Override with `LLM_BASE_URL` and `LLM_MODEL`. `LLM_BUDGET_USD` defaults to `1.50`. When that estimated spend is reached, LLM calls stop and the rules path continues. If no key is set, the UI states `LLM judge unavailable - rules-only mode`. Copy `.env.example` only for local development; never commit a real key. Saved rules-only measurements live in `docs/measured/`.
+Open [http://localhost:3000](http://localhost:3000). Optional LLM settings are listed in `.env.example`. Set `OPENROUTER_API_KEY` or `LLM_API_KEY`. The default provider is OpenRouter at `https://openrouter.ai/api/v1`. The default model is the free instruct model `google/gemma-4-26b-a4b-it:free` (prompt $0, completion $0 on the live OpenRouter list fetched 2026-12-29). The cheap paid fallback is `meta-llama/llama-3.1-8b-instruct` at $0.02 / $0.04 per million prompt/completion tokens. Override with `LLM_BASE_URL` and `LLM_MODEL`. `LLM_BUDGET_USD` defaults to `1.50`. When that estimated spend is reached, LLM calls stop and the rules path continues. If no key is set, the UI states `LLM judge unavailable - rules + local classifier`. Copy `.env.example` only for local development; never commit a real key. Saved rules-only measurements live in `docs/measured/`.
 
 Checks:
 
@@ -144,14 +144,23 @@ npm run benchmark
 
 ## Deploy to Vercel
 
+Minimum for a correct public demo:
+
+- `RECEIPT_SIGNING_KEY`
+- Shared storage: either `DATABASE_URL`, or the Redis REST pair `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` (or `KV_REST_API_URL` + `KV_REST_API_TOKEN`)
+
+Without shared storage, each serverless instance keeps its own traces, receipts, and approval tokens. A later request can miss a record created on another instance. The API then says the record was not found on this instance. It does not report a valid receipt as an invalid signature. In-memory mode is enough for local development and for a single long-lived process.
+
+An LLM key is optional. Without it, the UI says `LLM judge unavailable - rules + local classifier`.
+
 1. Push this repository to GitHub.
 2. In Vercel, import the repository. Framework preset: Next.js. Build command: `npm run build`. Output: Next.js default.
-3. Add environment variables from `.env.example`. For persistent traces, set either `DATABASE_URL` or the Upstash/Vercel KV REST pair (`UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`, or `KV_REST_API_URL` + `KV_REST_API_TOKEN`). If you use Postgres, the build runs `scripts/migrate.mjs`.
-4. Optional: set `OPENROUTER_API_KEY` (or `LLM_API_KEY`) for the judge. Without it, the UI says `LLM judge unavailable - rules-only mode` and the deterministic path decides. Also set `RECEIPT_SIGNING_KEY` so audit receipts can be signed on Vercel.
+3. Set `RECEIPT_SIGNING_KEY` and shared storage. If you use Postgres, the build runs `scripts/migrate.mjs`.
+4. Optional: set `OPENROUTER_API_KEY` or `LLM_API_KEY` for the judge.
 5. Deploy. Open the production URL and run `POST /api/scan`, then `GET /api/traces/:id`.
 6. Put that production URL in this README.
 
-Local development needs no database. Traces stay in memory unless `DATABASE_URL` or Redis REST variables are set. The app does not write traces to the local filesystem.
+Local development needs no database. Traces stay in memory unless `DATABASE_URL` or Redis REST variables are set. The app does not write traces to the local filesystem. If `RECEIPT_SIGNING_KEY` is unset on Vercel, the landing page still loads and scan requests fail with `RECEIPT_SIGNING_KEY is required on Vercel`.
 
 Serverless limits: API routes use the Node runtime and `maxDuration` of 15 seconds. The judge times out within 9 seconds and falls back to the deterministic path.
 
@@ -173,7 +182,7 @@ The response includes `decision`, `riskScore`, `findings`, `safeText`, `traceId`
 
 `POST /api/redteam` runs the attacker agent and returns measured slip counts, proposed rules, and remaining slips.
 
-`GET /api/health` reports whether an LLM key is configured. Without a key it returns `judgeStatus: "LLM judge unavailable - rules-only mode"`.
+`GET /api/health` reports whether an LLM key is configured. Without a key it returns `judgeStatus: "LLM judge unavailable - rules + local classifier"`.
 
 `POST /api/actions` evaluates a tool call against the default-deny capability policy. Verdicts are `allow`, `sanitize`, `require_approval`, or `block`. `approvalId` is one-time.
 

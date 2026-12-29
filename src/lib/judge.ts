@@ -73,7 +73,7 @@ export async function runJudge(
     return fallback(
       detector,
       "llm-unavailable",
-      "LLM judge unavailable - rules-only mode. The deterministic detector decided this scan.",
+      "LLM judge unavailable - rules + local classifier. The deterministic detector decided this scan.",
     );
   }
 
@@ -118,7 +118,7 @@ export async function runJudge(
       return fallback(
         detector,
         "llm-unavailable",
-        "LLM judge unavailable - rules-only mode. The deterministic detector decided this scan.",
+        "LLM judge unavailable - rules + local classifier. The deterministic detector decided this scan.",
       );
     }
     return fallback(detector, reason, `Judge failed (${message}). Fell back to the deterministic detector.`);

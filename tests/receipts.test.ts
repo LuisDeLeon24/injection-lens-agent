@@ -23,5 +23,18 @@ describe("hash-chained receipts", () => {
 
     const tampered = { ...second, decision: "allow" };
     expect(verifyReceiptChain([first, tampered]).ok).toBe(false);
+
+    const reordered = {
+      signature: first.signature,
+      hash: first.hash,
+      detail: first.detail,
+      decision: first.decision,
+      subjectId: first.subjectId,
+      kind: first.kind,
+      prevHash: first.prevHash,
+      createdAt: first.createdAt,
+      id: first.id,
+    };
+    expect(verifyReceiptChain([reordered]).ok).toBe(true);
   });
 });

@@ -1,5 +1,5 @@
 import { jsonError } from "@/lib/http";
-import { getReceipt, listReceipts, verifyReceipt, verifyReceiptChain } from "@/lib/receipts";
+import { getStoredReceipt, listReceipts, missingRecordMessage, verifyReceipt, verifyReceiptChain } from "@/lib/receipts";
 import { ensureSession, withSessionCookie } from "@/lib/session";
 
 export const maxDuration = 15;
@@ -9,9 +9,9 @@ export async function GET(request: Request): Promise<Response> {
   const session = ensureSession(request);
   const id = new URL(request.url).searchParams.get("id");
   if (id) {
-    const receipt = getReceipt(id);
+    const receipt = await getStoredReceipt(id);
     if (!receipt || receipt.sessionKey !== session.sessionKey) {
-      return withSessionCookie(jsonError("Receipt not found", 404), session.setCookie);
+      return withSessionCookie(jsonError(missingRecordMessage("receipt"), 404), session.setCookie);
     }
     return withSessionCookie(Response.json({ receipt, verification: verifyReceipt(receipt) }), session.setCookie);
   }

@@ -198,7 +198,7 @@ function Pipeline({ trace, animate }: { trace: ScanTrace; animate: boolean }) {
           <span className="text-sm font-medium capitalize">{step.agent}</span>
           <span className="text-sm text-[var(--muted)]">
             {step.agent === "judge" && step.notes === "llm-unavailable"
-              ? "LLM judge unavailable - rules-only mode"
+              ? "LLM judge unavailable - rules + local classifier"
               : `${step.status} · ${step.latencyMs} ms`}
           </span>
         </li>
@@ -547,7 +547,7 @@ export function LensApp({
             </div>
             <p className="mt-4 text-sm text-[var(--muted)]" data-testid="judge-status">
               {health?.judgeStatus ??
-                (health?.llmConfigured ? "LLM judge configured" : "LLM judge unavailable - rules-only mode")}
+                (health?.llmConfigured ? "LLM judge configured" : "LLM judge unavailable - rules + local classifier")}
             </p>
           </div>
 
@@ -905,7 +905,7 @@ export function LensApp({
                   <p className="text-sm leading-6">{verdict.sanitizer.rationale}</p>
                   <p className="text-sm text-[var(--muted)]" data-testid="judge-explanation">
                     {verdict.judge.skipped && verdict.judge.skipReason === "llm-unavailable"
-                      ? "LLM judge unavailable - rules-only mode"
+                      ? "LLM judge unavailable - rules + local classifier"
                       : verdict.judge.explanation}
                   </p>
                   {verdict.detector.normalizationSteps.length > 0 ? (

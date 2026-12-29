@@ -33,7 +33,7 @@ The orchestrator in `src/lib/orchestrator.ts` is the only path that sequences de
 ## Detection pipeline
 
 1. The detector normalizes the text and records findings with spans, a risk score, and a confidence of `benign`, `uncertain`, or `malicious`.
-2. The judge runs only when a key is configured and the detector is uncertain or high-risk. If the key is missing, the UI says `LLM judge unavailable - rules-only mode`.
+2. The judge runs only when a key is configured and the detector is uncertain or high-risk. If the key is missing, the UI says `LLM judge unavailable - rules + local classifier`.
 3. A local hashed n-gram classifier scores the same text. Scores at or above 0.15 sanitize. Scores at or above 0.35 block. Uncertain content is sanitized rather than allowed.
 4. Client-scoped memory can escalate `allow` to `sanitize`. It never turns a verdict into `allow`.
 

@@ -1,5 +1,6 @@
 import { getTrace } from "@/lib/store";
 import { jsonError } from "@/lib/http";
+import { missingRecordMessage } from "@/lib/receipts";
 import { ensureSession, withSessionCookie } from "@/lib/session";
 
 export const maxDuration = 15;
@@ -16,7 +17,7 @@ export async function GET(
   }
   const trace = await getTrace(id);
   if (!trace || trace.sessionKey !== session.sessionKey) {
-    return withSessionCookie(jsonError("Trace not found", 404), session.setCookie);
+    return withSessionCookie(jsonError(missingRecordMessage("trace"), 404), session.setCookie);
   }
   return withSessionCookie(Response.json(trace), session.setCookie);
 }
