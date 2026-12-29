@@ -1,6 +1,13 @@
 import { spawn } from "node:child_process";
 
-const examples = ["examples/sdk-guard-tool.ts", "examples/proxy-chat.ts", "examples/mcp-scan.ts"];
+const examples = [
+  "examples/sdk-guard-tool.ts",
+  "examples/proxy-chat.ts",
+  "examples/mcp-scan.ts",
+  "examples/langchain-guard.ts",
+  "examples/ai-sdk-guard.ts",
+  "examples/openai-guard.ts",
+];
 
 function run(file: string): Promise<void> {
   return new Promise((resolve, reject) => {

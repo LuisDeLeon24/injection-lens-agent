@@ -7,6 +7,10 @@ const FORBIDDEN = [
   "classifier-train.json",
   "deepset-prompt-injections.json",
   "docs/eval/",
+  "node_modules/langchain/",
+  "node_modules/@langchain/",
+  "node_modules/ai/",
+  "node_modules/openai/",
 ];
 
 async function walk(dir) {
