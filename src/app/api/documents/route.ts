@@ -88,6 +88,7 @@ export async function POST(request: Request): Promise<Response> {
     }
     const scanned = await scanContent({
       content: scanText,
+      classifierContent: extracted.classifierText,
       source: "document",
       sessionKey: session.sessionKey,
       allowLlm: false,
