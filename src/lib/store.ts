@@ -1,5 +1,5 @@
-import { sql } from "./db";
 import { MAX_STORED_TRACES } from "./limits";
+import { loadTrace, persistTrace, persistenceMode } from "./persist";
 import type { ScanTrace } from "./types";
 
 const memory = globalThis as unknown as { traceMemory?: Map<string, ScanTrace> };
@@ -7,6 +7,10 @@ const memory = globalThis as unknown as { traceMemory?: Map<string, ScanTrace> }
 function memoryStore(): Map<string, ScanTrace> {
   memory.traceMemory ??= new Map();
   return memory.traceMemory;
+}
+
+function onVercel(): boolean {
+  return (process.env.VERCEL?.trim() ?? "") !== "";
 }
 
 export async function saveTrace(trace: ScanTrace): Promise<void> {
@@ -17,44 +21,36 @@ export async function saveTrace(trace: ScanTrace): Promise<void> {
       memoryStore().delete(oldest);
     }
   }
+  if (persistenceMode() === "memory") {
+    return;
+  }
   try {
-    await sql(
-      `insert into traces (id, created_at, decision, risk_score, payload)
-       values ($1, $2, $3, $4, $5::jsonb)
-       on conflict (id) do update set payload = excluded.payload, decision = excluded.decision, risk_score = excluded.risk_score`,
-      [trace.id, trace.createdAt, trace.decision, trace.riskScore, JSON.stringify(trace)],
-    );
+    await persistTrace(trace);
   } catch (error) {
-    const published = (process.env.CURSOR_APP_ID?.trim() ?? "") !== "";
-    if (published) {
+    if (onVercel()) {
       throw error;
     }
-    // Local runs keep the in-memory copy if the database is unavailable.
   }
 }
 
 export async function getTrace(id: string): Promise<ScanTrace | null> {
   const cached = memoryStore().get(id);
-  if (cached) {
+  if (cached && persistenceMode() === "memory") {
     return cached;
   }
+  if (persistenceMode() === "memory") {
+    return cached ?? null;
+  }
   try {
-    const rows = await sql<{ payload: ScanTrace | string }>(
-      "select payload from traces where id = $1 limit 1",
-      [id],
-    );
-    const payload = rows[0]?.payload;
-    if (!payload) {
-      return null;
+    const stored = await loadTrace(id);
+    if (stored) {
+      memoryStore().set(id, stored);
+      return stored;
     }
-    const trace = typeof payload === "string" ? (JSON.parse(payload) as ScanTrace) : payload;
-    memoryStore().set(id, trace);
-    return trace;
   } catch (error) {
-    const published = (process.env.CURSOR_APP_ID?.trim() ?? "") !== "";
-    if (published) {
+    if (onVercel()) {
       throw error;
     }
-    return null;
   }
+  return cached ?? null;
 }

@@ -3,6 +3,9 @@ import { guardedFetchSchema } from "@/lib/schemas";
 import { enforceRateLimit, jsonError, readJsonBody } from "@/lib/http";
 import { safeFetchText } from "@/lib/ssrf";
 
+export const maxDuration = 15;
+export const runtime = "nodejs";
+
 export async function POST(request: Request): Promise<Response> {
   const limited = enforceRateLimit(request);
   if (limited) {

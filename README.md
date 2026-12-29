@@ -4,7 +4,7 @@ Multi-agent guardrail that sits between an AI agent and untrusted content (web p
 
 Built for the [Zyrelyx Global AI Hackathon](https://zyrelyx-global-ai-hackathon.devpost.com/). Phase 1 shipped the guardrail MVP. This tree also includes the Phase 2 red-team agent.
 
-**Live URL:** pending publish (this README is updated with the public URL after the first successful deploy).
+**Live URL:** Luis will deploy this app on Vercel. This line is updated with the production URL after that deploy.
 
 ## Problem
 
@@ -34,7 +34,7 @@ flowchart LR
 | Detector | Raw string | Findings with spans, risk score 0-100, confidence `benign` / `uncertain` / `malicious` | Always. Deterministic rules only. |
 | Judge | Content + detector result | Schema-validated `{ intent, risk, explanation, recommendedDecision }` | When the detector is uncertain or high-risk, or `forceJudge` is set. Skipped with no API key. |
 | Sanitizer | Content + detector + judge | `{ decision, safeText, rationale, quotedSpans }` | Always. Strips invisible Unicode, quotes untrusted spans, never executes content. |
-| Auditor | Every step | Trace id, per-step latency, inputs/outputs, decision | Always. Writes to Postgres when `DATABASE_URL` is set, otherwise PGlite / memory. |
+| Auditor | Every step | Trace id, per-step latency, inputs/outputs, decision | Always. Writes to Postgres or Redis when those env vars are set, otherwise memory. |
 
 The orchestrator (`src/lib/orchestrator.ts`) is the only entry that sequences these agents. HTTP handlers validate input with Zod and never interpret the scanned content as instructions.
 
@@ -52,7 +52,7 @@ The orchestrator (`src/lib/orchestrator.ts`) is the only entry that sequences th
 - Detector and sanitizer are CPU-only and run in-process, so the common path does not wait on a model.
 - The judge is optional and called only when the detector is uncertain, to protect the OpenRouter budget.
 - Traces are keyed by UUID and stored as JSON documents, so reads are point lookups.
-- The published app uses the platform Postgres database declared in `cursor-app.json`. Local and CI runs use PGlite.
+- Vercel deploys use Postgres or Upstash/Vercel KV when configured. Local and CI runs fall back to memory.
 
 ## Evaluation note
 
@@ -94,6 +94,19 @@ npm run test:e2e
 npm run benchmark
 ```
 
+## Deploy to Vercel
+
+1. Push this repository to GitHub.
+2. In Vercel, import the repository. Framework preset: Next.js. Build command: `npm run build`. Output: Next.js default.
+3. Add environment variables from `.env.example`. For persistent traces, set either `DATABASE_URL` or the Upstash/Vercel KV REST pair (`UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`, or `KV_REST_API_URL` + `KV_REST_API_TOKEN`). If you use Postgres, the build runs `scripts/migrate.mjs`.
+4. Optional: set `LLM_API_KEY` for the judge. Without it, the app stays on the rules path.
+5. Deploy. Open the production URL and run `POST /api/scan`, then `GET /api/traces/:id`.
+6. Put that production URL in this README.
+
+Local development needs no database. Traces stay in memory unless `DATABASE_URL` or Redis REST variables are set. The app does not write traces to the local filesystem.
+
+Serverless limits: API routes use the Node runtime and `maxDuration` of 15 seconds. The judge times out within 9 seconds and falls back to the deterministic path.
+
 ## API
 
 `POST /scan` and `POST /api/scan` accept:
@@ -131,7 +144,7 @@ Next after this PR lands: UI redesign. Then source memory, SDK/proxy/MCP, action
 
 ## AI use and third-party code
 
-This project was built with AI coding assistance. Application code is original to this repository except for open-source packages declared in `package.json` (Next.js, React, Zod, PGlite, `pg`, Playwright, Vitest). No third-party prompt-injection corpus is bundled yet. Attack samples in `src/lib/fixtures.ts` and `src/lib/benchmark-set.ts` were written for this project.
+This project was built with AI coding assistance. Application code is original to this repository except for open-source packages declared in `package.json` (Next.js, React, Zod, `pg`, Playwright, Vitest). No third-party prompt-injection corpus is bundled yet. Attack samples in `src/lib/fixtures.ts` and `src/lib/benchmark-set.ts` were written for this project.
 
 ## License
 

@@ -1,6 +1,9 @@
 import { getTrace } from "@/lib/store";
 import { jsonError } from "@/lib/http";
 
+export const maxDuration = 15;
+export const runtime = "nodejs";
+
 export async function GET(
   _request: Request,
   context: { params: Promise<{ id: string }> },
