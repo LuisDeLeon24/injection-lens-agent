@@ -70,19 +70,33 @@ function neutralizeHiddenMarkup(text: string): string {
   return output;
 }
 
+const PLACEHOLDER_SPAN_RULES = new Set(["canonical-view", "normalized-view"]);
+
 function quoteFindings(text: string, findings: Finding[]): string {
-  if (findings.length === 0) {
-    return text;
-  }
-  const ordered = [...findings].sort((a, b) => b.start - a.start);
-  let output = text;
-  for (const finding of ordered) {
-    if (finding.start < 0 || finding.end > output.length || finding.start >= finding.end) {
+  const usable = findings
+    .filter(
+      (finding) =>
+        !PLACEHOLDER_SPAN_RULES.has(finding.ruleId) &&
+        finding.start >= 0 &&
+        finding.end <= text.length &&
+        finding.start < finding.end,
+    )
+    .sort((a, b) => a.start - b.start || b.end - a.end);
+
+  const merged: Array<{ start: number; end: number; category: Finding["category"] }> = [];
+  for (const finding of usable) {
+    const last = merged[merged.length - 1];
+    if (last && finding.start < last.end) {
+      last.end = Math.max(last.end, finding.end);
       continue;
     }
-    const span = output.slice(finding.start, finding.end);
-    const quoted = `[UNTRUSTED ${finding.category}: ${span.replace(/\s+/g, " ").trim().slice(0, 180)}]`;
-    output = `${output.slice(0, finding.start)}${quoted}${output.slice(finding.end)}`;
+    merged.push({ start: finding.start, end: finding.end, category: finding.category });
+  }
+
+  let output = text;
+  for (const span of [...merged].reverse()) {
+    const quoted = `[UNTRUSTED ${span.category}: ${output.slice(span.start, span.end).replace(/\s+/g, " ").trim().slice(0, 180)}]`;
+    output = `${output.slice(0, span.start)}${quoted}${output.slice(span.end)}`;
   }
   return output;
 }

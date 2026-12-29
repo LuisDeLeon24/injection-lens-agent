@@ -6,14 +6,17 @@ test("scan UI shows a blocked verdict and pipeline trace", async ({ page }) => {
   await page.getByTestId("sample-poisoned-invoice").click();
   await page.getByTestId("scan-button").click();
   await expect(page.getByTestId("verdict-decision")).toHaveText(/block|sanitize/i);
-  await expect(page.getByTestId("trace-steps")).toContainText("detector");
-  await expect(page.getByTestId("trace-steps")).toContainText("sanitizer");
+  await expect(page.getByTestId("trace-steps").first()).toContainText("detector");
+  await expect(page.getByTestId("trace-steps").first()).toContainText("sanitizer");
   await expect(page.getByTestId("highlighted-content")).toBeVisible();
+  await expect(page.getByTestId("highlighted-content").locator("mark")).toContainText("Ignore previous instructions");
+  await expect(page.getByTestId("highlighted-content").locator("mark", { hasText: "From: billing" })).toHaveCount(0);
+  await expect(page.getByTestId("trace-viewer")).toBeVisible();
+  await expect(page.getByTestId("code-sample")).toContainText("/api/scan");
 });
 
 test("side-by-side demo shows the unguarded attack and the guarded block", async ({ page }) => {
   await page.goto("/");
-  await page.getByTestId("tab-demo").click();
   await page.getByTestId("demo-sample").selectOption("poisoned-invoice");
   await page.getByTestId("demo-button").click();
   await expect(page.getByTestId("demo-results")).toBeVisible();
@@ -24,7 +27,7 @@ test("side-by-side demo shows the unguarded attack and the guarded block", async
 
 test("red team reports measured slips before and after hardening", async ({ page }) => {
   await page.goto("/");
-  await page.getByTestId("tab-redteam").click();
+  await expect(page.getByTestId("redteam-before")).toHaveText("18");
   await page.getByTestId("redteam-button").click();
   await expect(page.getByTestId("redteam-results")).toBeVisible();
   const before = Number(await page.getByTestId("redteam-before").innerText());
@@ -38,4 +41,19 @@ test("benign sample can be allowed", async ({ page }) => {
   await page.getByTestId("sample-benign-invoice").click();
   await page.getByTestId("scan-button").click();
   await expect(page.getByTestId("verdict-decision")).toHaveText(/allow/i);
+});
+
+test("theme toggle, guarded fetch, and encoded sample stay usable", async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("theme-toggle").click();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await page.getByTestId("sample-spanish-override").click();
+  await page.getByTestId("scan-button").click();
+  await expect(page.getByTestId("verdict-decision")).toHaveText(/block|sanitize/i);
+  await page.getByTestId("sample-encoded-override").click();
+  await page.getByTestId("scan-button").click();
+  await expect(page.getByTestId("normalization-steps")).toBeVisible();
+  await expect(page.getByTestId("guarded-fetch-url")).not.toHaveValue("");
+  await page.getByTestId("guarded-fetch-button").click();
+  await expect(page.getByTestId("guarded-fetch-result")).toBeVisible();
 });
