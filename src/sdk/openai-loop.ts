@@ -1,5 +1,5 @@
 import type OpenAI from "openai";
-import { runGuardedFrameworkTool, type GuardedFrameworkResult } from "./guarded-tool";
+import { createGuardRun, runGuardedFrameworkTool, type GuardRunState, type GuardedFrameworkResult } from "./guarded-tool";
 
 export type OpenAIToolHandler = (args: Record<string, unknown>) => Promise<string>;
 
@@ -8,8 +8,11 @@ export async function runOpenAICompatibleToolLoop(input: {
   model: string;
   content: string;
   tools: Record<string, OpenAIToolHandler>;
+  clientKey?: string;
+  run?: GuardRunState;
   onResult?: (result: GuardedFrameworkResult) => void;
 }): Promise<{ text: string; invoked: boolean }> {
+  const run = input.run ?? createGuardRun(input.clientKey);
   const messages: OpenAI.Chat.ChatCompletionMessageParam[] = [{ role: "user", content: input.content }];
   const first = await input.client.chat.completions.create({
     model: input.model,
@@ -48,6 +51,8 @@ export async function runOpenAICompatibleToolLoop(input: {
       tool: call.function.name,
       args,
       source: "openai-loop",
+      clientKey: input.clientKey,
+      run,
       invoke: async (safeArgs) => {
         if (!handler) {
           throw new Error(`Unknown tool ${call.function.name}`);

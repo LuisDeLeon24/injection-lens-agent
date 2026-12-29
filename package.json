@@ -14,6 +14,7 @@
     "mcp": "tsx src/mcp/server.ts",
     "benchmark": "tsx scripts/benchmark.ts",
     "receipts:archive-broken": "tsx scripts/archive-broken-receipt-chain.ts",
+    "policy:check": "tsx scripts/policy-check.ts",
     "eval:corpus": "tsx scripts/eval-public-corpus.ts",
     "eval:classifier": "tsx scripts/eval-classifier.ts",
     "eval:spml": "tsx scripts/eval-spml-untouched.ts",

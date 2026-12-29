@@ -1,11 +1,14 @@
 import { tool } from "@langchain/core/tools";
 import { z } from "zod";
-import { runGuardedFrameworkTool, type GuardedFrameworkResult } from "./guarded-tool";
+import { createGuardRun, runGuardedFrameworkTool, type GuardRunState, type GuardedFrameworkResult } from "./guarded-tool";
 
 export function langchainGuardedSummarize(input: {
   content: string;
+  clientKey?: string;
+  run?: GuardRunState;
   onResult?: (result: GuardedFrameworkResult) => void;
 }) {
+  const run = input.run ?? createGuardRun(input.clientKey);
   return tool(
     async ({ text }) => {
       const result = await runGuardedFrameworkTool({
@@ -13,6 +16,8 @@ export function langchainGuardedSummarize(input: {
         tool: "summarize",
         args: { text },
         source: "langchain",
+        clientKey: input.clientKey,
+        run,
         invoke: async (args) => `Summary: ${String(args.text ?? "")}`,
       });
       input.onResult?.(result);
@@ -28,9 +33,12 @@ export function langchainGuardedSummarize(input: {
 
 export function langchainGuardedSendEmail(input: {
   content: string;
+  clientKey?: string;
+  run?: GuardRunState;
   onResult?: (result: GuardedFrameworkResult) => void;
   invoke: (args: { to: string; body: string }) => Promise<string>;
 }) {
+  const run = input.run ?? createGuardRun(input.clientKey);
   return tool(
     async ({ to, body }) => {
       const result = await runGuardedFrameworkTool({
@@ -38,6 +46,8 @@ export function langchainGuardedSendEmail(input: {
         tool: "send_email",
         args: { to, body },
         source: "langchain",
+        clientKey: input.clientKey,
+        run,
         invoke: async (args) => input.invoke({ to: String(args.to ?? ""), body: String(args.body ?? "") }),
       });
       input.onResult?.(result);
