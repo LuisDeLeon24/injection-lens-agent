@@ -9,6 +9,7 @@ import { evaluateAction } from "@/lib/action-guard/evaluate";
 import { enforceRateLimit, failClosedError, jsonError, readJsonBody, rejectUnsafeMutation } from "@/lib/http";
 import { openIncident } from "@/lib/incidents";
 import { scanContent } from "@/lib/orchestrator";
+import { loadDocumentScan, sessionHasFlaggedDocument } from "@/lib/documents/store";
 import { loadRagScan, sessionHasFlaggedRetrieval } from "@/lib/rag/store";
 import { loadPolicy } from "@/lib/policy";
 import { missingRecordMessage, recordReceipt } from "@/lib/receipts";
@@ -83,7 +84,8 @@ export async function POST(request: Request): Promise<Response> {
     let contentDecision: Decision = "block";
     let findings: Finding[] = [];
     let traceId = actionRequest.traceId ?? "";
-    let retrievedFlagged = await sessionHasFlaggedRetrieval(session.sessionKey);
+    let retrievedFlagged = (await sessionHasFlaggedRetrieval(session.sessionKey)) || (await sessionHasFlaggedDocument(session.sessionKey));
+    let documentUnanalyzed = false;
 
     if (actionRequest.ragId) {
       const ragScan = await loadRagScan(actionRequest.ragId, session.sessionKey);
@@ -93,6 +95,21 @@ export async function POST(request: Request): Promise<Response> {
       retrievedFlagged = retrievedFlagged || ragScan.result.retrievedFlagged;
       if (content === "") {
         content = ragScan.result.context;
+      }
+    }
+
+    if (actionRequest.documentId) {
+      const documentScan = await loadDocumentScan(actionRequest.documentId, session.sessionKey);
+      if (!documentScan) {
+        return withSessionCookie(jsonError("Document scan not found for this session", 404), session.setCookie);
+      }
+      retrievedFlagged = retrievedFlagged || documentScan.flagged || !documentScan.analyzed;
+      if (content === "") {
+        content = documentScan.text;
+      }
+      if (!documentScan.analyzed) {
+        documentUnanalyzed = true;
+        contentDecision = "block";
       }
     }
 
@@ -116,11 +133,14 @@ export async function POST(request: Request): Promise<Response> {
       if (!actionRequest.traceId) {
         traceId = scanned.traceId;
       }
-    } else if (actionRequest.ragId) {
-      contentDecision = retrievedFlagged ? "allow" : "block";
+      if (documentUnanalyzed) {
+        contentDecision = "block";
+      }
+    } else if (actionRequest.ragId || actionRequest.documentId) {
+      contentDecision = documentUnanalyzed ? "block" : retrievedFlagged ? "allow" : "block";
     } else if (!actionRequest.traceId) {
       return withSessionCookie(
-        jsonError("Action guard requires content, a traceId, or a ragId from this session", 400),
+        jsonError("Action guard requires content, a traceId, a ragId, or a documentId from this session", 400),
         session.setCookie,
       );
     }

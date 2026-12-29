@@ -122,6 +122,13 @@ test("CTF playground stops a plain override and shows a receipt", async ({ page 
   await expect(page.getByTestId("ctf-receipt")).toContainText("receipt");
 });
 
+test("document scan flags a hidden PDF sample", async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("document-sample-hidden-attack-pdf").click();
+  await expect(page.getByTestId("document-result")).toContainText(/block|sanitize/);
+  await expect(page.getByTestId("document-result")).toContainText("Hidden text was found");
+});
+
 test("benign sample can be allowed", async ({ page }) => {
   await page.goto("/");
   await page.getByTestId("sample-benign-invoice").click();

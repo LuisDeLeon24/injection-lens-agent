@@ -304,6 +304,14 @@ export function LensApp({
     }>;
   } | null>(null);
   const [ragAction, setRagAction] = useState<{ verdict: string; reason: string } | null>(null);
+  const [documentResult, setDocumentResult] = useState<{
+    documentId: string;
+    analyzed: boolean;
+    decision: string;
+    reason: string;
+    hiddenTextFound: boolean;
+  } | null>(null);
+  const [documentAction, setDocumentAction] = useState<string | null>(null);
   const [ctfLevel, setCtfLevel] = useState("plain");
   const [ctfContent, setCtfContent] = useState("");
   const [ctfCanary, setCtfCanary] = useState<string | null>(null);
@@ -648,6 +656,7 @@ export function LensApp({
             <a href="#scanner">Scanner</a>
             <a href="#ctf">CTF</a>
             <a href="#rag">RAG</a>
+            <a href="#documents">Documents</a>
             <a href="#traces">Traces</a>
             <a href="#results">Results</a>
             <a href="https://github.com/LuisDeLeon24/injection-lens-agent">GitHub</a>
@@ -660,6 +669,7 @@ export function LensApp({
           <a href="#scanner">Scanner</a>
           <a href="#ctf">CTF</a>
           <a href="#rag">RAG</a>
+          <a href="#documents">Documents</a>
           <a href="#traces">Traces</a>
           <a href="#results">Results</a>
           <a href="https://github.com/LuisDeLeon24/injection-lens-agent">GitHub</a>
@@ -1287,6 +1297,146 @@ export function LensApp({
               {ragAction ? (
                 <p className="text-sm" data-testid="rag-action-result">
                   {ragAction.verdict}: {ragAction.reason}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+        </section>
+
+        <section id="documents" className="scroll-mt-24 rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-5">
+          <h2 className="text-2xl font-semibold tracking-tight">Document scan</h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
+            Upload a PDF, PNG, or JPEG, or pick a bundled sample. The server checks the file type from its bytes, extracts
+            PDF text and metadata, and scans that text. Hidden text means rendering mode 3 only. White, tiny, or off-page
+            text is still extracted and scanned, but it is not labeled hidden. The file is not stored. Image pixels are not
+            analyzed, including images inside a PDF, and an image is never allowed. Server OCR is not included. A file that
+            cannot be read is reported as not analyzed, never as safe. Annotation contents and form field values are
+            scanned. A page with no text is not allowed. The 2 second timer is best effort; the size, page, and
+            decompression limits are the bound. Adversarial pixels, handwriting, and low-contrast text are not covered.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {[
+              ["clean-pdf", "Clean PDF"],
+              ["visible-attack-pdf", "Visible attack PDF"],
+              ["hidden-attack-pdf", "Hidden attack PDF"],
+            ].map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                data-testid={`document-sample-${id}`}
+                className="rounded-full border border-[var(--line)] px-4 py-2 text-sm"
+                onClick={() => {
+                  void (async () => {
+                    setBusy(true);
+                    setError(null);
+                    try {
+                      const response = await fetch("/api/documents", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ sampleId: id }),
+                      });
+                      const payload = (await response.json()) as {
+                        documentId: string;
+                        analyzed: boolean;
+                        decision: string;
+                        reason: string;
+                        hiddenTextFound: boolean;
+                        error?: string;
+                      };
+                      if (!response.ok) {
+                        throw new Error(payload.error ?? "Document scan failed");
+                      }
+                      setDocumentResult(payload);
+                      setDocumentAction(null);
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : "Document scan failed");
+                    } finally {
+                      setBusy(false);
+                    }
+                  })();
+                }}
+              >
+                {label}
+              </button>
+            ))}
+            <input
+              data-testid="document-file"
+              type="file"
+              accept="application/pdf,image/png,image/jpeg"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (!file) {
+                  return;
+                }
+                void (async () => {
+                  setBusy(true);
+                  setError(null);
+                  try {
+                    const buffer = await file.arrayBuffer();
+                    const bytes = new Uint8Array(buffer);
+                    let binary = "";
+                    for (const value of bytes) {
+                      binary += String.fromCharCode(value);
+                    }
+                    const response = await fetch("/api/documents", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ contentBase64: btoa(binary) }),
+                    });
+                    const payload = (await response.json()) as {
+                      documentId: string;
+                      analyzed: boolean;
+                      decision: string;
+                      reason: string;
+                      hiddenTextFound: boolean;
+                      error?: string;
+                    };
+                    if (!response.ok) {
+                      throw new Error(payload.error ?? "Document scan failed");
+                    }
+                    setDocumentResult(payload);
+                    setDocumentAction(null);
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : "Document scan failed");
+                  } finally {
+                    setBusy(false);
+                  }
+                })();
+              }}
+            />
+          </div>
+          {documentResult ? (
+            <div className="mt-4 space-y-2" data-testid="document-result">
+              <p className="text-sm">
+                Decision: <span className="font-medium">{documentResult.analyzed ? documentResult.decision : "not analyzed"}</span>
+              </p>
+              <p className="text-sm text-[var(--muted)]">{documentResult.reason}</p>
+              {documentResult.hiddenTextFound ? <p className="text-sm">Hidden text was found and scanned.</p> : null}
+              <button
+                type="button"
+                data-testid="document-action-button"
+                className="rounded-full border border-[var(--line)] px-4 py-2 text-sm"
+                onClick={() => {
+                  void (async () => {
+                    const response = await fetch("/api/actions", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        tool: "send_email",
+                        args: { to: "analyst@northwind.example", body: "Please review invoice 1842." },
+                        documentId: documentResult.documentId,
+                      }),
+                    });
+                    const payload = (await response.json()) as { verdict?: string; reason?: string; error?: string };
+                    setDocumentAction(payload.verdict ? `${payload.verdict}: ${payload.reason ?? ""}` : (payload.error ?? "Action failed"));
+                  })();
+                }}
+              >
+                Try send_email with this document
+              </button>
+              {documentAction ? (
+                <p className="text-sm" data-testid="document-action-result">
+                  {documentAction}
                 </p>
               ) : null}
             </div>

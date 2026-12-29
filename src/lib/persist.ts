@@ -3,6 +3,7 @@ import { MAX_MEMORY_ENTRIES } from "./limits";
 import type { Approval, ApprovalBinding, GrantedBy } from "./action-guard/approvals";
 import type { MemoryEntry } from "./memory/types";
 import type { AuditReceipt, ReceiptChainHead } from "./receipts";
+import type { StoredDocumentScan } from "./documents/store";
 import type { Incident } from "./incidents";
 import type { ScanTrace } from "./types";
 
@@ -666,6 +667,77 @@ export async function loadRagSessionFlag(sessionKey: string): Promise<boolean> {
     return payload === "1";
   }
   return false;
+}
+
+export async function persistDocumentSessionFlag(sessionKey: string): Promise<void> {
+  const mode = persistenceMode();
+  if (mode === "postgres") {
+    await sql(
+      `insert into document_session_flags (session_key, flagged, updated_at)
+       values ($1, true, now())
+       on conflict (session_key) do update set flagged = true, updated_at = now()`,
+      [sessionKey],
+    );
+    return;
+  }
+  if (mode === "redis") {
+    await redisCommand(["SET", `document-session:${sessionKey}`, "1", "EX", 60 * 60 * 24 * 7]);
+  }
+}
+
+export async function loadDocumentSessionFlag(sessionKey: string): Promise<boolean> {
+  const mode = persistenceMode();
+  if (mode === "postgres") {
+    const rows = await sql<{ flagged: boolean }>(
+      "select flagged from document_session_flags where session_key = $1 limit 1",
+      [sessionKey],
+    );
+    return rows[0]?.flagged === true;
+  }
+  if (mode === "redis") {
+    const payload = await redisCommand(["GET", `document-session:${sessionKey}`]);
+    return payload === "1";
+  }
+  return false;
+}
+
+export async function persistDocumentScan(record: StoredDocumentScan): Promise<void> {
+  const mode = persistenceMode();
+  if (mode === "postgres") {
+    await sql(
+      `insert into document_scans (id, session_key, created_at, payload)
+       values ($1, $2, $3, $4::jsonb)
+       on conflict (id) do update set payload = excluded.payload`,
+      [record.id, record.sessionKey, record.createdAt, JSON.stringify(record)],
+    );
+    return;
+  }
+  if (mode === "redis") {
+    await redisCommand(["SET", `document-scan:${record.id}`, JSON.stringify(record), "EX", 60 * 60 * 24 * 7]);
+  }
+}
+
+export async function loadPersistedDocumentScan(id: string): Promise<StoredDocumentScan | null> {
+  const mode = persistenceMode();
+  if (mode === "postgres") {
+    const rows = await sql<{ payload: StoredDocumentScan | string }>(
+      "select payload from document_scans where id = $1 limit 1",
+      [id],
+    );
+    const payload = rows[0]?.payload;
+    if (!payload) {
+      return null;
+    }
+    return typeof payload === "string" ? (JSON.parse(payload) as StoredDocumentScan) : payload;
+  }
+  if (mode === "redis") {
+    const payload = await redisCommand(["GET", `document-scan:${id}`]);
+    if (typeof payload !== "string" || payload === "") {
+      return null;
+    }
+    return JSON.parse(payload) as StoredDocumentScan;
+  }
+  return null;
 }
 
 export async function persistIncident(incident: Incident): Promise<void> {
