@@ -109,9 +109,13 @@ A separate project-authored detection set covers the reported false positives an
 
 ## RAG poisoning defense
 
-`POST /api/rag` retrieves chunks from a small demo knowledge base, or accepts caller-supplied chunks. Each chunk is scanned before it can enter the model context. The response keeps per-chunk provenance: source, chunk id, and the matched span. A chunk scored `block` is dropped. A chunk scored `sanitize` stays only as sanitized text. Clean chunks stay unchanged. The assembled context is what the demo shows.
+`POST /api/rag` retrieves chunks from a small demo knowledge base, or accepts caller-supplied chunks. Each chunk is scanned before it can enter the model context. The response keeps per-chunk provenance: source, chunk id, and the matched span. A rule-based hit still drops a `block` chunk or keeps a `sanitize` chunk only as sanitized text. A classifier-only hit does not drop the chunk. The chunk stays in context as quoted, untrusted data marked `suspicious, needs review`, and its provenance is kept. Clean chunks stay unchanged. The assembled context is what the demo shows.
 
-The action guard does not trust a client flag for this. The RAG response returns a `ragId` bound to the session. `POST /api/actions` loads that server record. If any retrieved chunk was flagged, `send_email` and `http_post` need the separate approval step. A missing `ragId` fails closed. RAG scan records are kept in memory on the instance that created them.
+The published BIPIA EmailQA false-positive rate is 80%. Most real emails may therefore trigger the separate approval for `send_email` and `http_post`. This RAG handling does not lower that measured false-positive rate. It changes the consequence of a classifier-only flag, not the score. The tradeoff is that a classifier-only true attack also stays in context. The action guard is what contains it, by requiring the separate approval before those irreversible tools run.
+
+The action guard does not trust a client flag or a client-chosen `ragId`. After a session retrieves a flagged chunk, the server records that session flag. Later `send_email` and `http_post` calls in that session need the separate approval step even if the client sends a clean `ragId`, omits `ragId`, or pairs the request with a clean `traceId`. A supplied `ragId` that is missing or bound to another session still fails closed. Omitting `ragId` does not fail closed by itself. RAG scans and the session flag use the same Postgres or Redis store as traces, with an in-memory fallback for local runs.
+
+The model context uses server-generated chunk labels. Caller-supplied chunk ids and sources stay in provenance and are not copied into the context. The assembled context is scanned again so an instruction split across chunks can still be flagged.
 
 The demo knowledge base mixes clean invoice, vendor, and shipping notes with one poisoned vendor note. Query `invoice vendor shipping` retrieves the mixed set. Query `shipping` retrieves only the clean shipping note.
 
@@ -271,7 +275,8 @@ This tree includes the public-corpus evaluation, client-scoped attack memory, th
 ## Limitations
 
 - On the project held-out detection set, 10 of 17 non-English attack cases were caught, and 0 of 2 in Chinese. New multilingual variants generalize poorly: 12 of the reviewer's 14 new ones passed. No further per-language rules were added. The LLM judge is the intended answer for that gap, and judge quality is still unmeasured.
-- On the BIPIA EmailQA indirect-injection snapshot, shipped recall is 88% and the false-positive rate is 80%. Rules-only recall is 0%. That measurement was not used to change the detector.
+- Five benign security-document and changelog texts from the later review still return `block`. Detection was not weakened to change those results.
+- On the BIPIA EmailQA indirect-injection snapshot, shipped recall is 88% and the false-positive rate is 80%. Rules-only recall is 0%. That measurement was not used to change the detector. The RAG path keeps classifier-only chunks in context and asks for approval instead. That does not change the 80% score. A classifier-only true attack also stays in context, and the action guard is what contains it.
 
 ## AI use and third-party code
 

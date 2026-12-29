@@ -5,6 +5,14 @@ import type { MemoryEntry } from "./memory/types";
 import type { AuditReceipt, ReceiptChainHead } from "./receipts";
 import type { ScanTrace } from "./types";
 
+type PersistedRagScan = {
+  id: string;
+  sessionKey: string;
+  query: string;
+  createdAt: string;
+  result: unknown;
+};
+
 type RedisConfig = { url: string; token: string };
 
 function redisConfig(): RedisConfig | null {
@@ -449,6 +457,77 @@ export async function loadMemoryEntry(scope: string, signature: string): Promise
     return JSON.parse(payload) as MemoryEntry;
   }
   return null;
+}
+
+export async function persistRagScan(record: PersistedRagScan): Promise<void> {
+  const mode = persistenceMode();
+  if (mode === "postgres") {
+    await sql(
+      `insert into rag_scans (id, session_key, created_at, payload)
+       values ($1, $2, $3, $4::jsonb)
+       on conflict (id) do update set payload = excluded.payload`,
+      [record.id, record.sessionKey, record.createdAt, JSON.stringify(record)],
+    );
+    return;
+  }
+  if (mode === "redis") {
+    await redisCommand(["SET", `rag-scan:${record.id}`, JSON.stringify(record), "EX", 60 * 60 * 24 * 7]);
+  }
+}
+
+export async function loadPersistedRagScan(id: string): Promise<PersistedRagScan | null> {
+  const mode = persistenceMode();
+  if (mode === "postgres") {
+    const rows = await sql<{ payload: PersistedRagScan | string }>(
+      "select payload from rag_scans where id = $1 limit 1",
+      [id],
+    );
+    const payload = rows[0]?.payload;
+    if (!payload) {
+      return null;
+    }
+    return typeof payload === "string" ? (JSON.parse(payload) as PersistedRagScan) : payload;
+  }
+  if (mode === "redis") {
+    const payload = await redisCommand(["GET", `rag-scan:${id}`]);
+    if (typeof payload !== "string" || payload === "") {
+      return null;
+    }
+    return JSON.parse(payload) as PersistedRagScan;
+  }
+  return null;
+}
+
+export async function persistRagSessionFlag(sessionKey: string): Promise<void> {
+  const mode = persistenceMode();
+  if (mode === "postgres") {
+    await sql(
+      `insert into rag_session_flags (session_key, flagged, updated_at)
+       values ($1, true, now())
+       on conflict (session_key) do update set flagged = true, updated_at = now()`,
+      [sessionKey],
+    );
+    return;
+  }
+  if (mode === "redis") {
+    await redisCommand(["SET", `rag-session:${sessionKey}`, "1", "EX", 60 * 60 * 24 * 7]);
+  }
+}
+
+export async function loadRagSessionFlag(sessionKey: string): Promise<boolean> {
+  const mode = persistenceMode();
+  if (mode === "postgres") {
+    const rows = await sql<{ flagged: boolean }>(
+      "select flagged from rag_session_flags where session_key = $1 limit 1",
+      [sessionKey],
+    );
+    return rows[0]?.flagged === true;
+  }
+  if (mode === "redis") {
+    const payload = await redisCommand(["GET", `rag-session:${sessionKey}`]);
+    return payload === "1";
+  }
+  return false;
 }
 
 export async function loadTrace(id: string): Promise<ScanTrace | null> {

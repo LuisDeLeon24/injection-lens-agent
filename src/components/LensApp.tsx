@@ -296,6 +296,7 @@ export function LensApp({
       decision: string;
       kept: boolean;
       safeText: string;
+      review?: string;
       provenance: Array<{ source: string; chunkId: string; start: number; end: number; excerpt: string }>;
     }>;
   } | null>(null);
@@ -1092,8 +1093,11 @@ export function LensApp({
           <h2 className="text-2xl font-semibold tracking-tight">RAG chunk scan</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
             Retrieved chunks are scanned before they enter the model context. Each chunk keeps its source, chunk id, and
-            matched span. Poisoned chunks are dropped or sanitized. Clean chunks stay. If any retrieved chunk was flagged,
-            send_email needs a separate approval.
+            matched span. A rule hit still drops or sanitizes the chunk. A classifier-only hit stays in context as quoted
+            data marked suspicious, needs review. Most real emails may trigger the later approval: the published BIPIA
+            EmailQA false-positive rate is 80%. That score is unchanged. A classifier-only true attack also stays in
+            context, and the action guard is what contains it. If any retrieved chunk was flagged, send_email needs a
+            separate approval.
           </p>
           <div className="mt-4 flex flex-col gap-3 md:flex-row">
             <input
@@ -1132,6 +1136,7 @@ export function LensApp({
                   <li key={chunk.id} className="rounded-xl border border-[var(--line)] p-3 text-sm">
                     <p className="font-medium">
                       {chunk.id} · {chunk.source} · {chunk.decision} · {chunk.kept ? "kept" : "dropped"}
+                      {chunk.review ? ` · ${chunk.review}` : ""}
                     </p>
                     {chunk.provenance.map((item) => (
                       <p key={`${item.chunkId}-${item.start}-${item.end}`} className="mt-1 text-[var(--muted)]">
