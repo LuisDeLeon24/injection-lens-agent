@@ -69,6 +69,16 @@ function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
 
+const SESSION_ARG_KEYS = ["session", "sessionId", "sessionKey", "session_id"];
+
+function hasSessionArgument(args: Record<string, unknown>): boolean {
+  if (SESSION_ARG_KEYS.some((key) => key in args)) {
+    return true;
+  }
+  const nested = asRecord(args.args);
+  return SESSION_ARG_KEYS.some((key) => key in nested);
+}
+
 async function callTool(name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
   try {
     if (name === "scan") {
@@ -91,17 +101,22 @@ async function callTool(name: string, args: Record<string, unknown>): Promise<Re
       });
     }
     if (name === "guard") {
+      if (hasSessionArgument(args)) {
+        return textResult({ decision: "block", error: "Fail-closed: session id is not accepted" }, true);
+      }
       const content = typeof args.content === "string" ? args.content : "";
       const tool = typeof args.tool === "string" ? args.tool : "";
       const toolArgs = asRecord(args.args);
+      const pendingId = typeof args.pendingId === "string" ? args.pendingId : undefined;
       const guarded = await guardToolCall({
         content,
         tool,
         args: toolArgs,
         source: typeof args.source === "string" ? args.source : "mcp",
         clientKey: "mcp",
-        pendingId: typeof args.pendingId === "string" ? args.pendingId : undefined,
+        pendingId,
         allowLlm: false,
+        alwaysRequireApproval: tool === "send_email" || tool === "http_post",
       });
       return textResult(guarded, guarded.action.verdict === "block");
     }

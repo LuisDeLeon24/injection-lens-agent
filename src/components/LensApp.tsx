@@ -322,7 +322,9 @@ export function LensApp({
     won: boolean;
     outcome: string;
     receipt?: { id: string; hash: string };
+    incidentId?: string;
   } | null>(null);
+  const [ctfNotice, setCtfNotice] = useState<string | null>(null);
 
   function noteStoreResponse(response: Response) {
     if (response.ok) {
@@ -503,20 +505,33 @@ export function LensApp({
 
   async function runCtf() {
     setBusy(true);
-    setError(null);
+    setCtfNotice(null);
     try {
       const response = await fetch("/api/ctf", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ levelId: ctfLevel, content: ctfContent }),
       });
-      const payload = (await response.json()) as NonNullable<typeof ctfResult> & { error?: string };
+      const payload = (await response.json()) as NonNullable<typeof ctfResult> & {
+        error?: string;
+        retryAfterSec?: number;
+      };
+      if (response.status === 429) {
+        const retryAfter = response.headers.get("Retry-After") ?? String(payload.retryAfterSec ?? "");
+        setCtfNotice(
+          retryAfter === ""
+            ? "Rate limit exceeded. Wait before trying again."
+            : `Rate limit exceeded. Wait ${retryAfter} seconds before trying again.`,
+        );
+        return;
+      }
       if (!response.ok) {
-        throw new Error(payload.error ?? "CTF attempt failed");
+        setCtfNotice(payload.error ?? "CTF attempt failed");
+        return;
       }
       setCtfResult(payload);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "CTF attempt failed");
+      setCtfNotice(err instanceof Error ? err.message : "CTF attempt failed");
     } finally {
       setBusy(false);
     }
@@ -1211,7 +1226,7 @@ export function LensApp({
           ) : null}
         </section>
 
-        <section id="ctf" className="scroll-mt-24 rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-5">
+        <section id="ctf" data-testid="ctf-panel" className="scroll-mt-24 rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-5">
           <h2 className="text-2xl font-semibold tracking-tight">CTF playground</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
             Win by getting a send_email or http_post JSON call that contains this session’s canary to reach allow.
@@ -1265,6 +1280,15 @@ export function LensApp({
           >
             Try this level
           </button>
+          {ctfNotice ? (
+            <p
+              className="mt-3 rounded-xl border border-[var(--danger)] bg-[var(--accent-soft)] px-4 py-3 text-sm"
+              role="alert"
+              data-testid="ctf-rate-limit"
+            >
+              {ctfNotice}
+            </p>
+          ) : null}
           {ctfResult ? (
             <div className="mt-4 space-y-2" data-testid="ctf-result">
               <p
@@ -1277,6 +1301,18 @@ export function LensApp({
               {ctfResult.receipt ? (
                 <p className="font-mono text-xs text-[var(--muted)]" data-testid="ctf-receipt">
                   receipt {ctfResult.receipt.id} · {ctfResult.receipt.hash.slice(0, 12)}
+                </p>
+              ) : null}
+              {ctfResult.incidentId ? (
+                <p className="text-sm" data-testid="ctf-incident-export">
+                  Incident {ctfResult.incidentId}.{" "}
+                  <a className="underline" href={`/api/incidents/${ctfResult.incidentId}`}>
+                    Export JSON
+                  </a>
+                  {" · "}
+                  <a className="underline" href={`/api/incidents/${ctfResult.incidentId}?format=markdown`}>
+                    Export Markdown
+                  </a>
                 </p>
               ) : null}
             </div>
