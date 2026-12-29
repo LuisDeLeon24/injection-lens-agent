@@ -1,4 +1,5 @@
 import pg from "pg";
+import { databaseClientConfig } from "./db-ssl.mjs";
 
 const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
 const cache = globalThis as unknown as { dbPool?: pg.Pool };
@@ -7,7 +8,7 @@ function pool(): pg.Pool {
   if (databaseUrl === "") {
     throw new Error("DATABASE_URL is not set");
   }
-  cache.dbPool ??= new pg.Pool({ connectionString: databaseUrl, max: 5 });
+  cache.dbPool ??= new pg.Pool({ ...databaseClientConfig(databaseUrl), max: 5 });
   return cache.dbPool;
 }
 

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
+import { databaseClientConfig } from "../src/lib/db-ssl.mjs";
 import { emptyReceiptHead, verifyReceiptChain } from "../src/lib/receipts";
 import type { AuditReceipt, ReceiptChainHead } from "../src/lib/receipts";
 
@@ -16,7 +17,7 @@ async function main(): Promise<void> {
   if ((process.env.RECEIPT_SIGNING_KEY?.trim() ?? "") === "") {
     throw new Error("RECEIPT_SIGNING_KEY is required");
   }
-  const client = new pg.Client({ connectionString: databaseUrl });
+  const client = new pg.Client(databaseClientConfig(databaseUrl));
   await client.connect();
   try {
     await client.query("begin");
