@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test("the page does not overflow horizontally at 390 px", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
