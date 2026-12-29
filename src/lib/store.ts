@@ -1,4 +1,5 @@
 import { sql } from "./db";
+import { MAX_STORED_TRACES } from "./limits";
 import type { ScanTrace } from "./types";
 
 const memory = globalThis as unknown as { traceMemory?: Map<string, ScanTrace> };
@@ -10,6 +11,12 @@ function memoryStore(): Map<string, ScanTrace> {
 
 export async function saveTrace(trace: ScanTrace): Promise<void> {
   memoryStore().set(trace.id, trace);
+  if (memoryStore().size > MAX_STORED_TRACES) {
+    const oldest = memoryStore().keys().next().value;
+    if (oldest) {
+      memoryStore().delete(oldest);
+    }
+  }
   try {
     await sql(
       `insert into traces (id, created_at, decision, risk_score, payload)

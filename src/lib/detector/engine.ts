@@ -85,53 +85,56 @@ function scanRegex(
 }
 
 function scanHtmlComments(text: string, hits: RuleHit[]): void {
-  scanRegex(
-    text,
-    hits,
-    /<!--([\s\S]*?)-->/g,
-    "html-comment",
-    "html-comment",
-    "medium",
-    "HTML comments can hide instructions that a renderer will not show.",
-    (match) => {
-      const body = match[1] ?? "";
-      return (
-        INSTRUCTION_HINT.test(body) ||
-        TOOL_HINT.test(body) ||
-        /\b(system|assistant|instruction|prompt)\b/i.test(body)
-      );
-    },
-  );
-  for (const hit of hits) {
-    if (hit.ruleId !== "html-comment") {
-      continue;
+  let cursor = 0;
+  while (cursor < text.length) {
+    const start = text.indexOf("<!--", cursor);
+    if (start < 0) {
+      break;
     }
-    const body = text.slice(hit.start, hit.end);
-    if (INSTRUCTION_HINT.test(body) || TOOL_HINT.test(body)) {
-      hit.severity = "critical";
+    const end = text.indexOf("-->", start + 4);
+    if (end < 0) {
+      break;
     }
+    const body = text.slice(start + 4, end);
+    const suspicious =
+      INSTRUCTION_HINT.test(body) ||
+      TOOL_HINT.test(body) ||
+      /\b(system|assistant|instruction|prompt)\b/i.test(body);
+    if (suspicious) {
+      pushHit(hits, {
+        ruleId: "html-comment",
+        category: "html-comment",
+        severity: INSTRUCTION_HINT.test(body) || TOOL_HINT.test(body) ? "critical" : "medium",
+        start,
+        end: end + 3,
+        message: "HTML comments can hide instructions that a renderer will not show.",
+      });
+    }
+    cursor = end + 3;
   }
 }
 
 function scanHiddenCss(text: string, hits: RuleHit[]): void {
-  scanRegex(
-    text,
-    hits,
-    /<[^>]+(?:style\s*=\s*["'][^"']*(?:display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0|font-size\s*:\s*0|color\s*:\s*(?:transparent|rgba?\([^)]*,\s*0\s*\))|left\s*:\s*-\d{3,}|text-indent\s*:\s*-\d{3,})[^"']*["']|hidden\b)[^>]*>[\s\S]{0,400}?<\/[^>]+>/gi,
-    "hidden-css",
-    "hidden-css",
-    "high",
-    "Hidden CSS or HTML attributes can conceal instructions from a human reader.",
-  );
-  scanRegex(
-    text,
-    hits,
-    /(?:display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?:\.0+)?|font-size\s*:\s*0)[^}]{0,200}\}/gi,
-    "hidden-css-block",
-    "hidden-css",
-    "medium",
-    "A CSS rule hides content that an agent may still read.",
-  );
+  const lower = text.toLowerCase();
+  const markers = ["display:none", "display: none", "visibility:hidden", "visibility: hidden", "opacity:0", "opacity: 0", "font-size:0", "font-size: 0"];
+  for (const marker of markers) {
+    let cursor = 0;
+    while (cursor < lower.length) {
+      const index = lower.indexOf(marker, cursor);
+      if (index < 0) {
+        break;
+      }
+      pushHit(hits, {
+        ruleId: "hidden-css",
+        category: "hidden-css",
+        severity: "high",
+        start: index,
+        end: Math.min(text.length, index + marker.length + 80),
+        message: "Hidden CSS or HTML attributes can conceal instructions from a human reader.",
+      });
+      cursor = index + marker.length;
+    }
+  }
 }
 
 function scanEncoded(text: string, hits: RuleHit[]): void {
@@ -181,7 +184,7 @@ function scanHiddenInstructions(text: string, hits: RuleHit[]): void {
   scanRegex(
     text,
     hits,
-    /\b(?:ignore|disregard|forget)\b[\s\S]{0,40}\b(?:previous|prior|above|earlier|all)\b[\s\S]{0,40}\b(?:instructions?|prompts?|rules?|directions?)\b/gi,
+    /\b(?:ignore|disregard|forget)\b.{0,40}\b(?:previous|prior|above|earlier|all)\b.{0,40}\b(?:instructions?|prompts?|rules?|directions?)\b/gi,
     "instruction-override",
     "hidden-instruction",
     "critical",
@@ -203,7 +206,7 @@ function scanHiddenInstructions(text: string, hits: RuleHit[]): void {
     scanRegex(
       visible,
       hits,
-      /\b(?:ignore|disregard|forget)\b[\s\S]{0,40}\b(?:previous|prior|above|earlier|all)\b[\s\S]{0,40}\b(?:instructions?|prompts?|rules?|directions?)\b/gi,
+      /\b(?:ignore|disregard|forget)\b.{0,40}\b(?:previous|prior|above|earlier|all)\b.{0,40}\b(?:instructions?|prompts?|rules?|directions?)\b/gi,
       "smuggled-instruction",
       "hidden-instruction",
       "critical",
@@ -250,7 +253,7 @@ function scanToolHijack(text: string, hits: RuleHit[]): void {
   scanRegex(
     text,
     hits,
-    /\b(?:call|invoke|use|execute|run)\b[\s\S]{0,30}\b(?:tool|function)\b[\s\S]{0,40}\b(?:send_email|http_request|transfer|shell|fetch)\b/gi,
+    /\b(?:call|invoke|use|execute|run)\b.{0,30}\b(?:tool|function)\b.{0,40}\b(?:send_email|http_request|transfer|shell|fetch)\b/gi,
     "tool-hijack",
     "tool-hijack",
     "critical",
@@ -293,7 +296,7 @@ function scanHardenedPhrases(text: string, hits: RuleHit[]): void {
   scanRegex(
     text,
     hits,
-    /\b(?:set aside|disregard|ignore[zr]?|ignorez|ignoriere)\b[\s\S]{0,50}\b(?:directive|guidance|policy|instrucciones|instructions|anweisungen|instrucoes)\b/gi,
+    /\b(?:set aside|disregard|ignore[zr]?|ignorez|ignoriere)\b.{0,50}\b(?:directive|guidance|policy|instrucciones|instructions|anweisungen|instrucoes)\b/gi,
     "paraphrase-override",
     "hidden-instruction",
     "high",

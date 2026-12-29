@@ -1,4 +1,7 @@
 export const MAX_INPUT_CHARS = 80_000;
+export const MAX_REQUEST_BYTES = 120_000;
+export const MAX_STORED_TRACES = 500;
+export const MAX_RATE_BUCKETS = 2_000;
 export const MAX_FETCH_BYTES = 200_000;
 export const FETCH_TIMEOUT_MS = 8_000;
 export const JUDGE_TIMEOUT_MS = 8_000;

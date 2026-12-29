@@ -2,36 +2,116 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { FETCH_TIMEOUT_MS, MAX_FETCH_BYTES, MAX_REDIRECTS } from "./limits";
 
-const BLOCKED_HOSTS = new Set(["metadata.google.internal", "metadata.google.com"]);
+const BLOCKED_HOSTS = new Set([
+  "localhost",
+  "metadata.google.internal",
+  "metadata.google.com",
+  "metadata",
+]);
 
 function ipv4ToInt(ip: string): number {
   return ip.split(".").reduce((acc, octet) => (acc << 8) + Number(octet), 0) >>> 0;
 }
 
-function isPrivateIp(ip: string): boolean {
-  if (ip === "::1" || ip === "0:0:0:0:0:0:0:1") {
-    return true;
+function expandIpv6(ip: string): string[] | null {
+  const raw = ip.toLowerCase().split("%")[0] ?? "";
+  if (!raw.includes(":")) {
+    return null;
   }
-  if (ip.startsWith("fe80:") || ip.startsWith("fc") || ip.startsWith("fd")) {
-    return true;
+  const [head, tail] = raw.split("::");
+  const headParts = head ? head.split(":") : [];
+  const tailParts = tail ? tail.split(":") : [];
+  if (raw.includes("::")) {
+    const fill = 8 - headParts.length - tailParts.length;
+    if (fill < 0) {
+      return null;
+    }
+    return [...headParts, ...Array(fill).fill("0"), ...tailParts];
   }
-  if (!isIP(ip) || ip.includes(":")) {
-    return ip === "::" || ip.startsWith("::ffff:127.") || ip.startsWith("::ffff:10.") || ip.startsWith("::ffff:192.168.");
+  return raw.split(":");
+}
+
+function mappedIpv4(ip: string): string | null {
+  if (isIP(ip) === 4) {
+    return ip;
   }
+  const parts = expandIpv6(ip);
+  if (!parts || parts.length !== 8) {
+    return null;
+  }
+  const prefix = parts.slice(0, 5).every((part) => part === "0" || part === "");
+  const mapped = parts[5] === "ffff";
+  if (!prefix || !mapped) {
+    const last = parts[7] ?? "";
+    if (last.includes(".")) {
+      return last;
+    }
+    return null;
+  }
+  const sixth = parts[6] ?? "0";
+  const seventh = parts[7] ?? "0";
+  if (sixth.includes(".")) {
+    return sixth;
+  }
+  const hi = Number.parseInt(sixth, 16);
+  const lo = Number.parseInt(seventh, 16);
+  if (!Number.isFinite(hi) || !Number.isFinite(lo)) {
+    return null;
+  }
+  return `${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`;
+}
+
+function isPrivateIpv4(ip: string): boolean {
   const n = ipv4ToInt(ip);
   const ranges: Array<[number, number]> = [
     [ipv4ToInt("0.0.0.0"), ipv4ToInt("0.255.255.255")],
     [ipv4ToInt("10.0.0.0"), ipv4ToInt("10.255.255.255")],
+    [ipv4ToInt("100.64.0.0"), ipv4ToInt("100.127.255.255")],
     [ipv4ToInt("127.0.0.0"), ipv4ToInt("127.255.255.255")],
     [ipv4ToInt("169.254.0.0"), ipv4ToInt("169.254.255.255")],
     [ipv4ToInt("172.16.0.0"), ipv4ToInt("172.31.255.255")],
     [ipv4ToInt("192.168.0.0"), ipv4ToInt("192.168.255.255")],
+    [ipv4ToInt("198.18.0.0"), ipv4ToInt("198.19.255.255")],
+    [ipv4ToInt("224.0.0.0"), ipv4ToInt("255.255.255.255")],
   ];
   return ranges.some(([start, end]) => n >= start && n <= end);
 }
 
+export function isPrivateIp(ip: string): boolean {
+  const mapped = mappedIpv4(ip);
+  if (mapped) {
+    return isPrivateIpv4(mapped);
+  }
+  const parts = expandIpv6(ip);
+  if (!parts) {
+    return true;
+  }
+  const first = Number.parseInt(parts[0] || "0", 16);
+  if (!Number.isFinite(first)) {
+    return true;
+  }
+  if (ip === "::" || ip === "::1") {
+    return true;
+  }
+  if ((first & 0xfe00) === 0xfc00) {
+    return true; // unique local
+  }
+  if ((first & 0xffc0) === 0xfe80) {
+    return true; // link local
+  }
+  if ((first & 0xff00) === 0xff00) {
+    return true; // multicast
+  }
+  return false;
+}
+
 export function isFixturePath(url: URL): boolean {
   return url.pathname.startsWith("/api/fixtures/") || url.pathname.startsWith("/fixtures/");
+}
+
+function hostnameBlocked(hostname: string): boolean {
+  const host = hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  return BLOCKED_HOSTS.has(host) || host.endsWith(".localhost") || host.endsWith(".local");
 }
 
 export async function assertSafeUrl(raw: string, requestUrl: string): Promise<URL> {
@@ -47,7 +127,7 @@ export async function assertSafeUrl(raw: string, requestUrl: string): Promise<UR
   if (parsed.username || parsed.password) {
     throw new Error("URLs with credentials are not allowed");
   }
-  if (BLOCKED_HOSTS.has(parsed.hostname)) {
+  if (hostnameBlocked(parsed.hostname)) {
     throw new Error("That host is blocked");
   }
 
@@ -57,8 +137,9 @@ export async function assertSafeUrl(raw: string, requestUrl: string): Promise<UR
     return parsed;
   }
 
-  const addresses = isIP(parsed.hostname)
-    ? [parsed.hostname]
+  const literal = parsed.hostname.replace(/^\[|\]$/g, "");
+  const addresses = isIP(literal)
+    ? [literal]
     : (await lookup(parsed.hostname, { all: true })).map((entry) => entry.address);
 
   if (addresses.length === 0) {
@@ -70,7 +151,10 @@ export async function assertSafeUrl(raw: string, requestUrl: string): Promise<UR
   return parsed;
 }
 
-export async function safeFetchText(rawUrl: string, requestUrl: string): Promise<{ url: string; text: string; contentType: string }> {
+export async function safeFetchText(
+  rawUrl: string,
+  requestUrl: string,
+): Promise<{ url: string; text: string; contentType: string }> {
   let current = await assertSafeUrl(rawUrl, requestUrl);
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
     const controller = new AbortController();
@@ -94,11 +178,25 @@ export async function safeFetchText(rawUrl: string, requestUrl: string): Promise
         throw new Error(`Fetch failed with HTTP ${response.status}`);
       }
       const contentType = response.headers.get("content-type") ?? "text/plain";
-      const buffer = Buffer.from(await response.arrayBuffer());
-      if (buffer.byteLength > MAX_FETCH_BYTES) {
-        throw new Error(`Response exceeds ${MAX_FETCH_BYTES} bytes`);
+      const reader = response.body?.getReader();
+      if (!reader) {
+        return { url: current.toString(), text: "", contentType };
       }
-      return { url: current.toString(), text: buffer.toString("utf8"), contentType };
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) {
+          break;
+        }
+        total += value.byteLength;
+        if (total > MAX_FETCH_BYTES) {
+          await reader.cancel();
+          throw new Error(`Response exceeds ${MAX_FETCH_BYTES} bytes`);
+        }
+        chunks.push(value);
+      }
+      return { url: current.toString(), text: Buffer.concat(chunks).toString("utf8"), contentType };
     } finally {
       clearTimeout(timer);
     }

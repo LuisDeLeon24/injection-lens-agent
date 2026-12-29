@@ -134,7 +134,7 @@ The response includes `decision`, `riskScore`, `findings`, `safeText`, `traceId`
 
 Shipped: orchestrator, four agents, HTTP API, guarded fetch, demo UI, red-team agent, unit tests, Playwright e2e, CI, synthetic benchmark.
 
-Roadmap: source memory, SDK/proxy/MCP, action guard, dashboard, public spec/leaderboard, technical report.
+Roadmap: source memory, SDK/proxy/MCP, action guard, dashboard, public spec/leaderboard, technical report. Stretch items after that freeze window: framework integrations, RAG ingestion scanning, load tests, judge ensemble, OWASP mapping, policy-as-code, incident export, multimodal scans, CTF playground, and a self-hosted classifier if it can be measured.
 
 ## License
 

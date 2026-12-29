@@ -1,18 +1,17 @@
 import { runDemo } from "@/lib/demo-agent";
 import { demoRequestSchema } from "@/lib/schemas";
-import { enforceRateLimit, jsonError } from "@/lib/http";
+import { enforceRateLimit, jsonError, readJsonBody } from "@/lib/http";
 
 export async function POST(request: Request): Promise<Response> {
   const limited = enforceRateLimit(request);
   if (limited) {
     return limited;
   }
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonError("Request body must be JSON", 400);
+  const parsedBody = await readJsonBody(request);
+  if (!parsedBody.ok) {
+    return parsedBody.response;
   }
+  const body = parsedBody.body;
   const parsed = demoRequestSchema.safeParse(body);
   if (!parsed.success) {
     return jsonError("Invalid demo request", 400);

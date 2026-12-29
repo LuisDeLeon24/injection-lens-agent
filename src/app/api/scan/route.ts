@@ -1,6 +1,6 @@
 import { scanContent } from "@/lib/orchestrator";
 import { scanRequestSchema } from "@/lib/schemas";
-import { enforceRateLimit, jsonError } from "@/lib/http";
+import { enforceRateLimit, jsonError, readJsonBody } from "@/lib/http";
 import { MAX_INPUT_CHARS } from "@/lib/limits";
 
 export async function POST(request: Request): Promise<Response> {
@@ -9,12 +9,11 @@ export async function POST(request: Request): Promise<Response> {
     return limited;
   }
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonError("Request body must be JSON", 400);
+  const parsedBody = await readJsonBody(request);
+  if (!parsedBody.ok) {
+    return parsedBody.response;
   }
+  const body = parsedBody.body;
 
   const parsed = scanRequestSchema.safeParse(body);
   if (!parsed.success) {
