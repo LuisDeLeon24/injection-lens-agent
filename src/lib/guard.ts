@@ -155,8 +155,8 @@ export async function guardToolCall(request: GuardedToolRequest): Promise<Guarde
       result,
     };
   } catch (error) {
-    const message = error instanceof Error ? error.message : "guard failed";
-    return failClosed(message);
+    console.error("guard failed", error);
+    return failClosed("The request failed closed.");
   }
 }
 

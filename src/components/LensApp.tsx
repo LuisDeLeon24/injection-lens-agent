@@ -347,8 +347,12 @@ export function LensApp({
       )
       .catch(() => undefined);
     void fetch("/api/dashboard")
-      .then((response) => response.json())
-      .then((payload: DashboardSnapshot) => setDashboard(payload))
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload: DashboardSnapshot | null) => {
+        if (payload?.aggregates?.decisions) {
+          setDashboard(payload);
+        }
+      })
       .catch(() => undefined)
       .then(() => fetch("/api/ctf"))
       .then((response) => response.json())
@@ -845,7 +849,7 @@ export function LensApp({
             Aggregates come from stored traces and receipts. Dashboard counts use the latest 500 traces and exclude CTF attempts. Other visitors’
             scanned text, traces, and approval tokens are not shown. Your session lists only your own decisions.
           </p>
-          {!dashboard || dashboard.empty ? (
+          {!dashboard?.aggregates?.decisions || dashboard.empty ? (
             <p className="mt-6 rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-5 text-sm text-[var(--muted)]" data-testid="dashboard-empty">
               No stored scans or receipts yet. Run the demo or a scan to populate this dashboard from real records.
             </p>

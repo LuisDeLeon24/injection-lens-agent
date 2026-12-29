@@ -11,8 +11,7 @@ export type IncidentFinding = {
   ruleId: string;
   category: string;
   severity: string;
-  excerpt: string;
-  message: string;
+  hash: string;
 };
 
 export type Incident = {
@@ -132,8 +131,7 @@ export async function openIncident(input: {
       ruleId: finding.ruleId,
       category: finding.category,
       severity: finding.severity,
-      excerpt: finding.excerpt,
-      message: finding.message,
+      hash: createHash("sha256").update(finding.excerpt).digest("hex"),
     })),
     suggestedResponse: suggestedResponse(input.verdict),
   };
@@ -208,31 +206,41 @@ export async function exportIncident(incident: Incident): Promise<IncidentExport
   };
 }
 
+function escapeMarkdown(value: string): string {
+  return value.replace(/[\\`*_{}[\]()#+\-.!|>]/g, "\\$&");
+}
+
 export function incidentMarkdown(report: IncidentExport): string {
   const findings =
     report.findings.length === 0
       ? "- none"
       : report.findings
-          .map((finding) => `- ${finding.ruleId} (${finding.category}, ${finding.severity}): ${finding.excerpt}`)
+          .map(
+            (finding) =>
+              `- ${escapeMarkdown(finding.ruleId)} (${escapeMarkdown(finding.category)}, ${escapeMarkdown(finding.severity)}): ${finding.hash}`,
+          )
           .join("\n");
   const receipts = report.receipts
-    .map((receipt) => `- ${receipt.id} ${receipt.kind} ${receipt.decision}: ${receipt.verification.ok ? "ok" : "failed"} (${receipt.verification.reason})`)
+    .map(
+      (receipt) =>
+        `- ${escapeMarkdown(receipt.id)} ${escapeMarkdown(receipt.kind)} ${escapeMarkdown(receipt.decision)}: ${receipt.verification.ok ? "ok" : "failed"} (${escapeMarkdown(receipt.verification.reason)})`,
+    )
     .join("\n");
   return [
-    `# Incident ${report.id}`,
+    `# Incident ${escapeMarkdown(report.id)}`,
     "",
     "## What happened",
-    report.whatHappened,
+    escapeMarkdown(report.whatHappened),
     "",
     "## Decision",
-    `- Layer: ${report.decidedBy}`,
-    `- Verdict: ${report.verdict}`,
-    `- Content decision: ${report.contentDecision}`,
-    `- Tool: ${report.tool}`,
-    `- Policy version: ${report.policyVersion}`,
-    `- Policy hash: ${report.policyHash}`,
-    `- Policy source: ${report.policySource}`,
-    `- Trace: ${report.traceId || "none"}`,
+    `- Layer: ${escapeMarkdown(report.decidedBy)}`,
+    `- Verdict: ${escapeMarkdown(report.verdict)}`,
+    `- Content decision: ${escapeMarkdown(report.contentDecision)}`,
+    `- Tool: ${escapeMarkdown(report.tool)}`,
+    `- Policy version: ${escapeMarkdown(report.policyVersion)}`,
+    `- Policy hash: ${escapeMarkdown(report.policyHash)}`,
+    `- Policy source: ${escapeMarkdown(report.policySource)}`,
+    `- Trace: ${escapeMarkdown(report.traceId || "none")}`,
     `- Content: ${report.contentChars} chars, sha256 ${report.contentSha256}`,
     "",
     "## Findings",
@@ -242,7 +250,7 @@ export function incidentMarkdown(report: IncidentExport): string {
     receipts || "- none",
     "",
     "## Suggested response",
-    report.suggestedResponse,
+    escapeMarkdown(report.suggestedResponse),
     "",
   ].join("\n");
 }

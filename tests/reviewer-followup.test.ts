@@ -119,6 +119,7 @@ describe("reviewer follow-up", () => {
 
   it("reports a down store on health and MCP without host details", async () => {
     const result = await new Promise<{
+      healthStatus: number;
       healthBody: { ok: boolean; store: string };
       mcp: { result?: { content?: Array<{ text?: string }> } };
     }>((resolve, reject) => {
@@ -137,6 +138,7 @@ describe("reviewer follow-up", () => {
       child.on("exit", (code) => {
         if (code === 0) {
           resolve(JSON.parse(text) as {
+            healthStatus: number;
             healthBody: { ok: boolean; store: string };
             mcp: { result?: { content?: Array<{ text?: string }> } };
           });
@@ -145,6 +147,7 @@ describe("reviewer follow-up", () => {
         }
       });
     });
+    expect(result.healthStatus).toBe(503);
     expect(result.healthBody.ok).toBe(false);
     expect(result.healthBody.store).toBe("unavailable");
     expect(JSON.stringify(result.healthBody)).not.toMatch(/127\.0\.0\.1|ECONNREFUSED|5546/);
