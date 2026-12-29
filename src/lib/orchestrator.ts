@@ -49,7 +49,13 @@ async function timed<T>(
 }
 
 export async function scanContent(
-  request: ScanRequest & { clientKey?: string; allowLlm?: boolean; sessionKey?: string; persist?: boolean },
+  request: ScanRequest & {
+    clientKey?: string;
+    allowLlm?: boolean;
+    sessionKey?: string;
+    persist?: boolean;
+    useClassifier?: boolean;
+  },
 ): Promise<ScanVerdict> {
   const started = Date.now();
   const content = request.content;
@@ -89,7 +95,7 @@ export async function scanContent(
   });
 
   const sanitizerTimed = await timed("sanitizer", `decision inputs score=${detector.riskScore}`, () =>
-    sanitize(content, detector, judge),
+    sanitize(content, detector, judge, { useClassifier: request.useClassifier !== false }),
   );
   steps.push(sanitizerTimed.step);
   const sanitizer = sanitizerTimed.result;

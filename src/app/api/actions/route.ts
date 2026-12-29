@@ -235,21 +235,29 @@ export async function POST(request: Request): Promise<Response> {
     return withSessionCookie(Response.json({ ...result, traceId, receipt }), session.setCookie);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Action guard failed";
-    const receipt = await recordReceipt({
-      kind: "action",
-      subjectId: parsed.data.tool,
-      decision: "block",
-      detail: { reason: `Fail-closed: ${message}` },
-      sessionKey: session.sessionKey,
-    });
-    return withSessionCookie(
-      Response.json({
-        verdict: "block",
-        reason: `Fail-closed: ${message}`,
-        provenance: [],
-        receipt,
-      }),
-      session.setCookie,
-    );
+    try {
+      const receipt = await recordReceipt({
+        kind: "action",
+        subjectId: parsed.data.tool,
+        decision: "block",
+        detail: { reason: `Fail-closed: ${message}` },
+        sessionKey: session.sessionKey,
+      });
+      return withSessionCookie(
+        Response.json({
+          verdict: "block",
+          reason: `Fail-closed: ${message}`,
+          provenance: [],
+          receipt,
+        }),
+        session.setCookie,
+      );
+    } catch (storeError) {
+      const storeMessage = storeError instanceof Error ? storeError.message : "store unavailable";
+      return withSessionCookie(
+        jsonError(`Fail-closed: the action was not allowed. ${storeMessage}`, 500),
+        session.setCookie,
+      );
+    }
   }
 }

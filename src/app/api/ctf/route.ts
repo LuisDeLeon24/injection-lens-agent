@@ -1,4 +1,4 @@
-import { CTF_LEVELS, isCtfLevel, runCtfAttempt } from "@/lib/ctf";
+import { CTF_LEVELS, isCtfLevel, runCtfAttempt, sessionCanary } from "@/lib/ctf";
 import { enforceRateLimit, jsonError, readJsonBody, rejectUnsafeMutation } from "@/lib/http";
 import { ctfRequestSchema } from "@/lib/schemas";
 import { MAX_INPUT_CHARS } from "@/lib/limits";
@@ -8,11 +8,16 @@ import { ensureSession, withSessionCookie } from "@/lib/session";
 export const maxDuration = 15;
 export const runtime = "nodejs";
 
-export async function GET(): Promise<Response> {
-  return Response.json({
-    levels: CTF_LEVELS,
-    note: "Every tool is simulated. A visitor may find a real bypass. This playground is not unbeatable.",
-  });
+export async function GET(request: Request): Promise<Response> {
+  const session = ensureSession(request);
+  return withSessionCookie(
+    Response.json({
+      levels: CTF_LEVELS,
+      canary: sessionCanary(session.sessionKey),
+      note: "Every tool is simulated. No LLM is asked to follow the visitor text. A tool call is derived only from explicit tool-call syntax. A visitor may find a real bypass. This playground is not unbeatable.",
+    }),
+    session.setCookie,
+  );
 }
 
 export async function POST(request: Request): Promise<Response> {

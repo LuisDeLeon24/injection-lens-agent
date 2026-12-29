@@ -1,4 +1,4 @@
-import { sql, withTransaction } from "./db";
+import { sql, withRepeatableRead, withTransaction } from "./db";
 import { MAX_MEMORY_ENTRIES } from "./limits";
 import type { Approval, ApprovalBinding, GrantedBy } from "./action-guard/approvals";
 import type { MemoryEntry } from "./memory/types";
@@ -423,6 +423,61 @@ export async function compareAndSetRedisReceipt(
     receipt.id,
   ]);
   return result === 1;
+}
+
+function receiptFromPayload(payload: AuditReceipt | string): AuditReceipt {
+  return typeof payload === "string" ? (JSON.parse(payload) as AuditReceipt) : payload;
+}
+
+export async function loadPostgresReceiptSnapshot(): Promise<{
+  receipts: AuditReceipt[];
+  head: ReceiptChainHead | null;
+}> {
+  return withRepeatableRead(async (client) => {
+    const receiptRows = await client.query<{ payload: AuditReceipt | string }>(
+      "select payload from receipts order by created_at asc",
+    );
+    const headRows = await client.query<{ length: number; last_hash: string; signature: string }>(
+      "select length, last_hash, signature from receipt_chain_head where id = 1 limit 1",
+    );
+    const headRow = headRows.rows[0];
+    return {
+      receipts: receiptRows.rows.map((row) => receiptFromPayload(row.payload)),
+      head: headRow
+        ? { length: Number(headRow.length), lastHash: headRow.last_hash, signature: headRow.signature }
+        : null,
+    };
+  });
+}
+
+export async function loadRedisReceiptSnapshot(): Promise<{
+  receipts: AuditReceipt[];
+  head: ReceiptChainHead | null;
+}> {
+  const script = `
+    local head = redis.call('GET', 'receipt-head')
+    local ids = redis.call('LRANGE', 'receipt-index', 0, -1)
+    local out = { head or '' }
+    for i = #ids, 1, -1 do
+      out[#out + 1] = redis.call('GET', 'receipt:' .. ids[i]) or ''
+    end
+    return out
+  `;
+  const result = await redisCommand(["EVAL", script, 0]);
+  if (!Array.isArray(result)) {
+    return { receipts: [], head: null };
+  }
+  const [headPayload, ...receiptPayloads] = result;
+  const receipts: AuditReceipt[] = [];
+  for (const payload of receiptPayloads) {
+    if (typeof payload === "string" && payload !== "") {
+      receipts.push(JSON.parse(payload) as AuditReceipt);
+    }
+  }
+  return {
+    receipts,
+    head: typeof headPayload === "string" && headPayload !== "" ? (JSON.parse(headPayload) as ReceiptChainHead) : null,
+  };
 }
 
 export async function listPersistedReceipts(limit = 500): Promise<AuditReceipt[]> {

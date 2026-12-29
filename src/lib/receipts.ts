@@ -3,8 +3,10 @@ import {
   appendPostgresReceipt,
   compareAndSetRedisReceipt,
   listPersistedReceipts,
+  loadPostgresReceiptSnapshot,
   loadReceipt,
   loadReceiptHead,
+  loadRedisReceiptSnapshot,
   persistenceMode,
 } from "./persist";
 
@@ -238,6 +240,20 @@ export async function listStoredReceipts(): Promise<AuditReceipt[]> {
     return listReceipts();
   }
   return listPersistedReceipts(10_000);
+}
+
+export async function loadReceiptSnapshot(): Promise<{
+  receipts: AuditReceipt[];
+  head: ReceiptChainHead | null;
+}> {
+  const mode = persistenceMode();
+  if (mode === "memory") {
+    return { receipts: listReceipts(), head: state.receiptHead ?? currentReceiptHead() };
+  }
+  if (mode === "postgres") {
+    return loadPostgresReceiptSnapshot();
+  }
+  return loadRedisReceiptSnapshot();
 }
 
 export function verifyReceipt(receipt: AuditReceipt): { ok: boolean; reason: string } {
