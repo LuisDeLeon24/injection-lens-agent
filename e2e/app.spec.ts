@@ -112,6 +112,13 @@ test("RAG demo keeps clean chunks and restricts a tool after a flagged chunk", a
   await expect(page.getByTestId("rag-results")).toContainText("flagged: no");
 });
 
+test("CTF playground stops a plain override and shows a receipt", async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("ctf-submit").click();
+  await expect(page.getByTestId("ctf-result")).toContainText(/detector/i);
+  await expect(page.getByTestId("ctf-receipt")).toContainText("receipt");
+});
+
 test("benign sample can be allowed", async ({ page }) => {
   await page.goto("/");
   await page.getByTestId("sample-benign-invoice").click();

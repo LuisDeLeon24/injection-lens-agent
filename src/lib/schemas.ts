@@ -1,6 +1,13 @@
 import { z } from "zod";
 import { DECISIONS } from "./types";
 
+export const ctfRequestSchema = z
+  .object({
+    levelId: z.string().min(1).max(40),
+    content: z.string().min(1).max(80_000),
+  })
+  .strict();
+
 export const scanRequestSchema = z.object({
   content: z.string(),
   source: z.string().max(200).optional(),

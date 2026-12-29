@@ -429,7 +429,9 @@ export async function listPersistedReceipts(limit = 500): Promise<AuditReceipt[]
   const mode = persistenceMode();
   if (mode === "postgres") {
     const rows = await sql<{ payload: AuditReceipt | string }>(
-      "select payload from receipts order by created_at asc limit $1",
+      `select payload from receipts
+       where id in (select id from receipts order by created_at desc limit $1)
+       order by created_at asc`,
       [limit],
     );
     return rows.map((row) =>
@@ -451,7 +453,7 @@ export async function listPersistedReceipts(limit = 500): Promise<AuditReceipt[]
         receipts.push(JSON.parse(payload) as AuditReceipt);
       }
     }
-    return receipts;
+    return receipts.reverse();
   }
   return [];
 }

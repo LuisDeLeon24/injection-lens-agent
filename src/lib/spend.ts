@@ -34,6 +34,10 @@ export function recordSpend(model: string, promptTokens: number, completionToken
   return cost;
 }
 
+export function resetSpend(): void {
+  state.llmSpend = { spentUsd: 0, calls: 0 };
+}
+
 export function spendSnapshot(): { spentUsd: number; budgetUsd: number; calls: number; remainingUsd: number } {
   const spent = ledger().spentUsd;
   const budget = budgetUsd();

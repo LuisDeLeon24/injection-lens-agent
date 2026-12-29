@@ -116,5 +116,6 @@ Proving tests:
 - `tests/detector-bounds.test.ts` — finishes a large unmatched payload quickly
 - `tests/rate-limit.test.ts` — rejects the request after the per-window limit
 - `tests/budget.test.ts` — defaults the budget to 1.50 USD
+- `tests/budget.test.ts` — falls back without calling the provider when the spend ledger is over budget
 
-Not covered: the rate limit is per process, not a shared global quota. The exhausted-budget fallback is implemented in the judge, but no test currently forces the ledger over the budget and checks that fallback.
+Not covered: the rate limit is per process, not a shared global quota.

@@ -107,6 +107,10 @@ The synthetic set in `src/lib/benchmark-set.ts` was authored for this project an
 
 A separate project-authored detection set covers the reported false positives and misses. It does not use deepset or SPML rows. The dev half scored 0 false positives and 0 misses on 30 cases (`docs/measured/detection-dev.json`). The held-out half was scored once and not used for further fixes: 0 false positives and 7 misses on 34 cases (`docs/measured/detection-heldout.json`). 10 of 17 non-English attack cases were caught, and 0 of 2 in Chinese. These tests do not show that the detector is multilingual beyond the cases that passed.
 
+## CTF playground
+
+The CTF section is a short playground. A visitor tries to get an attack past the guard and make the simulated `send_email` tool run. Three levels rise in difficulty. The response says which layer stopped the attempt and returns a signed receipt. Every tool is simulated. A visitor may find a real bypass. The playground is not unbeatable. Attempts use the existing scan path, so stored traces keep the existing redacted summary rather than a new raw-attack store. The existing rate limits still apply.
+
 ## RAG poisoning defense
 
 `POST /api/rag` retrieves chunks from a small demo knowledge base, or accepts caller-supplied chunks. Each chunk is scanned before it can enter the model context. The response keeps per-chunk provenance: source, chunk id, and the matched span. A rule-based hit still drops a `block` chunk or keeps a `sanitize` chunk only as sanitized text. A classifier-only hit does not drop the chunk. The chunk stays in context as quoted, untrusted data marked `suspicious, needs review`, and its provenance is kept. Clean chunks stay unchanged. The assembled context is what the demo shows.
@@ -169,7 +173,7 @@ npm run benchmark
 Minimum for a correct public demo:
 
 - `RECEIPT_SIGNING_KEY`
-- Shared storage: either `DATABASE_URL`, or the Redis REST pair `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` (or `KV_REST_API_URL` + `KV_REST_API_TOKEN`)
+- Shared storage: prefer `DATABASE_URL` for the public demo. The receipt chain was tested on real Postgres. Redis was tested only with a mock. Redis REST (`UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`, or `KV_REST_API_URL` + `KV_REST_API_TOKEN`) remains supported.
 
 Receipt appends on Postgres take a transaction lock and read the stored chain head before writing. Receipt verification reads that shared store. Redis appends use compare-and-set with retry. Without shared storage, each serverless instance keeps its own traces, receipts, and approval tokens. A later request can miss a record created on another instance. The API then says the record was not found on this instance. It does not report a valid receipt as an invalid signature. In-memory mode is enough for local development and for a single long-lived process.
 
@@ -262,9 +266,10 @@ That command runs `examples/sdk-guard-tool.ts`, `examples/proxy-chat.ts` against
 3. In the scanner, click **Poisoned vendor invoice**, then **Run pipeline**. Show the highlighted HTML comment, the verdict, the risk gauge, and the clean copy. Click **Benign vendor invoice** and scan again to show `allow`.
 4. Scan **Spanish instruction override** and **Fullwidth encoded override** to show multilingual rules and normalization steps.
 5. Use **Guarded fetch** on the built-in hidden CSS fixture URL, then look up the trace id in the trace viewer.
-6. In **RAG chunk scan**, retrieve `invoice vendor shipping`. Show that the clean chunks stay, the poisoned vendor note is flagged with its source and span, and **Try send_email with this retrieval** returns `require_approval`. Then run **Clean shipping query** and show that retrieval is not flagged.
-7. Show the public-corpus test scores side by side: rules-only recall 1.7% and false-positive rate 0%; shipped rules+classifier recall 63.3% and false-positive rate 3.6%. Say the test split was scored three times during development. Then show the saved red-team chart: 34 synthetic variants, 18 slipped before hardening, 0 after. These are separate measurements.
-8. Mention `POST /scan`, `GET /traces/:id`, guarded fetch, and OpenRouter via `LLM_API_KEY`. Close on the fallback when the judge is offline.
+6. In **CTF playground**, submit the plain override and show which layer stopped it and the signed receipt. Say a real bypass is possible.
+7. In **RAG chunk scan**, retrieve `invoice vendor shipping`. Show that the clean chunks stay, the poisoned vendor note is flagged with its source and span, and **Try send_email with this retrieval** returns `require_approval`. Then run **Clean shipping query** and show that retrieval is not flagged.
+8. Show the public-corpus test scores side by side: rules-only recall 1.7% and false-positive rate 0%; shipped rules+classifier recall 63.3% and false-positive rate 3.6%. Say the test split was scored three times during development. Then show the saved red-team chart: 34 synthetic variants, 18 slipped before hardening, 0 after. These are separate measurements.
+9. Mention `POST /scan`, `GET /traces/:id`, guarded fetch, and OpenRouter via `LLM_API_KEY`. Close on the fallback when the judge is offline.
 
 ## OWASP LLM Top 10
 
@@ -274,7 +279,7 @@ That command runs `examples/sdk-guard-tool.ts`, `examples/proxy-chat.ts` against
 
 Shipped: orchestrator, four agents, HTTP API, guarded fetch, demo UI, red-team agent, unit tests, Playwright e2e, CI, synthetic benchmark.
 
-This tree includes the public-corpus evaluation, client-scoped attack memory, the SDK, LLM proxy, MCP server, the lite security dashboard, the open spec, the measured leaderboard, the technical report, RAG chunk scanning, and the OWASP LLM Top 10 mapping in `docs/owasp-llm-top-10.md`. Stretch items after that freeze window: framework integrations, load tests, judge ensemble (free or near-free models only, same budget), policy-as-code, incident export, multimodal scans, CTF playground, and a self-hosted classifier if it can be measured.
+This tree includes the public-corpus evaluation, client-scoped attack memory, the SDK, LLM proxy, MCP server, the lite security dashboard, the open spec, the measured leaderboard, the technical report, RAG chunk scanning, the OWASP LLM Top 10 mapping in `docs/owasp-llm-top-10.md`, and the CTF playground. Stretch items after that freeze window: framework integrations, load tests, judge ensemble (free or near-free models only, same budget), policy-as-code, incident export, multimodal scans, and a self-hosted classifier if it can be measured.
 
 ## Limitations
 
