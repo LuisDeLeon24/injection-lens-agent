@@ -297,7 +297,10 @@ export function LensApp() {
               data-testid="scan-input"
               className="min-h-72 w-full rounded-xl border border-[var(--line)] bg-[var(--panel-2)] p-3 font-mono text-sm leading-6 outline-none focus:border-[var(--accent)]"
               value={content}
-              onChange={(event) => setContent(event.target.value)}
+              onChange={(event) => {
+                setContent(event.target.value);
+                setVerdict(null);
+              }}
               placeholder="Paste a web page, email, document, or tool output"
             />
             <div className="mt-3 flex items-center justify-between gap-3">

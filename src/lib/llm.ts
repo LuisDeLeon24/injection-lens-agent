@@ -1,4 +1,4 @@
-import { JUDGE_MAX_RETRIES, JUDGE_TIMEOUT_MS } from "./limits";
+import { JUDGE_MAX_RETRIES, JUDGE_TIMEOUT_MS, JUDGE_TOTAL_BUDGET_MS, LLM_CIRCUIT_OPEN_MS } from "./limits";
 import { canSpend, recordSpend } from "./spend";
 import { estimateCostUsd } from "./pricing";
 import { judgeOutputSchema, type JudgeOutput } from "./schemas";
@@ -67,11 +67,17 @@ function maxTokens(): number {
   return Number.isFinite(raw) && raw > 0 ? Math.min(raw, 400) : DEFAULT_MAX_TOKENS;
 }
 
+const circuit = globalThis as unknown as { llmCircuitOpenUntil?: number };
+
 async function chatCompletion(system: string, prompt: string, jsonMode: boolean): Promise<string> {
   const config = readLlmConfig();
   if (!config) {
     throw new Error("LLM is not configured");
   }
+  if ((circuit.llmCircuitOpenUntil ?? 0) > Date.now()) {
+    throw new Error("LLM circuit open");
+  }
+  const deadline = Date.now() + JUDGE_TOTAL_BUDGET_MS;
 
   const reserved = estimateCostUsd(config.model, 800, maxTokens());
   if (!canSpend(reserved)) {
@@ -81,7 +87,8 @@ async function chatCompletion(system: string, prompt: string, jsonMode: boolean)
   let lastError: Error | null = null;
   for (let attempt = 0; attempt <= JUDGE_MAX_RETRIES; attempt += 1) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), JUDGE_TIMEOUT_MS);
+    const remaining = Math.max(250, deadline - Date.now());
+    const timer = setTimeout(() => controller.abort(), Math.min(JUDGE_TIMEOUT_MS, remaining));
     try {
       const headers: Record<string, string> = {
         Authorization: `Bearer ${config.apiKey}`,
@@ -144,6 +151,7 @@ async function chatCompletion(system: string, prompt: string, jsonMode: boolean)
         await sleep(retryDelayMs(attempt, null));
         continue;
       }
+      circuit.llmCircuitOpenUntil = Date.now() + LLM_CIRCUIT_OPEN_MS;
       throw lastError;
     } finally {
       clearTimeout(timer);

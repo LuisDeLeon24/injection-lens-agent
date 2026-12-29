@@ -24,8 +24,12 @@ export async function saveTrace(trace: ScanTrace): Promise<void> {
        on conflict (id) do update set payload = excluded.payload, decision = excluded.decision, risk_score = excluded.risk_score`,
       [trace.id, trace.createdAt, trace.decision, trace.riskScore, JSON.stringify(trace)],
     );
-  } catch {
-    // Memory remains the fallback if the database is unavailable.
+  } catch (error) {
+    const published = (process.env.CURSOR_APP_ID?.trim() ?? "") !== "";
+    if (published) {
+      throw error;
+    }
+    // Local runs keep the in-memory copy if the database is unavailable.
   }
 }
 
@@ -46,7 +50,11 @@ export async function getTrace(id: string): Promise<ScanTrace | null> {
     const trace = typeof payload === "string" ? (JSON.parse(payload) as ScanTrace) : payload;
     memoryStore().set(id, trace);
     return trace;
-  } catch {
+  } catch (error) {
+    const published = (process.env.CURSOR_APP_ID?.trim() ?? "") !== "";
+    if (published) {
+      throw error;
+    }
     return null;
   }
 }

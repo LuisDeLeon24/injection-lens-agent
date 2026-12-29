@@ -54,16 +54,9 @@ The orchestrator (`src/lib/orchestrator.ts`) is the only entry that sequences th
 - Traces are keyed by UUID and stored as JSON documents, so reads are point lookups.
 - The published app uses the platform Postgres database declared in `cursor-app.json`. Local and CI runs use PGlite.
 
-## Benchmark (measured)
+## Evaluation note
 
-The set in `src/lib/benchmark-set.ts` is a **synthetic labeled set authored for this project** (30 benign + 30 malicious). It is not a public corpus.
-
-Measured with `npm run benchmark` on this machine, **without** `LLM_API_KEY` (so `rules+judge` used the deterministic fallback):
-
-| Mode | Precision | Recall | Avg latency | p95 latency |
-| --- | --- | --- | --- | --- |
-| rules-only | 100.0% (30 TP, 0 FP, 30 TN, 0 FN) | 100.0% | 1.10 ms | 11.47 ms |
-| rules+judge (no key, fallback) | 100.0% | 100.0% | 0.42 ms | 0.47 ms |
+The synthetic set in `src/lib/benchmark-set.ts` was authored for this project and mirrors the detector rules. It is not a public corpus, and its scores are not a headline result. A later evaluation PR will report a full allow/sanitize/block confusion matrix on a public prompt-injection corpus plus the adversarial regression set.
 
 ## Red team (measured)
 
@@ -136,6 +129,10 @@ Shipped: orchestrator, four agents, HTTP API, guarded fetch, demo UI, red-team a
 
 Next after this PR lands: UI redesign. Then source memory, SDK/proxy/MCP, action guard, dashboard, public spec/leaderboard, technical report. Stretch items after that freeze window: framework integrations, RAG ingestion scanning, load tests, judge ensemble (free or near-free models only, same budget), OWASP mapping, policy-as-code, incident export, multimodal scans, CTF playground, and a self-hosted classifier if it can be measured.
 
+## AI use and third-party code
+
+This project was built with AI coding assistance. Application code is original to this repository except for open-source packages declared in `package.json` (Next.js, React, Zod, PGlite, `pg`, Playwright, Vitest). No third-party prompt-injection corpus is bundled yet. Attack samples in `src/lib/fixtures.ts` and `src/lib/benchmark-set.ts` were written for this project.
+
 ## License
 
-Hackathon submission. No third-party attack corpus is bundled.
+Hackathon submission.

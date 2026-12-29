@@ -10,11 +10,11 @@ function store(): Map<string, Bucket> {
 }
 
 export function clientKey(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    return forwarded.split(",")[0]?.trim() || "unknown";
-  }
-  return request.headers.get("x-real-ip")?.trim() || "local";
+  const platformIp =
+    request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("x-real-ip")?.trim() ||
+    "";
+  return platformIp || "local";
 }
 
 export function checkRateLimit(key: string): { ok: true } | { ok: false; retryAfterSec: number } {
