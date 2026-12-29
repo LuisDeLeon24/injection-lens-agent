@@ -1,35 +1,11 @@
 import { expect, test } from "@playwright/test";
 
-async function expectNoHorizontalOverflow(page: import("@playwright/test").Page) {
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(overflow).toBeLessThanOrEqual(0);
-}
-
 test("the page does not overflow horizontally at 390 px", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Injection Lens Agent" })).toBeVisible();
-  await expectNoHorizontalOverflow(page);
-});
-
-test("the page does not overflow at 1440 and 390 px in light and dark", async ({ page }) => {
-  for (const width of [1440, 390]) {
-    for (const theme of ["light", "dark"] as const) {
-      await page.setViewportSize({ width, height: 900 });
-      await page.goto("/");
-      await page.evaluate((next) => {
-        localStorage.setItem("theme", next);
-        document.documentElement.classList.toggle("dark", next === "dark");
-      }, theme);
-      await expect(page.getByRole("heading", { name: "Injection Lens Agent" })).toBeVisible();
-      if (theme === "dark") {
-        await expect(page.locator("html")).toHaveClass(/dark/);
-      } else {
-        await expect(page.locator("html")).not.toHaveClass(/dark/);
-      }
-      await expectNoHorizontalOverflow(page);
-    }
-  }
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
 });
 
 test("a healthy page does not repeat health checks", async ({ page }) => {

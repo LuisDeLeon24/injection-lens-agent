@@ -4,7 +4,7 @@ Multi-agent guardrail that sits between an AI agent and untrusted content (web p
 
 Built for the [Zyrelyx Global AI Hackathon](https://zyrelyx-global-ai-hackathon.devpost.com/). The app checks untrusted pages, emails, documents, and tool outputs before an agent reads them, and it holds risky actions for human approval. It includes a deterministic detector, a local classifier, an optional judge, an action guard, document scanning, and a red-team playground.
 
-**Live URL:** pending
+**Live URL:** https://injection-lens-agent.vercel.app
 
 ## Architecture and setup
 
