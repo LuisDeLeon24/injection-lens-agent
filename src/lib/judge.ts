@@ -4,6 +4,7 @@ import { sanitize } from "./sanitizer";
 import { getCachedJudge, setCachedJudge } from "./judge-cache";
 import { checkLlmRateLimit } from "./llm-limit";
 import { spendSnapshot } from "./spend";
+import { detect } from "./detector/engine";
 import { weakSignals } from "./detector/canonicalize";
 import { redactSecrets } from "./redact";
 import type { DetectorResult, JudgeResult } from "./types";
@@ -74,7 +75,8 @@ export async function runJudge(
 
   if (ensembleConfigured()) {
     const baseline = sanitize(content, detector, undefined, { raiseOnly: true }).decision;
-    return runJudgeEnsemble(content, detector, baseline, redactSecrets(judgeWindow(content, detector)), clientKey);
+    const redacted = redactSecrets(content);
+    return runJudgeEnsemble(content, detector, baseline, judgeWindow(redacted, detect(redacted)), clientKey);
   }
 
   if (!readLlmConfig()) {
@@ -103,15 +105,17 @@ export async function runJudge(
     .map((finding) => `- ${finding.ruleId} (${finding.severity}): ${finding.message}`)
     .join("\n");
 
+  const redacted = redactSecrets(content);
+
   try {
     const output = await completeJson(
       [
         "Detector findings:",
-        redactSecrets(findings || "(none)"),
+        findings ? redactSecrets(findings) : "(none)",
         `Detector risk score: ${detector.riskScore}`,
         `Detector confidence: ${detector.confidence}`,
         "Untrusted content begins:",
-        redactSecrets(judgeWindow(content, detector)),
+        judgeWindow(redacted, detect(redacted)),
         "Untrusted content ends.",
       ].join("\n"),
       SYSTEM_PROMPT,
