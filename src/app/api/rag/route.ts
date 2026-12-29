@@ -33,7 +33,7 @@ export async function POST(request: Request): Promise<Response> {
       return withSessionCookie(jsonError("No chunks were retrieved for this query", 400), session.setCookie);
     }
     const result = scanRetrievedChunks(chunks);
-    const stored = saveRagScan(session.sessionKey, parsed.data.query, result);
+    const stored = await saveRagScan(session.sessionKey, parsed.data.query, result);
     return withSessionCookie(
       Response.json({
         ragId: stored.id,

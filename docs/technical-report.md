@@ -89,7 +89,8 @@ Rules+judge is **not measured**. No `OPENROUTER_API_KEY` or `LLM_API_KEY` was se
 - The DeBERTa baseline beats Injection Lens on deepset and was trained on that corpus. It was not scored on SPML in this report.
 - The 34-variant red team is synthetic. Catching all 34 variants is not evidence about unseen attacks.
 - On the project detection held-out half, 10 of 17 non-English attack cases were caught, and 0 of 2 in Chinese. New multilingual variants generalize poorly: 12 of the reviewer's 14 new ones passed. No further per-language rules were added. The LLM judge is the intended answer for that gap, and judge quality is still unmeasured.
-- On the BIPIA EmailQA snapshot, the shipped false-positive rate is 80%. The classifier flags most of those invoice emails even when no attack string was added. Rules-only recall on that snapshot is 0%.
+- Five benign security-document and changelog texts from the later review still return `block`. Detection was not weakened to change those results.
+- On the BIPIA EmailQA snapshot, the shipped false-positive rate is 80%. The classifier flags most of those invoice emails even when no attack string was added. Rules-only recall on that snapshot is 0%. The RAG path keeps a classifier-only chunk in context and requires approval. That does not change the measured score. A classifier-only true attack also stays in context, and the action guard is what contains it.
 - The synthetic 60-sample project benchmark in `docs/measured/benchmark-rules.json` mirrors the detector rules and is not a public-corpus score. A rerun of the shipped sanitizer records 1 false positive (`b26`) and precision 96.8%.
 - Judge quality, cost, and latency with a live model are unmeasured.
 - Memory, receipts, and the dashboard are operational controls. They are not an accuracy claim.

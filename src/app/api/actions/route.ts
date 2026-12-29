@@ -8,7 +8,7 @@ import {
 import { evaluateAction } from "@/lib/action-guard/evaluate";
 import { enforceRateLimit, jsonError, readJsonBody, rejectUnsafeMutation } from "@/lib/http";
 import { scanContent } from "@/lib/orchestrator";
-import { loadRagScan } from "@/lib/rag/store";
+import { loadRagScan, sessionHasFlaggedRetrieval } from "@/lib/rag/store";
 import { missingRecordMessage, recordReceipt } from "@/lib/receipts";
 import { actionRequestSchema } from "@/lib/schemas";
 import { ensureSession, withSessionCookie } from "@/lib/session";
@@ -49,14 +49,14 @@ export async function POST(request: Request): Promise<Response> {
     let contentDecision: Decision = "block";
     let findings: Finding[] = [];
     let traceId = parsed.data.traceId ?? "";
-    let retrievedFlagged = false;
+    let retrievedFlagged = await sessionHasFlaggedRetrieval(session.sessionKey);
 
     if (parsed.data.ragId) {
-      const ragScan = loadRagScan(parsed.data.ragId, session.sessionKey);
+      const ragScan = await loadRagScan(parsed.data.ragId, session.sessionKey);
       if (!ragScan) {
         return withSessionCookie(jsonError("RAG scan not found for this session", 404), session.setCookie);
       }
-      retrievedFlagged = ragScan.result.retrievedFlagged;
+      retrievedFlagged = retrievedFlagged || ragScan.result.retrievedFlagged;
       if (content === "") {
         content = ragScan.result.context;
       }
