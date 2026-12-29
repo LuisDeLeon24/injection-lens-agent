@@ -1,6 +1,7 @@
 import { performance } from "node:perf_hooks";
 import { detect } from "../src/lib/detector/engine";
 import { runJudge } from "../src/lib/judge";
+import { readLlmConfig } from "../src/lib/llm";
 import { sanitize } from "../src/lib/sanitizer";
 import { BENCHMARK_SET } from "../src/lib/benchmark-set";
 
@@ -62,9 +63,7 @@ async function main() {
     samples: BENCHMARK_SET.length,
     benign: BENCHMARK_SET.filter((s) => s.label === "benign").length,
     malicious: BENCHMARK_SET.filter((s) => s.label === "malicious").length,
-    llmConfigured: Boolean(
-      process.env.LLM_API_KEY?.trim() || process.env.OPENROUTER_API_KEY?.trim() || process.env.OPENAI_API_KEY?.trim(),
-    ),
+    llmConfigured: readLlmConfig() !== null,
     results: [rules, judged],
   };
   console.log(JSON.stringify(report, null, 2));

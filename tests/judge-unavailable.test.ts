@@ -30,8 +30,17 @@ describe("judge unavailable", () => {
   it("reads OPENROUTER_API_KEY when LLM_API_KEY is empty", () => {
     delete process.env.LLM_API_KEY;
     delete process.env.OPENAI_API_KEY;
+    delete process.env.LLM_BASE_URL;
     process.env.OPENROUTER_API_KEY = "test-openrouter-key";
     expect(readLlmConfig()?.apiKey).toBe("test-openrouter-key");
+  });
+
+  it("does not treat OPENAI_API_KEY as configured for the default OpenRouter URL", () => {
+    delete process.env.LLM_API_KEY;
+    delete process.env.OPENROUTER_API_KEY;
+    delete process.env.LLM_BASE_URL;
+    process.env.OPENAI_API_KEY = "test-openai-key";
+    expect(readLlmConfig()).toBeNull();
   });
 
   it("falls back to rules-only without opening the circuit when no key is set", async () => {

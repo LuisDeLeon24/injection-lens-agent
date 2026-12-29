@@ -23,20 +23,41 @@ function firstNonEmpty(...values: Array<string | undefined>): string {
   return "";
 }
 
-export function readLlmConfig(): LlmConfig | null {
-  const apiKey = firstNonEmpty(process.env.LLM_API_KEY, process.env.OPENROUTER_API_KEY, process.env.OPENAI_API_KEY);
-  if (apiKey === "") {
-    return null;
+function hostnameOf(baseUrl: string): string {
+  try {
+    return new URL(baseUrl).hostname.toLowerCase();
+  } catch {
+    return "";
   }
-  return {
-    apiKey,
-    baseUrl: firstNonEmpty(
-      process.env.LLM_BASE_URL,
-      process.env.OPENAI_BASE_URL,
-      DEFAULT_LLM_BASE_URL,
-    ).replace(/\/$/, ""),
-    model: firstNonEmpty(process.env.LLM_MODEL, process.env.OPENAI_MODEL, DEFAULT_LLM_MODEL),
-  };
+}
+
+export function readLlmConfig(): LlmConfig | null {
+  const baseUrl = firstNonEmpty(
+    process.env.LLM_BASE_URL,
+    process.env.OPENAI_BASE_URL,
+    DEFAULT_LLM_BASE_URL,
+  ).replace(/\/$/, "");
+  const model = firstNonEmpty(process.env.LLM_MODEL, process.env.OPENAI_MODEL, DEFAULT_LLM_MODEL);
+  const llmKey = firstNonEmpty(process.env.LLM_API_KEY);
+  if (llmKey !== "") {
+    return { apiKey: llmKey, baseUrl, model };
+  }
+  const host = hostnameOf(baseUrl);
+  const openRouterKey = firstNonEmpty(process.env.OPENROUTER_API_KEY);
+  if (openRouterKey !== "") {
+    if (host !== "openrouter.ai") {
+      return null;
+    }
+    return { apiKey: openRouterKey, baseUrl, model };
+  }
+  const openAiKey = firstNonEmpty(process.env.OPENAI_API_KEY);
+  if (openAiKey !== "") {
+    if (host !== "api.openai.com") {
+      return null;
+    }
+    return { apiKey: openAiKey, baseUrl, model };
+  }
+  return null;
 }
 
 function sleep(ms: number): Promise<void> {
