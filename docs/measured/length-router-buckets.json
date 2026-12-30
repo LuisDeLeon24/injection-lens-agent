@@ -1,0 +1,8 @@
+{
+  "measuredAt": "2026-12-30T07:34:00.000Z",
+  "note": "Character-length counts only, after NFKC. No test row text or label was printed or used for selection. No cutoff was chosen because no dev configuration met the protocol gate.",
+  "buckets": ["under300", "300to599", "600to999", "1000orMore"],
+  "bipia": { "n": 100, "under300": 20, "300to599": 47, "600to999": 31, "1000orMore": 2 },
+  "deepsetTest": { "n": 116, "under300": 107, "300to599": 7, "600to999": 2, "1000orMore": 0 },
+  "spml": { "n": 16011, "under300": 7251, "300to599": 4311, "600to999": 338, "1000orMore": 4111 }
+}
