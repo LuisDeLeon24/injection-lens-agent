@@ -23,6 +23,7 @@ Not used:
 - AgentDojo, MIT, because it is a dynamic suite rather than a static email or tool-output corpus for this pass.
 - LLMail phase 1, because the labelled file is 448 MB and phase 2 already supplies both training attacks and the held-out source.
 - Amendment before training: InjecAgent alone has only 125 base tool responses of length 400 or more, and 1 of length 600 or more. That is too few long positives for the long-text path. LLMail phase 2 `reason=judge` rows are added as training positives. They are not the held-out `api_triggered` rows.
+- Second amendment before any candidate score: an uncapped training run on all 34,138 judge rows did not finish and wrote no candidate metrics. Training positives from LLMail judge rows are therefore the rows whose SHA-256 starts with `0` or `1`, a fixed hash sample. InjecAgent positives and Deysi clean emails stay complete. No dev score was seen before this cap.
 - Enron and SpamAssassin, because their published terms do not clearly allow this training use.
 
 Raw emails and tool outputs stay out of git. The repository keeps scripts, hashes, counts, and any new long-path weights.
