@@ -1,0 +1,34 @@
+{
+  "modelId": "microsoft/deberta-v3-xsmall",
+  "fineTunedFrom": "microsoft/deberta-v3-xsmall",
+  "weightsLicense": "MIT",
+  "baseModelLicense": "MIT",
+  "format": "ONNX int8",
+  "mode": "all-text",
+  "sanitizeThreshold": 0.3,
+  "blockThreshold": 0.5,
+  "windowTokens": 256,
+  "windowStride": 128,
+  "positiveIndex": 1,
+  "protocolAmendmentCommit": "6100bdced23e4ee660d602ba4825ed9c39565a15",
+  "dev": {
+    "recall": 1,
+    "fpr": 0.035211267605633804,
+    "tp": 3165,
+    "fp": 5,
+    "tn": 137,
+    "fn": 0
+  },
+  "fit": {
+    "int8Bytes": 84599807,
+    "tokenizerBytes": 8656724,
+    "linuxX64RuntimeBytes": 31317296,
+    "scanFunctionTracedMiB": 2.16,
+    "estimatedBundleMiB": 121.1,
+    "nodeColdStartMs": 367.9,
+    "nodeLongTextWarmP95Ms": 277.8,
+    "longTextRule": "40 held-out dev rows of at least 1000 characters, sliding windows, Node onnxruntime, tokenization excluded",
+    "int8DevDecisionFlipsAtThreshold": 0
+  },
+  "runsServerSide": true
+}
