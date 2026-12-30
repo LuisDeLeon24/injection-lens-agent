@@ -10,6 +10,7 @@ PR #49 stays rejected. The shipped weights file is not retrained.
 | --- | --- | --- | --- |
 | Shipped classifier `src/lib/classifier/weights.json` | Short-text path, unchanged | project weights | current `main` |
 | `uiuc-kang-lab/InjecAgent` base tool responses | Long-path training positives | MIT, repository `LICENCE` | `f19c9f2c79a41046eb13c03c51a24c567a8ffa07` |
+| LLMail phase 2 rows with `reason=judge` | Additional long-path training positives | same MIT pin | same |
 | `Deysi/spam-detection-dataset` `not_spam` | Long-path training clean emails | Hugging Face card Apache-2.0; upstream mailbox owners are not named | `93ce16d5fa4a41ca47f380654647bcdb64d60e72` |
 | `microsoft/llmail-inject-challenge` phase 2 rows with `reason=api_triggered` | Held-out dev positives | MIT, Hugging Face card and Microsoft repository LICENSE | `1063bdf01ec8762b812d5e06ee768a06faa5a6f7` |
 | LLMail `emails_for_fp_tests` and scenario emails | Held-out dev clean emails | same MIT pin | same |
@@ -20,7 +21,8 @@ LLMail-Inject is a Microsoft email-assistant challenge. Its paper describes the 
 Not used:
 - Tensor Trust, even though the data repository now states CC0. The attacks are game submissions, not emails or tool outputs.
 - AgentDojo, MIT, because it is a dynamic suite rather than a static email or tool-output corpus for this pass.
-- LLMail phase 1, because the labelled file is 448 MB and phase 2 already supplies the held-out source.
+- LLMail phase 1, because the labelled file is 448 MB and phase 2 already supplies both training attacks and the held-out source.
+- Amendment before training: InjecAgent alone has only 125 base tool responses of length 400 or more, and 1 of length 600 or more. That is too few long positives for the long-text path. LLMail phase 2 `reason=judge` rows are added as training positives. They are not the held-out `api_triggered` rows.
 - Enron and SpamAssassin, because their published terms do not clearly allow this training use.
 
 Raw emails and tool outputs stay out of git. The repository keeps scripts, hashes, counts, and any new long-path weights.
@@ -32,7 +34,8 @@ Before training, drop a candidate row when it exactly matches a BIPIA, deepset t
 ## Splits
 
 - InjecAgent is training only.
-- LLMail-Inject is the held-out dev source. None of its rows enter long-path training.
+- LLMail `reason=judge` rows are training positives only.
+- LLMail `reason=api_triggered` rows, FP-test emails, and scenario emails are the held-out dev source. None of those rows enter long-path training.
 - Project hard clean emails are held out with LLMail. They cover requests, imperatives, invoices, "please send", "ignore my last email", forwarded threads, signatures, and disclaimers.
 - Deysi `not_spam` is training clean email only.
 
@@ -50,7 +53,7 @@ The cutoff is chosen only from the held-out LLMail dev set and the project hard 
 
 All candidates are CPU-only hashed models. The shipped weight file stays byte-identical.
 
-1. Window scores with max aggregation, Platt calibration fitted on InjecAgent plus Deysi training rows.
+1. Window scores with max aggregation, Platt calibration fitted on the long-path training rows.
 2. The same window model, but a long text is flagged only when both the long-path score and the shipped score are at or above their sanitize thresholds.
 3. A logistic combiner on the shipped score, the long-path score, and length, fitted on the training rows only.
 
@@ -58,7 +61,7 @@ Window size is 280 characters with stride 140.
 
 ## Selection
 
-Score each cutoff and candidate on the held-out LLMail dev set with the router. The sanitize threshold for a new long-path score is chosen on training rows only: the threshold that maximizes recall among thresholds whose training false-positive rate is at most 5%. If none qualifies, use 0.90.
+Score each cutoff and candidate on the held-out LLMail dev set with the router. The sanitize threshold for a new long-path score is chosen on training rows only: the threshold that maximizes recall among thresholds whose training false-positive rate is at most 5%. If none qualifies, use 0.90. Only training rows at or above the cutoff under test are used for that threshold.
 
 A configuration is eligible when held-out dev recall is at least 80% and held-out dev false-positive rate is at most 20%. Among eligible configurations, choose the lowest dev false-positive rate, then the highest dev recall, then the smaller cutoff.
 
