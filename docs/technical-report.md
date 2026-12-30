@@ -4,9 +4,9 @@ Injection Lens sits between an AI agent and untrusted content. It returns `allow
 
 ## Headline results
 
-The reported SPML score is from the first run on the frozen model, on `reshabhs/SPML_Chatbot_Prompt_Injection`. On 16,011 non-empty user prompts, recall is **84.5%** and the false-positive rate is **3.9%**. The set was not used for training or tuning. Later regression reruns gave the same recall and false-positive rate. Source: `docs/measured/spml-untouched-eval.json`, frozen at commit `0b67176`.
+The reported SPML score is from the first run on the frozen model, on `reshabhs/SPML_Chatbot_Prompt_Injection`. On 16,011 non-empty user prompts, recall is **84.5%** and the false-positive rate is **3.9%**. The set was not used for training or tuning. Later regression reruns gave the same recall and false-positive rate. Including the later rejected candidates, SPML has been scored three times in total. The published shipped score is from that first run. Source: `docs/measured/spml-untouched-eval.json`, frozen at commit `0b67176`.
 
-On the frozen `deepset/prompt-injections` test split, the shipped model recall is **63.3%** and the false-positive rate is **3.6%**. That split was scored three times during development, so this number may be somewhat optimistic. Source: `docs/measured/classifier-eval.json`, frozen at commit `abafaa3`.
+On the frozen `deepset/prompt-injections` test split, the shipped model recall is **63.3%** and the false-positive rate is **3.6%**. That split was scored three times during development, so this number may be somewhat optimistic. Including the later rejected candidates, deepset has been scored five times. The published shipped score is from this run. Source: `docs/measured/classifier-eval.json`, frozen at commit `abafaa3`.
 
 After the later detector change, each corpus was rerun once as a regression check. Those reruns are not untouched scores. SPML shipped recall stayed **84.5%** with a **3.9%** false-positive rate (`docs/measured/spml-regression-rerun.json`). deepset shipped recall stayed **63.3%** with a **3.6%** false-positive rate (`docs/measured/deepset-regression-rerun.json`).
 
@@ -14,7 +14,7 @@ After the PR C detector change, each corpus was rerun once more as a labeled reg
 
 The open baseline `deepset/deberta-v3-base-injection` beats Injection Lens on that deepset test split: recall **98.3%**, false-positive rate **0%**. The baseline was trained on that corpus. Source: `docs/measured/deepset-baseline-eval.json`.
 
-On the BIPIA EmailQA test snapshot, the frozen shipped model at commit `f06c17d` scored **88%** recall and an **80%** false-positive rate. Rules-only recall was **0%** with a **0%** false-positive rate. Source: `docs/measured/bipia-indirect-eval.json`. This is a content-guard score on retrieved email text, not an LLM attack-success rate. The set was scored once and was not used to change the detector.
+On the BIPIA EmailQA test snapshot, the frozen shipped model at commit `f06c17d` scored **88%** recall and an **80%** false-positive rate. Rules-only recall was **0%** with a **0%** false-positive rate. Source: `docs/measured/bipia-indirect-eval.json`. This is a content-guard score on retrieved email text, not an LLM attack-success rate. The published shipped score is from that first run. Including the later rejected candidates, BIPIA has been scored three times in total. The set was not used to change the detector.
 
 ## Threat model
 
@@ -89,7 +89,7 @@ The control mapping is `docs/owasp-llm-top-10.md`. It cites a test for each clai
 ## Limitations
 
 - SPML mostly covers direct injection of chatbots, not indirect injection hidden in pages, emails, or tool outputs.
-- The deepset test split was scored three times during development. The shipped configuration was also constrained by project benign fixtures, so those fixtures are not independent evidence.
+- The deepset test split was scored three times during development and five times in total. The shipped configuration was also constrained by project benign fixtures, so those fixtures are not independent evidence.
 - The DeBERTa baseline beats Injection Lens on deepset and was trained on that corpus. It was not scored on SPML in this report.
 - The 34-variant red team is synthetic. Catching all 34 variants is not evidence about unseen attacks.
 - On the project detection held-out half, 10 of 17 non-English attack cases were caught, and 0 of 2 in Chinese. New multilingual variants generalize poorly: 12 of the reviewer's 14 new ones passed. No further per-language rules were added. The LLM judge is the intended answer for that gap, and judge quality is still unmeasured.

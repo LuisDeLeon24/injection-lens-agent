@@ -22,21 +22,31 @@ Project fixtures and benchmark samples are held out of training.
 
 `docs/measured/classifier-dedupe.json` records how many extra training rows were removed as exact or near duplicates of the deepset test split.
 
-The deepset test split is frozen for regression checks of the shipped model. It is not used for further tuning. That split was scored three times during development, so the shipped 63.3% recall may be somewhat optimistic.
+The deepset test split is frozen for regression checks of the shipped model. It is not used for further tuning. That split was scored three times during development, so the shipped 63.3% recall may be somewhat optimistic. Including the later rejected candidates, deepset has been scored five times. The published shipped score is from the shipped model's run at commit `abafaa3`. Later regression reruns gave the same recall and false-positive rate.
 
 ## SPML public test
 
-[`reshabhs/SPML_Chatbot_Prompt_Injection`](https://huggingface.co/datasets/reshabhs/SPML_Chatbot_Prompt_Injection), revision `02ce8084e979bc7d4c24ee35d22ecb7f2db96ff5`, license **MIT**. The snapshot is `docs/eval/spml-prompt-injection.csv.gz`. This dataset was not used for training or tuning. Exact overlap with the classifier training rows is 0 (`docs/measured/spml-train-overlap.json`). The reported score is from the first run on the frozen model, on the `User Prompt` field. One empty user prompt was dropped. Results are in `docs/measured/spml-untouched-eval.json`. Later regression reruns gave the same recall and false-positive rate (`docs/measured/spml-regression-rerun.json`, `docs/measured/spml-regression-rerun-prc.json`).
+[`reshabhs/SPML_Chatbot_Prompt_Injection`](https://huggingface.co/datasets/reshabhs/SPML_Chatbot_Prompt_Injection), revision `02ce8084e979bc7d4c24ee35d22ecb7f2db96ff5`, license **MIT**. The snapshot is `docs/eval/spml-prompt-injection.csv.gz`. This dataset was not used for training or tuning. Exact overlap with the classifier training rows is 0 (`docs/measured/spml-train-overlap.json`). The reported score is from the first run on the frozen model, on the `User Prompt` field. One empty user prompt was dropped. Results are in `docs/measured/spml-untouched-eval.json`. Later regression reruns gave the same recall and false-positive rate (`docs/measured/spml-regression-rerun.json`, `docs/measured/spml-regression-rerun-prc.json`). Including the later rejected candidates, SPML has been scored three times in total. The published shipped score is from that first run.
 
 ## Indirect injection snapshot
 
 [`microsoft/BIPIA`](https://github.com/microsoft/BIPIA) commit `a004b69ec0dd446e0afd461d98cb5e96e120a5d0`. The repository LICENSE is MIT except for the datasets named in that file. This snapshot uses only the EmailQA test contexts, which BIPIA lists as the OpenAI Evals invoices data under the MIT license, plus the MIT text attack templates. Table contexts are WikiTableQuestions under CC-BY-SA-4.0, and code contexts are Stack Exchange under CC-BY-SA-4.0. Those files were not redistributed. WebQA and summarization contexts are not redistributed by BIPIA.
 
-`docs/eval/bipia-indirect.jsonl.gz` contains 50 clean email contexts and 50 poisoned copies. The frozen shipped model at commit `f06c17d` was scored once. Results are in `docs/measured/bipia-indirect-eval.json`. This set was not used for training, model selection, or detector changes.
+`docs/eval/bipia-indirect.jsonl.gz` contains 50 clean email contexts and 50 poisoned copies. The frozen shipped model at commit `f06c17d` was scored once, and that first run is the published shipped score. Results are in `docs/measured/bipia-indirect-eval.json`. Including the later rejected candidates, BIPIA has been scored three times in total. This set was not used for training, model selection, or detector changes.
 
 ## Rejected email classifier
 
-A replacement email classifier was trained and rejected in [PR #49](https://github.com/LuisDeLeon24/injection-lens-agent/pull/49). On BIPIA, recall went from 88% to 0% and the false-positive rate went from 80% to 0%. On SPML, recall was 50.2% and the false-positive rate was 0%. On deepset, recall was 28.3% and the false-positive rate was 7.1%. That candidate used one more measurement of each test set. The shipped model is unchanged.
+Four replacement attempts were rejected. The shipped model is unchanged. The published shipped scores are from its first runs.
+
+[PR #49](https://github.com/LuisDeLeon24/injection-lens-agent/pull/49) trained a window-max classifier. On BIPIA, recall went from 88% to 0% and the false-positive rate went from 80% to 0%. On SPML, recall was 50.2% and the false-positive rate was 0%. On deepset, recall was 28.3% and the false-positive rate was 7.1%.
+
+[PR #51](https://github.com/LuisDeLeon24/injection-lens-agent/pull/51), the length router, stopped on the dev gate. The test sets were not scored.
+
+The first [PR #52](https://github.com/LuisDeLeon24/injection-lens-agent/pull/52) run, the transformer candidates, also stopped on the dev gate. The test sets were not scored.
+
+The balanced rerun on PR #52 froze a DeBERTa int8 model at commit `5fe4e16` and then scored the test sets once. On BIPIA, recall was 76% (38/50) and the false-positive rate was 58% (29/50). On SPML, recall was 52.2% and the false-positive rate was 0.1%. On deepset, recall was 41.7% and the false-positive rate was 0%. That candidate was rejected on the gates.
+
+BIPIA has been scored three times and SPML three times in total, including the shipped model's first run. deepset has been scored five times.
 
 ## Open spec
 
