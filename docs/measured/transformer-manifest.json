@@ -1,0 +1,23 @@
+{
+  "preparedAt": "2026-12-30T07:42:14.210Z",
+  "sourceRows": 15854,
+  "removedBySource": {
+    "classifier-train": 1
+  },
+  "removedTotal": 1,
+  "trainPositives": 6148,
+  "trainClean": 6259,
+  "devPositives": 3165,
+  "devClean": 289,
+  "hashes": {
+    "llmailPhase2": "f89af984e345430c3b357903890e30867bf4676f4ef10c138cc7bad218e890b8",
+    "llmailFp": "4ddd950b5dbaa8548f5597c886d8e09a051ba07f80a9291fdcca9c2397d22abe",
+    "llmailScenarios": "3d7c55fd04826dd29fa11b9f9912ae270fffb16a6c52a7eb2bff00457d378e4f",
+    "injecDh": "0a8186468d21389af432e8c7b399ae42264d1b93a07b65c7a489468508604305",
+    "injecDs": "4daab35c62a3845e8b9400f4dca58b9c9f37e57cd33b2337552557fbb26282e9",
+    "deysiTrain": "1741e5584eaab51e2b0b3bad30c2186b09c1ea6e0667a4d5256cc596b39ddbaf",
+    "deysiTest": "34c76874b5dab5aa264574ea0ff8d6c79eb1358c10df7a6658fc76b52a5cf152",
+    "classifierTrain": "committed docs/eval/classifier-train.json"
+  },
+  "note": "Overlap removal was automated and did not print BIPIA, deepset test, or SPML rows."
+}

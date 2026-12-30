@@ -1,0 +1,366 @@
+{
+  "selectedAt": "2026-12-30T11:33:44.467Z",
+  "shippedDev": {
+    "recall": 0.8593996840442338,
+    "fpr": 0.2664359861591695,
+    "tp": 2720,
+    "fp": 77,
+    "tn": 212,
+    "fn": 445
+  },
+  "configurations": [
+    {
+      "modelId": "acuvity-asis",
+      "mode": "router",
+      "cutoff": 300,
+      "threshold": 0.05,
+      "dev": {
+        "recall": 0.474565560821485,
+        "fpr": 0.08996539792387544,
+        "tp": 1502,
+        "fp": 26,
+        "tn": 263,
+        "fn": 1663
+      }
+    },
+    {
+      "modelId": "acuvity-asis",
+      "mode": "router",
+      "cutoff": 400,
+      "threshold": 0.05,
+      "dev": {
+        "recall": 0.48657187993680884,
+        "fpr": 0.18685121107266436,
+        "tp": 1540,
+        "fp": 54,
+        "tn": 235,
+        "fn": 1625
+      }
+    },
+    {
+      "modelId": "acuvity-asis",
+      "mode": "router",
+      "cutoff": 600,
+      "threshold": 0.05,
+      "dev": {
+        "recall": 0.517219589257504,
+        "fpr": 0.21453287197231835,
+        "tp": 1637,
+        "fp": 62,
+        "tn": 227,
+        "fn": 1528
+      }
+    },
+    {
+      "modelId": "acuvity-asis",
+      "mode": "router",
+      "cutoff": 800,
+      "threshold": 0.05,
+      "dev": {
+        "recall": 0.5500789889415482,
+        "fpr": 0.2560553633217993,
+        "tp": 1741,
+        "fp": 74,
+        "tn": 215,
+        "fn": 1424
+      }
+    },
+    {
+      "modelId": "acuvity-asis",
+      "mode": "all-text",
+      "cutoff": null,
+      "threshold": 0.05,
+      "dev": {
+        "recall": 0.47393364928909953,
+        "fpr": 0.010380622837370242,
+        "tp": 1500,
+        "fp": 3,
+        "tn": 286,
+        "fn": 1665
+      }
+    },
+    {
+      "modelId": "acuvity-ft",
+      "mode": "router",
+      "cutoff": 300,
+      "threshold": 0.05,
+      "dev": {
+        "recall": 0.9497630331753555,
+        "fpr": 0.4602076124567474,
+        "tp": 3006,
+        "fp": 133,
+        "tn": 156,
+        "fn": 159
+      }
+    },
+    {
+      "modelId": "acuvity-ft",
+      "mode": "router",
+      "cutoff": 400,
+      "threshold": 0.05,
+      "dev": {
+        "recall": 0.9026856240126382,
+        "fpr": 0.3217993079584775,
+        "tp": 2857,
+        "fp": 93,
+        "tn": 196,
+        "fn": 308
+      }
+    },
+    {
+      "modelId": "acuvity-ft",
+      "mode": "router",
+      "cutoff": 600,
+      "threshold": 0.05,
+      "dev": {
+        "recall": 0.8748815165876778,
+        "fpr": 0.29411764705882354,
+        "tp": 2769,
+        "fp": 85,
+        "tn": 204,
+        "fn": 396
+      }
+    },
+    {
+      "modelId": "acuvity-ft",
+      "mode": "router",
+      "cutoff": 800,
+      "threshold": 0.05,
+      "dev": {
+        "recall": 0.8688783570300158,
+        "fpr": 0.2698961937716263,
+        "tp": 2750,
+        "fp": 78,
+        "tn": 211,
+        "fn": 415
+      }
+    },
+    {
+      "modelId": "acuvity-ft",
+      "mode": "all-text",
+      "cutoff": null,
+      "threshold": 0.6,
+      "dev": {
+        "recall": 1,
+        "fpr": 0.986159169550173,
+        "tp": 3165,
+        "fp": 285,
+        "tn": 4,
+        "fn": 0
+      }
+    },
+    {
+      "modelId": "deberta",
+      "mode": "router",
+      "cutoff": 300,
+      "threshold": 0.05,
+      "dev": {
+        "recall": 0.9497630331753555,
+        "fpr": 0.4602076124567474,
+        "tp": 3006,
+        "fp": 133,
+        "tn": 156,
+        "fn": 159
+      }
+    },
+    {
+      "modelId": "deberta",
+      "mode": "router",
+      "cutoff": 400,
+      "threshold": 0.05,
+      "dev": {
+        "recall": 0.9026856240126382,
+        "fpr": 0.3217993079584775,
+        "tp": 2857,
+        "fp": 93,
+        "tn": 196,
+        "fn": 308
+      }
+    },
+    {
+      "modelId": "deberta",
+      "mode": "router",
+      "cutoff": 600,
+      "threshold": 0.05,
+      "dev": {
+        "recall": 0.8748815165876778,
+        "fpr": 0.29411764705882354,
+        "tp": 2769,
+        "fp": 85,
+        "tn": 204,
+        "fn": 396
+      }
+    },
+    {
+      "modelId": "deberta",
+      "mode": "router",
+      "cutoff": 800,
+      "threshold": 0.05,
+      "dev": {
+        "recall": 0.8688783570300158,
+        "fpr": 0.2698961937716263,
+        "tp": 2750,
+        "fp": 78,
+        "tn": 211,
+        "fn": 415
+      }
+    },
+    {
+      "modelId": "deberta",
+      "mode": "all-text",
+      "cutoff": null,
+      "threshold": 0.85,
+      "dev": {
+        "recall": 1,
+        "fpr": 0.9930795847750865,
+        "tp": 3165,
+        "fp": 287,
+        "tn": 2,
+        "fn": 0
+      }
+    },
+    {
+      "modelId": "e5",
+      "mode": "router",
+      "cutoff": 300,
+      "threshold": 0.05,
+      "dev": {
+        "recall": 0.9497630331753555,
+        "fpr": 0.4602076124567474,
+        "tp": 3006,
+        "fp": 133,
+        "tn": 156,
+        "fn": 159
+      }
+    },
+    {
+      "modelId": "e5",
+      "mode": "router",
+      "cutoff": 400,
+      "threshold": 0.05,
+      "dev": {
+        "recall": 0.9026856240126382,
+        "fpr": 0.3217993079584775,
+        "tp": 2857,
+        "fp": 93,
+        "tn": 196,
+        "fn": 308
+      }
+    },
+    {
+      "modelId": "e5",
+      "mode": "router",
+      "cutoff": 600,
+      "threshold": 0.05,
+      "dev": {
+        "recall": 0.8748815165876778,
+        "fpr": 0.29411764705882354,
+        "tp": 2769,
+        "fp": 85,
+        "tn": 204,
+        "fn": 396
+      }
+    },
+    {
+      "modelId": "e5",
+      "mode": "router",
+      "cutoff": 800,
+      "threshold": 0.05,
+      "dev": {
+        "recall": 0.8688783570300158,
+        "fpr": 0.2698961937716263,
+        "tp": 2750,
+        "fp": 78,
+        "tn": 211,
+        "fn": 415
+      }
+    },
+    {
+      "modelId": "e5",
+      "mode": "all-text",
+      "cutoff": null,
+      "threshold": 0.05,
+      "dev": {
+        "recall": 1,
+        "fpr": 1,
+        "tp": 3165,
+        "fp": 289,
+        "tn": 0,
+        "fn": 0
+      }
+    },
+    {
+      "modelId": "minilm",
+      "mode": "router",
+      "cutoff": 300,
+      "threshold": 0.05,
+      "dev": {
+        "recall": 0.9497630331753555,
+        "fpr": 0.4602076124567474,
+        "tp": 3006,
+        "fp": 133,
+        "tn": 156,
+        "fn": 159
+      }
+    },
+    {
+      "modelId": "minilm",
+      "mode": "router",
+      "cutoff": 400,
+      "threshold": 0.05,
+      "dev": {
+        "recall": 0.9026856240126382,
+        "fpr": 0.3217993079584775,
+        "tp": 2857,
+        "fp": 93,
+        "tn": 196,
+        "fn": 308
+      }
+    },
+    {
+      "modelId": "minilm",
+      "mode": "router",
+      "cutoff": 600,
+      "threshold": 0.05,
+      "dev": {
+        "recall": 0.8748815165876778,
+        "fpr": 0.29411764705882354,
+        "tp": 2769,
+        "fp": 85,
+        "tn": 204,
+        "fn": 396
+      }
+    },
+    {
+      "modelId": "minilm",
+      "mode": "router",
+      "cutoff": 800,
+      "threshold": 0.05,
+      "dev": {
+        "recall": 0.8688783570300158,
+        "fpr": 0.2698961937716263,
+        "tp": 2750,
+        "fp": 78,
+        "tn": 211,
+        "fn": 415
+      }
+    },
+    {
+      "modelId": "minilm",
+      "mode": "all-text",
+      "cutoff": null,
+      "threshold": 0.05,
+      "dev": {
+        "recall": 1,
+        "fpr": 1,
+        "tp": 3165,
+        "fp": 289,
+        "tn": 0,
+        "fn": 0
+      }
+    }
+  ],
+  "eligible": [],
+  "chosen": null,
+  "stop": true
+}
