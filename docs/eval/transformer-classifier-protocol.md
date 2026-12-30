@@ -133,3 +133,15 @@ Before any transformer score on the new split, fit a logistic regression on the 
 ### Candidates and stop rule
 
 Re-run MiniLM-L6, e5-small-v2, DeBERTa-v3-xsmall, Acuvity as-is, and Acuvity fine-tuned. Score both the length router and the all-text mode. Use the same cutoffs, threshold grid, selection order, dev gates, fit check, freeze rule, and test-set measurement counts as above. If no configuration reaches 80% dev recall with dev false-positive rate at most 20%, do not freeze and do not score the test sets.
+
+## Amendment before test scoring
+
+Committed before any BIPIA, SPML, or deepset test score for this rerun. No test score has been seen.
+
+Acuvity as-is and fine-tuned Acuvity are dropped from selection because they did not finish before the report deadline. Selection is among the finished MiniLM, e5, and DeBERTa configurations, both the length router and the all-text mode, using the existing selection metric: lowest dev false-positive rate, then highest dev recall, then the router over the all-text mode, then the smaller cutoff, then MiniLM, then e5-small, then DeBERTa-xsmall.
+
+On the balanced dev split, that metric picks DeBERTa all-text at threshold 0.30, with dev recall 100% and dev false-positive rate 3.5%.
+
+Before freezing, export the pick to ONNX int8 and measure the scan-function bundle with only the linux x64 ONNX runtime. Report bundle size, cold start, and warm p95 on long text. The pick must fit the 250 MiB function limit, and warm p95 on long text must be at most about 1.5 seconds. If DeBERTa fails either check, take the next pick that fits: e5 all-text, then MiniLM all-text. Record why the earlier pick was dropped.
+
+If a candidate is frozen, commit it first. Then score BIPIA, SPML, and the deepset test split once each. These are BIPIA's third measurement, SPML's third measurement, and deepset's fifth measurement. Then run the demo check on the hidden-order sample, the landing poisoned invoice, and the benign invoice. If any gate fails, change no copy and stop.
