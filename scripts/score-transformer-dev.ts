@@ -82,7 +82,8 @@ function metrics(rows: Array<{ label: 0 | 1; hit: boolean }>) {
 }
 
 function main() {
-  const dataset = JSON.parse(readFileSync("/tmp/transformer/dataset.json", "utf8")) as { rows: Row[] };
+  const datasetPath = process.env.TRANSFORMER_DATASET || "/tmp/transformer/balanced-dataset.json";
+  const dataset = JSON.parse(readFileSync(datasetPath, "utf8")) as { rows: Row[] };
   const dev = dataset.rows.filter((row) => row.split === "dev");
   const shipped = dev.map((row) => {
     const scored = scoreText(row.text);
@@ -176,7 +177,7 @@ function main() {
 
   const previous = (() => {
     try {
-      return JSON.parse(readFileSync("docs/measured/transformer-dev.json", "utf8")) as {
+      return JSON.parse(readFileSync("docs/measured/transformer-balanced-dev.json", "utf8")) as {
         configurations?: Array<(typeof candidates)[number]>;
       };
     } catch {
@@ -197,7 +198,7 @@ function main() {
     chosen: null,
     stop: eligible.length === 0,
   };
-  writeFileSync("docs/measured/transformer-dev.json", `${JSON.stringify(report, null, 2)}\n`);
+  writeFileSync("docs/measured/transformer-balanced-dev.json", `${JSON.stringify(report, null, 2)}\n`);
   console.log(JSON.stringify({ shippedDev: shippedMetrics, eligible: eligible.length, stop: report.stop, best: table.slice().sort((a, b) => b.dev.recall - a.dev.recall).slice(0, 8) }, null, 2));
 }
 

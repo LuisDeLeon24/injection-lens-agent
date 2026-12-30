@@ -44,7 +44,10 @@ class TextRows(Dataset):
 
 
 def load_rows() -> tuple[list[dict], list[dict]]:
-    payload = json.loads(Path("/tmp/transformer/dataset.json").read_text())
+    dataset = Path("/tmp/transformer/balanced-dataset.json")
+    if not dataset.exists():
+        dataset = Path("/tmp/transformer/dataset.json")
+    payload = json.loads(dataset.read_text())
     rows = payload["rows"]
     train = [row for row in rows if row["split"] == "train"]
     dev = [row for row in rows if row["split"] == "dev"]

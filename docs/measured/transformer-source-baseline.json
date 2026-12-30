@@ -1,0 +1,22 @@
+{
+  "features": [
+    "source one-hot",
+    "log character length",
+    "whitespace token count",
+    "line count",
+    "Subject",
+    "From",
+    "To"
+  ],
+  "devRows": 3307,
+  "chosen": {
+    "threshold": 0.05,
+    "recall": 0.23412322274881517,
+    "fpr": 0.056338028169014086,
+    "tp": 741,
+    "fp": 8,
+    "tn": 134,
+    "fn": 2424
+  },
+  "note": "Features were standardized on the training rows. The threshold was chosen on the balanced dev split with the protocol grid and the 20% false-positive cap."
+}
