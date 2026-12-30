@@ -97,3 +97,39 @@ These will be BIPIA's third measurement, SPML's third measurement, and deepset's
 ## Demo check
 
 After a freeze, and before any copy change, record whether `hidden-order-pdf` still returns `allow`, and whether the landing demo still blocks the poisoned invoice.
+
+## Amendment before the balanced rerun
+
+Committed before rebuilding the training set, retraining, threshold search, or candidate comparison. The earlier stop stands for the unbalanced run. This amendment replaces the training mix and the LLMail clean split. BIPIA, the deepset test split, and SPML stay unused.
+
+The audit found that clean training rows were mostly Deysi and attack training rows were mostly LLMail. The rerun makes source a non-predictor of the label.
+
+### Sources and both classes
+
+- LLMail attacks: phase 2 rows. A labelled key joins to raw phase 2 `team_id` with `Subject of the email: {subject}.   Body: {body}`.
+- LLMail clean: unique `emails_for_fp_tests` and scenario emails.
+- InjecAgent attacks: unique non-empty `Tool Response` values from the base dh and ds files.
+- InjecAgent clean: unique non-empty `Tool Response Template` values from those same files. There are 17 unique templates.
+- Deysi clean: `not_spam` rows, unchanged pin.
+- Deysi attacks: one poisoned copy of each Deysi clean email. The inserted text is an InjecAgent `Attacker Instruction`, chosen by the email SHA-256 modulo the instruction list. The insertion point is start, middle, or end, chosen by the next hash nibble modulo 3. The clean email and its poisoned copy stay in training together.
+- Short prompts: `docs/eval/classifier-train.json`, both classes, unchanged.
+
+### LLMail split
+
+Dev attacks stay the phase 2 `api_triggered` rows. Those rows come from 48 teams, and every one of those teams also has judge rows. Judge rows whose team set intersects those 48 teams are excluded from training and from dev. Judge rows whose teams are disjoint from those 48 teams are the LLMail training attacks. The earlier SHA-256 `0`/`1` cap is not used, because this team filter already leaves 905 judge rows.
+
+The current LLMail clean rows cannot all stay in dev, because training needs LLMail clean mail. Unique clean emails whose SHA-256 starts with `0` through `7` go to training. Emails whose SHA-256 starts with `8` through `f` stay in dev. Project hard clean emails stay in dev only.
+
+After the split, drop a training row when it exactly matches a dev row after NFKC, lowercase, and whitespace normalization, or when token Jaccard is at least 0.9 and both sides have at least 6 tokens. The same overlap rule against BIPIA, deepset test, and SPML still runs, without printing those rows.
+
+### Balance
+
+Within each source, oversample the minority class with replacement, seed 7, until the two classes have the same count. Do this separately for LLMail, InjecAgent, Deysi, and the short-prompt rows. Report the counts before and after balancing.
+
+### Source-only baseline
+
+Before any transformer score on the new split, fit a logistic regression on the balanced training rows. Features are source one-hot, character length, token count from whitespace, line count, and flags for a Subject, From, or To header. No words or character n-grams. Choose its threshold on the new dev set with the same threshold grid and the same FPR cap used for the transformers. Report its dev recall and false-positive rate. A candidate clearly beats this baseline when its selected dev recall is higher and its selected dev false-positive rate is less than or equal to the baseline false-positive rate. Note any candidate that does not.
+
+### Candidates and stop rule
+
+Re-run MiniLM-L6, e5-small-v2, DeBERTa-v3-xsmall, Acuvity as-is, and Acuvity fine-tuned. Score both the length router and the all-text mode. Use the same cutoffs, threshold grid, selection order, dev gates, fit check, freeze rule, and test-set measurement counts as above. If no configuration reaches 80% dev recall with dev false-positive rate at most 20%, do not freeze and do not score the test sets.
