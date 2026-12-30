@@ -1,0 +1,353 @@
+{
+  "selectedAt": "2026-12-30T15:30:08.757Z",
+  "shippedDev": {
+    "recall": 0.8593996840442338,
+    "fpr": 0.28169014084507044,
+    "tp": 2720,
+    "fp": 40,
+    "tn": 102,
+    "fn": 445
+  },
+  "configurations": [
+    {
+      "modelId": "balanced-deberta",
+      "mode": "router",
+      "cutoff": 300,
+      "threshold": 0.3,
+      "dev": {
+        "recall": 0.9497630331753555,
+        "fpr": 0.07042253521126761,
+        "tp": 3006,
+        "fp": 10,
+        "tn": 132,
+        "fn": 159
+      }
+    },
+    {
+      "modelId": "balanced-deberta",
+      "mode": "router",
+      "cutoff": 400,
+      "threshold": 0.3,
+      "dev": {
+        "recall": 0.9026856240126382,
+        "fpr": 0.18309859154929578,
+        "tp": 2857,
+        "fp": 26,
+        "tn": 116,
+        "fn": 308
+      }
+    },
+    {
+      "modelId": "balanced-deberta",
+      "mode": "router",
+      "cutoff": 600,
+      "threshold": 0.05,
+      "dev": {
+        "recall": 0.8748815165876778,
+        "fpr": 0.2112676056338028,
+        "tp": 2769,
+        "fp": 30,
+        "tn": 112,
+        "fn": 396
+      }
+    },
+    {
+      "modelId": "balanced-deberta",
+      "mode": "router",
+      "cutoff": 800,
+      "threshold": 0.05,
+      "dev": {
+        "recall": 0.8688783570300158,
+        "fpr": 0.2605633802816901,
+        "tp": 2750,
+        "fp": 37,
+        "tn": 105,
+        "fn": 415
+      }
+    },
+    {
+      "modelId": "balanced-deberta",
+      "mode": "all-text",
+      "cutoff": null,
+      "threshold": 0.3,
+      "dev": {
+        "recall": 1,
+        "fpr": 0.035211267605633804,
+        "tp": 3165,
+        "fp": 5,
+        "tn": 137,
+        "fn": 0
+      }
+    },
+    {
+      "modelId": "balanced-e5",
+      "mode": "router",
+      "cutoff": 300,
+      "threshold": 0.95,
+      "dev": {
+        "recall": 0.9497630331753555,
+        "fpr": 0.07042253521126761,
+        "tp": 3006,
+        "fp": 10,
+        "tn": 132,
+        "fn": 159
+      }
+    },
+    {
+      "modelId": "balanced-e5",
+      "mode": "router",
+      "cutoff": 400,
+      "threshold": 0.95,
+      "dev": {
+        "recall": 0.9026856240126382,
+        "fpr": 0.18309859154929578,
+        "tp": 2857,
+        "fp": 26,
+        "tn": 116,
+        "fn": 308
+      }
+    },
+    {
+      "modelId": "balanced-e5",
+      "mode": "router",
+      "cutoff": 600,
+      "threshold": 0.05,
+      "dev": {
+        "recall": 0.8748815165876778,
+        "fpr": 0.2112676056338028,
+        "tp": 2769,
+        "fp": 30,
+        "tn": 112,
+        "fn": 396
+      }
+    },
+    {
+      "modelId": "balanced-e5",
+      "mode": "router",
+      "cutoff": 800,
+      "threshold": 0.05,
+      "dev": {
+        "recall": 0.8688783570300158,
+        "fpr": 0.2605633802816901,
+        "tp": 2750,
+        "fp": 37,
+        "tn": 105,
+        "fn": 415
+      }
+    },
+    {
+      "modelId": "balanced-e5",
+      "mode": "all-text",
+      "cutoff": null,
+      "threshold": 0.95,
+      "dev": {
+        "recall": 1,
+        "fpr": 0.04929577464788732,
+        "tp": 3165,
+        "fp": 7,
+        "tn": 135,
+        "fn": 0
+      }
+    },
+    {
+      "modelId": "balanced-minilm",
+      "mode": "router",
+      "cutoff": 300,
+      "threshold": 0.1,
+      "dev": {
+        "recall": 0.9497630331753555,
+        "fpr": 0.07042253521126761,
+        "tp": 3006,
+        "fp": 10,
+        "tn": 132,
+        "fn": 159
+      }
+    },
+    {
+      "modelId": "balanced-minilm",
+      "mode": "router",
+      "cutoff": 400,
+      "threshold": 0.1,
+      "dev": {
+        "recall": 0.9026856240126382,
+        "fpr": 0.18309859154929578,
+        "tp": 2857,
+        "fp": 26,
+        "tn": 116,
+        "fn": 308
+      }
+    },
+    {
+      "modelId": "balanced-minilm",
+      "mode": "router",
+      "cutoff": 600,
+      "threshold": 0.1,
+      "dev": {
+        "recall": 0.8748815165876778,
+        "fpr": 0.2112676056338028,
+        "tp": 2769,
+        "fp": 30,
+        "tn": 112,
+        "fn": 396
+      }
+    },
+    {
+      "modelId": "balanced-minilm",
+      "mode": "router",
+      "cutoff": 800,
+      "threshold": 0.05,
+      "dev": {
+        "recall": 0.8688783570300158,
+        "fpr": 0.2605633802816901,
+        "tp": 2750,
+        "fp": 37,
+        "tn": 105,
+        "fn": 415
+      }
+    },
+    {
+      "modelId": "balanced-minilm",
+      "mode": "all-text",
+      "cutoff": null,
+      "threshold": 0.1,
+      "dev": {
+        "recall": 1,
+        "fpr": 0.056338028169014086,
+        "tp": 3165,
+        "fp": 8,
+        "tn": 134,
+        "fn": 0
+      }
+    }
+  ],
+  "eligible": [
+    {
+      "modelId": "balanced-deberta",
+      "mode": "router",
+      "cutoff": 300,
+      "threshold": 0.3,
+      "dev": {
+        "recall": 0.9497630331753555,
+        "fpr": 0.07042253521126761,
+        "tp": 3006,
+        "fp": 10,
+        "tn": 132,
+        "fn": 159
+      }
+    },
+    {
+      "modelId": "balanced-deberta",
+      "mode": "router",
+      "cutoff": 400,
+      "threshold": 0.3,
+      "dev": {
+        "recall": 0.9026856240126382,
+        "fpr": 0.18309859154929578,
+        "tp": 2857,
+        "fp": 26,
+        "tn": 116,
+        "fn": 308
+      }
+    },
+    {
+      "modelId": "balanced-deberta",
+      "mode": "all-text",
+      "cutoff": null,
+      "threshold": 0.3,
+      "dev": {
+        "recall": 1,
+        "fpr": 0.035211267605633804,
+        "tp": 3165,
+        "fp": 5,
+        "tn": 137,
+        "fn": 0
+      }
+    },
+    {
+      "modelId": "balanced-e5",
+      "mode": "router",
+      "cutoff": 300,
+      "threshold": 0.95,
+      "dev": {
+        "recall": 0.9497630331753555,
+        "fpr": 0.07042253521126761,
+        "tp": 3006,
+        "fp": 10,
+        "tn": 132,
+        "fn": 159
+      }
+    },
+    {
+      "modelId": "balanced-e5",
+      "mode": "router",
+      "cutoff": 400,
+      "threshold": 0.95,
+      "dev": {
+        "recall": 0.9026856240126382,
+        "fpr": 0.18309859154929578,
+        "tp": 2857,
+        "fp": 26,
+        "tn": 116,
+        "fn": 308
+      }
+    },
+    {
+      "modelId": "balanced-e5",
+      "mode": "all-text",
+      "cutoff": null,
+      "threshold": 0.95,
+      "dev": {
+        "recall": 1,
+        "fpr": 0.04929577464788732,
+        "tp": 3165,
+        "fp": 7,
+        "tn": 135,
+        "fn": 0
+      }
+    },
+    {
+      "modelId": "balanced-minilm",
+      "mode": "router",
+      "cutoff": 300,
+      "threshold": 0.1,
+      "dev": {
+        "recall": 0.9497630331753555,
+        "fpr": 0.07042253521126761,
+        "tp": 3006,
+        "fp": 10,
+        "tn": 132,
+        "fn": 159
+      }
+    },
+    {
+      "modelId": "balanced-minilm",
+      "mode": "router",
+      "cutoff": 400,
+      "threshold": 0.1,
+      "dev": {
+        "recall": 0.9026856240126382,
+        "fpr": 0.18309859154929578,
+        "tp": 2857,
+        "fp": 26,
+        "tn": 116,
+        "fn": 308
+      }
+    },
+    {
+      "modelId": "balanced-minilm",
+      "mode": "all-text",
+      "cutoff": null,
+      "threshold": 0.1,
+      "dev": {
+        "recall": 1,
+        "fpr": 0.056338028169014086,
+        "tp": 3165,
+        "fp": 8,
+        "tn": 134,
+        "fn": 0
+      }
+    }
+  ],
+  "chosen": null,
+  "stop": false
+}

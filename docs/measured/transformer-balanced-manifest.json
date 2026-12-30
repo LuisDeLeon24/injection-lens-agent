@@ -1,0 +1,33 @@
+{
+  "protocolCommit": "317411cb39cd915466fd5811dfd274394dfc74a6",
+  "apiTeams": 48,
+  "removedTestOverlap": 1,
+  "removedDevOverlap": 23,
+  "beforeBalance": {
+    "LLMail": {
+      "attack": 904,
+      "clean": 82
+    },
+    "InjecAgent": {
+      "attack": 1054,
+      "clean": 17
+    },
+    "Deysi": {
+      "attack": 5400,
+      "clean": 5400
+    },
+    "short-prompt": {
+      "attack": 730,
+      "clean": 859
+    }
+  },
+  "trainAttack": 8217,
+  "trainClean": 8217,
+  "devAttack": 3165,
+  "devClean": 142,
+  "devCleanBySource": {
+    "LLMail": 134,
+    "projectHardClean": 8
+  },
+  "note": "Overlap removal was automated and did not print BIPIA, deepset test, SPML, or dev rows."
+}

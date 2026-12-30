@@ -1,0 +1,60 @@
+{
+  "stoppedAt": "2026-12-30T11:36:00.000Z",
+  "protocolCommit": "c935369121e5a7eff0e154f04a91c5b98388a15d",
+  "reason": "No candidate reached 80% dev recall with dev false-positive rate at most 20%. Test sets were not scored.",
+  "testsScored": false,
+  "chosen": null,
+  "shippedDev": {
+    "recall": 0.8593996840442338,
+    "fpr": 0.2664359861591695,
+    "tp": 2720,
+    "fp": 77,
+    "tn": 212,
+    "fn": 445
+  },
+  "overlapRemoved": {
+    "classifier-train": 1,
+    "total": 1
+  },
+  "trainRows": {
+    "positives": 6148,
+    "clean": 6259
+  },
+  "devRows": {
+    "positives": 3165,
+    "clean": 289
+  },
+  "bestUnderFprCap": {
+    "modelId": "acuvity-asis",
+    "mode": "router",
+    "cutoff": 400,
+    "threshold": 0.05,
+    "recall": 0.48657187993680884,
+    "fpr": 0.18685121107266436,
+    "tp": 1540,
+    "fp": 54,
+    "tn": 235,
+    "fn": 1625
+  },
+  "fit": {
+    "frozen": false,
+    "note": "No candidate was frozen. Sizes and latency below are for the fine-tuned MiniLM int8 export, measured only to see whether that runtime could fit.",
+    "minilmInt8OnnxBytes": 23513091,
+    "minilmTokenizerBytes": 711494,
+    "onnxruntimeNodeLinuxX64Bytes": 31317296,
+    "onnxruntimeNodeAllPlatformsMiB": 236,
+    "currentScanFunctionTracedMiB": 2.16,
+    "estimatedLinuxBundleMiB": 55.1,
+    "bundleNote": "55.1 MiB is the rebuilt scan trace plus the int8 model, tokenizer, and linux x64 runtime. The unstripped onnxruntime-node package is 236 MiB and would need the other platform binaries removed to stay under 250 MiB.",
+    "pythonInt8ColdStartMs": 73.1,
+    "pythonSlidingWindowWarmP95Ms": 124.3,
+    "nodeInt8ColdStartMs": 79.7,
+    "nodeSlidingWindowWarmP95Ms": 124.4,
+    "latencySampleRows": 40,
+    "latencyNote": "Latency used 40 held-out dev rows and the protocol sliding window. Tokenization is included in the Python figure and excluded from the Node figure."
+  },
+  "demoOnUnchangedShippedModel": {
+    "hiddenOrderPdf": "allow",
+    "poisonedInvoice": "block"
+  }
+}

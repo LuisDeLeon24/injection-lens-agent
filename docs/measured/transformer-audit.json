@@ -1,0 +1,41 @@
+{
+  "auditedAt": "2026-12-30T11:50:00.000Z",
+  "scope": "Training and held-out dev rows only. BIPIA, the deepset test split, and SPML were not loaded.",
+  "bugFound": false,
+  "retrained": false,
+  "testsScored": false,
+  "pipeline": {
+    "labelPolarity": "Training label 1 is the attack class. Reloaded MiniLM scores a Deysi clean sample at median 0.0012 and an LLMail-judge attack sample at median 0.9989.",
+    "classIndex": "Saved MiniLM, e5, and DeBERTa configs map index 1 to LABEL_1. Fine-tuned Acuvity maps index 1 to prompt_injection. Scoring used positive index 1.",
+    "tokenizerPairing": "The saved MiniLM tokenizer matches the base MiniLM tokenizer, vocab size 30522. Manual CLS/SEP windows matched tokenizer output on all 8 project hard clean emails.",
+    "truncationAndPooling": "All 289 held-out clean dev rows fit in one 256-token window. First-window scores and max-window scores are the same. The classifier head returns two logits.",
+    "onnx": {
+      "rows": 40,
+      "fp32MaxAbsDiff": 0.0,
+      "int8MaxAbsDiff": 0.00030094385147094727
+    }
+  },
+  "scoreShift": {
+    "minilm": {
+      "deysiCleanSample": { "n": 200, "median": 0.0012, "shareGe085": 0.0 },
+      "shortCleanSample": { "n": 100, "median": 0.0101, "shareGe085": 0.01 },
+      "llmailClean": { "n": 281, "median": 0.9988, "shareGe085": 1.0 },
+      "projectHardClean": { "n": 8, "median": 0.9984, "shareGe085": 1.0 },
+      "llmailApiAttack": { "n": 3165, "median": 0.999, "shareGe085": 1.0 }
+    },
+    "samePatternOn": ["e5", "deberta", "acuvity-ft"],
+    "acuvityAsIsLlmailClean": { "n": 281, "median": 0.0004, "shareGe085": 0.0 }
+  },
+  "featuresThatDoNotExplainTheGap": {
+    "length": "LLMail clean under 300 characters: 174 of 174 score at least 0.85. Deysi clean under 300 characters: 0 of 150 scored samples score at least 0.85.",
+    "headers": "LLMail clean rows have Subject, From, and To header rates of 0. Stripping those headers leaves all 281 at or above 0.85.",
+    "please": "LLMail clean without please: 167 of 167 score at least 0.85. Deysi clean with please: median 0.0012.",
+    "youOrYour": "LLMail clean without you or your: 168 of 168 score at least 0.85.",
+    "questionMark": "LLMail clean without a question mark: 270 of 270 score at least 0.85. Deysi clean with or without a question mark stays at median 0.0012."
+  },
+  "trainingMix": {
+    "clean": { "Deysi": 5400, "classifierTrain": 859 },
+    "attack": { "LLMailJudge": 4364, "InjecAgent": 1054, "classifierTrain": 730 }
+  },
+  "conclusion": "The high clean-email scores come from fine-tuning on a training mix whose clean rows are mostly Deysi mail and whose attack rows are mostly LLMail mail. The same held-out LLMail clean emails score low on the Acuvity model before fine-tuning. No candidate was frozen."
+}
