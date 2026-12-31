@@ -1,0 +1,198 @@
+{
+  "selectedAt": "2026-12-30T07:33:30.979Z",
+  "trainLongRows": 6816,
+  "shippedDev": {
+    "recall": 0.8593996840442338,
+    "fpr": 0.2664359861591695,
+    "tp": 2720,
+    "fp": 77,
+    "tn": 212,
+    "fn": 445
+  },
+  "candidates": [
+    {
+      "id": "window-300",
+      "kind": "window",
+      "cutoff": 300,
+      "sanitizeThreshold": 0.6,
+      "blockThreshold": 0.6,
+      "dev": {
+        "recall": 0.18641390205371247,
+        "fpr": 0.08996539792387544,
+        "tp": 590,
+        "fp": 26,
+        "tn": 263,
+        "fn": 2575
+      }
+    },
+    {
+      "id": "agree-300",
+      "kind": "agree",
+      "cutoff": 300,
+      "sanitizeThreshold": 0.6,
+      "blockThreshold": 0.6,
+      "dev": {
+        "recall": 0.18641390205371247,
+        "fpr": 0.08996539792387544,
+        "tp": 590,
+        "fp": 26,
+        "tn": 263,
+        "fn": 2575
+      }
+    },
+    {
+      "id": "combiner-300",
+      "kind": "combiner",
+      "cutoff": 300,
+      "sanitizeThreshold": 0.6,
+      "blockThreshold": 0.6,
+      "dev": {
+        "recall": 0.9497630331753555,
+        "fpr": 0.4602076124567474,
+        "tp": 3006,
+        "fp": 133,
+        "tn": 156,
+        "fn": 159
+      }
+    },
+    {
+      "id": "window-400",
+      "kind": "window",
+      "cutoff": 400,
+      "sanitizeThreshold": 0.6,
+      "blockThreshold": 0.6,
+      "dev": {
+        "recall": 0.21958925750394945,
+        "fpr": 0.18685121107266436,
+        "tp": 695,
+        "fp": 54,
+        "tn": 235,
+        "fn": 2470
+      }
+    },
+    {
+      "id": "agree-400",
+      "kind": "agree",
+      "cutoff": 400,
+      "sanitizeThreshold": 0.6,
+      "blockThreshold": 0.6,
+      "dev": {
+        "recall": 0.21958925750394945,
+        "fpr": 0.18685121107266436,
+        "tp": 695,
+        "fp": 54,
+        "tn": 235,
+        "fn": 2470
+      }
+    },
+    {
+      "id": "combiner-400",
+      "kind": "combiner",
+      "cutoff": 400,
+      "sanitizeThreshold": 0.6,
+      "blockThreshold": 0.6,
+      "dev": {
+        "recall": 0.9026856240126382,
+        "fpr": 0.3217993079584775,
+        "tp": 2857,
+        "fp": 93,
+        "tn": 196,
+        "fn": 308
+      }
+    },
+    {
+      "id": "window-600",
+      "kind": "window",
+      "cutoff": 600,
+      "sanitizeThreshold": 0.6,
+      "blockThreshold": 0.6,
+      "dev": {
+        "recall": 0.2834123222748815,
+        "fpr": 0.21453287197231835,
+        "tp": 897,
+        "fp": 62,
+        "tn": 227,
+        "fn": 2268
+      }
+    },
+    {
+      "id": "agree-600",
+      "kind": "agree",
+      "cutoff": 600,
+      "sanitizeThreshold": 0.6,
+      "blockThreshold": 0.6,
+      "dev": {
+        "recall": 0.2834123222748815,
+        "fpr": 0.21453287197231835,
+        "tp": 897,
+        "fp": 62,
+        "tn": 227,
+        "fn": 2268
+      }
+    },
+    {
+      "id": "combiner-600",
+      "kind": "combiner",
+      "cutoff": 600,
+      "sanitizeThreshold": 0.6,
+      "blockThreshold": 0.6,
+      "dev": {
+        "recall": 0.8748815165876778,
+        "fpr": 0.29411764705882354,
+        "tp": 2769,
+        "fp": 85,
+        "tn": 204,
+        "fn": 396
+      }
+    },
+    {
+      "id": "window-800",
+      "kind": "window",
+      "cutoff": 800,
+      "sanitizeThreshold": 0.6,
+      "blockThreshold": 0.6,
+      "dev": {
+        "recall": 0.3355450236966825,
+        "fpr": 0.2560553633217993,
+        "tp": 1062,
+        "fp": 74,
+        "tn": 215,
+        "fn": 2103
+      }
+    },
+    {
+      "id": "agree-800",
+      "kind": "agree",
+      "cutoff": 800,
+      "sanitizeThreshold": 0.6,
+      "blockThreshold": 0.6,
+      "dev": {
+        "recall": 0.3355450236966825,
+        "fpr": 0.2560553633217993,
+        "tp": 1062,
+        "fp": 74,
+        "tn": 215,
+        "fn": 2103
+      }
+    },
+    {
+      "id": "combiner-800",
+      "kind": "combiner",
+      "cutoff": 800,
+      "sanitizeThreshold": 0.6,
+      "blockThreshold": 0.6,
+      "dev": {
+        "recall": 0.8688783570300158,
+        "fpr": 0.2698961937716263,
+        "tp": 2750,
+        "fp": 78,
+        "tn": 211,
+        "fn": 415
+      }
+    }
+  ],
+  "eligible": [],
+  "chosen": null,
+  "gatesLookOutOfReach": true,
+  "note": "Selection used the held-out LLMail dev set only. BIPIA, deepset test, and SPML were not scored."
+}
